@@ -144,6 +144,7 @@ lsmod | head -n 25
             className={`px-2 py-0.5 border cursor-pointer flex items-center gap-1 ${
               activeToolTab === 'winget' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[#000044] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
+            aria-label="Actualizador de software winget"
           >
             <Package className="w-3.5 h-3.5" />
             <span>winget</span>
@@ -153,6 +154,7 @@ lsmod | head -n 25
             className={`px-2 py-0.5 border cursor-pointer flex items-center gap-1 ${
               activeToolTab === 'cmd' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[#000044] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
+            aria-label="Símbolo del sistema CMD (.bat)"
           >
             <FileCode className="w-3.5 h-3.5" />
             <span>CMD (.bat)</span>
@@ -162,6 +164,7 @@ lsmod | head -n 25
             className={`px-2 py-0.5 border cursor-pointer flex items-center gap-1 ${
               activeToolTab === 'linux' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[#000044] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
+            aria-label="Terminal Bash Linux"
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>Linux Bash</span>
@@ -180,6 +183,7 @@ lsmod | head -n 25
                 <button
                   onClick={() => copyToClipboard(powershellDriverScan, 'ps-scan')}
                   className="px-2 py-0.5 bg-cyan-900 hover:bg-cyan-800 text-cyan-200 border border-cyan-500 flex items-center gap-1 cursor-pointer"
+                  aria-label="Copiar script PowerShell de escaneo"
                 >
                   {copiedKey === 'ps-scan' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedKey === 'ps-scan' ? 'Copiado' : 'Copiar'}</span>
@@ -187,6 +191,7 @@ lsmod | head -n 25
                 <button
                   onClick={() => downloadScriptFile(powershellDriverScan, 'NexusOptimizer-Scan.ps1')}
                   className="px-2 py-0.5 bg-yellow-400 hover:bg-yellow-300 text-black font-bold flex items-center gap-1 cursor-pointer"
+                  aria-label="Descargar script PowerShell de escaneo"
                 >
                   <Download className="w-3 h-3" />
                   <span>Descargar .ps1</span>
@@ -208,6 +213,7 @@ lsmod | head -n 25
               <button
                 onClick={() => copyToClipboard('winget upgrade --all --include-unknown', 'winget-all')}
                 className="px-2 py-0.5 bg-cyan-900 hover:bg-cyan-800 text-cyan-200 border border-cyan-500 flex items-center gap-1 cursor-pointer"
+                aria-label="Copiar comando winget upgrade --all --include-unknown"
               >
                 {copiedKey === 'winget-all' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                 <span>{copiedKey === 'winget-all' ? 'Copiado' : 'Copiar comando'}</span>
@@ -249,6 +255,7 @@ lsmod | head -n 25
                 <button
                   onClick={() => copyToClipboard(linuxTerminalCommands, 'linux-cmd')}
                   className="px-2 py-0.5 bg-cyan-900 hover:bg-cyan-800 text-cyan-200 border border-cyan-500 flex items-center gap-1 cursor-pointer"
+                  aria-label="Copiar comandos terminal Linux"
                 >
                   {copiedKey === 'linux-cmd' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedKey === 'linux-cmd' ? 'Copiado' : 'Copiar'}</span>
@@ -256,6 +263,7 @@ lsmod | head -n 25
                 <button
                   onClick={() => downloadScriptFile(linuxTerminalCommands, 'nexusoptimizer-linux.sh')}
                   className="px-2 py-0.5 bg-yellow-400 hover:bg-yellow-300 text-black font-bold flex items-center gap-1 cursor-pointer"
+                  aria-label="Descargar script Linux .sh"
                 >
                   <Download className="w-3 h-3" />
                   <span>Descargar .sh</span>
