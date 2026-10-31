@@ -40,7 +40,8 @@ const AppContent: React.FC = () => {
     hasCheckedSystem,
     realReport,
     hostInfo,
-    refreshRealHardwareReport
+    refreshRealHardwareReport,
+    t
   } = useSystem();
 
   // Keyboard hotkeys (F1 to F10)
@@ -94,14 +95,14 @@ const AppContent: React.FC = () => {
             <span className="font-bold text-sm text-yellow-300">NEXUS BIOS / POST TELEMETRY</span>
           </div>
           <div className="text-xs space-y-1.5 text-slate-200">
-            <p>&gt; Inspeccionando arquitectura de procesador y núcleos físicos...</p>
-            <p>&gt; Comprobando sistema operativo host (Exclusivo Windows / GNU-Linux)...</p>
-            <p>&gt; Verificando acelerador gráfico por GPU y asignación de memoria...</p>
-            <p className="text-yellow-300 font-bold">&gt; Directiva activa: 100% Hardware y Software Real (Zero Simulación).</p>
+            <p>&gt; {t('appPostCpu')}</p>
+            <p>&gt; {t('appPostOs')}</p>
+            <p>&gt; {t('appPostGpu')}</p>
+            <p className="text-yellow-300 font-bold">&gt; {t('appPostDirective')}</p>
           </div>
           <div className="pt-2 flex items-center justify-center gap-2 text-xs text-cyan-300">
             <RefreshCw className="w-4 h-4 animate-spin text-cyan-400" />
-            <span>Validando entorno de ordenador...</span>
+            <span>{t('appPostValidating')}</span>
           </div>
         </div>
       </div>
@@ -117,29 +118,29 @@ const AppContent: React.FC = () => {
             <ShieldAlert className="w-8 h-8 text-rose-500" />
             <div>
               <h1 className="text-base font-extrabold text-rose-400 tracking-wider">
-                ACCESO RESTRINGIDO: SOLO ORDENADORES
+                {t('appMobileTitle')}
               </h1>
               <p className="text-[11px] text-slate-400">
-                DISPOSITIVO MÓVIL O TABLET DETECTADO
+                {t('appMobileSubtitle')}
               </p>
             </div>
           </div>
 
           <div className="space-y-2 text-xs text-slate-300 leading-relaxed">
             <p>
-              Nexus Optimizer ha sido configurado <strong className="text-white">exclusivamente para ordenadores de escritorio y portátiles PC (Desktop / Workstation)</strong>.
+              {t('appMobileBody')} <strong className="text-white">{t('appMobileBodyStrong')}</strong>.
             </p>
             <p className="text-rose-300 flex items-center gap-1.5">
               <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
-              <span>La interfaz para dispositivos móviles y tablets ha sido completamente deshabilitada por directiva de arquitectura.</span>
+              <span>{t('appMobileInterfaceDisabled')}</span>
             </p>
             <div className="p-3 bg-[#110000] border border-rose-800 text-[11px] space-y-1">
-              <div>• Dispositivo detectado: <span className="text-yellow-300">{realReport?.software.userAgent || navigator.userAgent}</span></div>
-              <div>• Resolución actual: <span className="text-yellow-300">{window.innerWidth} x {window.innerHeight}</span></div>
-              <div>• Entornos permitidos: <span className="text-emerald-400 font-bold">Microsoft Windows Desktop / GNU-Linux Desktop</span></div>
+              <div>• {t('appMobileDeviceDetected')}: <span className="text-yellow-300">{realReport?.software.userAgent || navigator.userAgent}</span></div>
+              <div>• {t('appMobileResolution')}: <span className="text-yellow-300">{window.innerWidth} x {window.innerHeight}</span></div>
+              <div>• {t('appMobileAllowedEnvs')}: <span className="text-emerald-400 font-bold">{t('appMobileAllowedEnvsValue')}</span></div>
             </div>
             <p className="text-slate-400 text-[11px]">
-              Por favor, abra esta aplicación desde un ordenador para acceder a la inspección real de hardware.
+              {t('appMobileOpenFromPc')}
             </p>
           </div>
         </div>
@@ -156,28 +157,28 @@ const AppContent: React.FC = () => {
             <AlertTriangle className="w-8 h-8 text-rose-500" />
             <div>
               <h1 className="text-base font-extrabold text-rose-400 tracking-wider">
-                SISTEMA OPERATIVO NO COMPATIBLE
+                {t('appOsTitle')}
               </h1>
               <p className="text-[11px] text-slate-400">
-                SOLO COMPATIBLE CON WINDOWS O LINUX
+                {t('appOsSubtitle')}
               </p>
             </div>
           </div>
 
           <div className="space-y-2 text-xs text-slate-300 leading-relaxed">
             <p>
-              Esta aplicación requiere un entorno real de <strong className="text-emerald-400 font-bold">Microsoft Windows</strong> o <strong className="text-cyan-400 font-bold">GNU/Linux</strong>.
+              {t('appOsBody')} <strong className="text-emerald-400 font-bold">{t('appOsBodyWin')}</strong> {t('appOsBodyOr')} <strong className="text-cyan-400 font-bold">{t('appOsBodyLinux')}</strong>.
             </p>
             <p className="text-yellow-300 flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-yellow-300 shrink-0" />
-              <span>Directiva estricta: No se permite ningún tipo de simulación o emulación.</span>
+              <span>{t('appOsStrictDirective')}</span>
             </p>
             <div className="p-3 bg-[#110000] border border-rose-800 text-[11px] space-y-1">
-              <div>• Sistema detectado: <span className="text-rose-400 font-bold">{realReport?.software.osName || hostInfo?.platform || 'No compatible'}</span></div>
-              <div>• Host Platform: <span className="text-slate-300">{hostInfo?.platform || 'Desconocido'}</span></div>
+              <div>• {t('appOsDetected')}: <span className="text-rose-400 font-bold">{realReport?.software.osName || hostInfo?.platform || t('appOsNotCompatible')}</span></div>
+              <div>• {t('appOsHostPlatform')}: <span className="text-slate-300">{hostInfo?.platform || t('appOsUnknown')}</span></div>
             </div>
             <p className="text-slate-400 text-[11px]">
-              Si no hay una detección de hardware o software real sobre Windows o Linux, la aplicación se detiene y no muestra datos simulados.
+              {t('appOsNoRealHardware')}
             </p>
           </div>
         </div>
@@ -193,18 +194,18 @@ const AppContent: React.FC = () => {
           <div className="flex items-center gap-2 border-b border-yellow-500 pb-2">
             <Monitor className="w-6 h-6 text-yellow-400" />
             <h2 className="text-sm font-bold text-yellow-300 uppercase">
-              SIN DETECCIÓN DE HARDWARE REAL
+              {t('appNoHwTitle')}
             </h2>
           </div>
           <p className="text-xs text-slate-300">
-            No se ha detectado hardware físico real o controladores en este sistema. De acuerdo con las instrucciones de ejecución, la aplicación no simula ningún componente y no muestra datos.
+            {t('appNoHwBody')}
           </p>
           <button
             onClick={refreshRealHardwareReport}
             className="px-3 py-1.5 bg-yellow-400 text-black font-bold text-xs hover:bg-yellow-300 flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Reintentar detección real</span>
+            <span>{t('appNoHwRetry')}</span>
           </button>
         </div>
       </div>
@@ -223,7 +224,7 @@ const AppContent: React.FC = () => {
 
         {/* Main Content Workspace */}
         <main className="flex-1 p-1 sm:p-2 w-full overflow-y-auto min-w-0 h-full relative z-10 bg-[#000022] border-2 border-cyan-400/50">
-          <Suspense fallback={<div className="p-4 text-cyan-300 text-sm">Cargando módulo...</div>}>
+          <Suspense fallback={<div className="p-4 text-cyan-300 text-sm">{t('appLoadingModule')}</div>}>
             {activeTab === 'dashboard' && <SmartCareDashboard />}
             {activeTab === 'drivers' && <DriverSoftwareUpdater />}
             {activeTab === 'registry' && <RegistryCleaner />}
