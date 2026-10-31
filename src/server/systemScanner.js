@@ -6,6 +6,7 @@ import { exec, execFile } from 'child_process';
 import { promisify } from 'util';
 import os from 'os';
 import fs from 'fs';
+import path from 'path';
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
 const platform = os.platform();
@@ -16,12 +17,18 @@ async function runPowerShell(command) {
     if (!isWindows)
         return '';
     try {
-        const encodedCommand = Buffer.from(command, 'utf16le').toString('base64');
-        const { stdout } = await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encodedCommand}`, {
-            maxBuffer: 1024 * 1024 * 10,
-            timeout: 15000
-        });
-        return stdout.trim();
+        const tmpFile = path.join(os.tmpdir(), `nexus-ps-${Date.now()}-${Math.random().toString(36).slice(2)}.ps1`);
+        fs.writeFileSync(tmpFile, command, 'utf8');
+        try {
+            const { stdout } = await execAsync(`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${tmpFile}"`, {
+                maxBuffer: 1024 * 1024 * 10,
+                timeout: 30000
+            });
+            return stdout.trim();
+        }
+        finally {
+            try { fs.unlinkSync(tmpFile); } catch (e) { /* ignore */ }
+        }
     }
     catch (err) {
         console.warn('PowerShell execution warning:', err.message || err);
