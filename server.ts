@@ -2,11 +2,12 @@ import express from 'express';
 import http from 'http';
 import { createServer as createViteServer } from 'vite';
 import os from 'os';
-import { exec } from 'child_process';
+import { exec, execFile } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import crypto from 'crypto';
 import {
   getRealInstalledApps,
   getRealDrivers,
@@ -17,10 +18,47 @@ import {
   executeToggleStartupItem,
   executeDeepSystemClean
 } from './src/server/systemScanner.ts';
+import {
+  COMMAND_CATALOG,
+  COMMAND_IDS,
+  getCommandById
+} from './src/shared/commandCatalog.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+
+/**
+ * Per-process session token. Every /api/* call must present it as a cookie.
+ * The cookie is handed out only when this server itself serves the app HTML
+ * (dev server or packaged static build), so a remote client can never obtain
+ * it without already rendering the page from 127.0.0.1.
+ */
+const SESSION_TOKEN = process.env.NEXUS_API_TOKEN || crypto.randomBytes(32).toString('hex');
+const SESSION_COOKIE = 'nexus_session';
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+
+function parseCookies(header: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return out;
+}
+
+function isLoopbackOrigin(origin: string | undefined): boolean {
+  if (!origin) return false;
+  try {
+    const url = new URL(origin);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && LOOPBACK_HOSTS.has(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 // Helper to determine Linux distribution name
 function getLinuxDistroName(): string {
@@ -376,18 +414,54 @@ async function startServer() {
   const isWindows = platform === 'win32';
   const isSupported = isLinux || isWindows;
 
-  app.use(express.json());
+  app.use(express.json({ limit: '256kb' }));
 
-  // CORS middleware for multi-port local dev
+  // --- Security gate -------------------------------------------------------
+  // 1. Reject requests whose Host header is not loopback (defeats DNS rebinding).
+  // 2. Hand the session cookie to whoever loads the app shell from this server.
+  // 3. Require that cookie on every /api/* call (no anonymous API access).
+  // 4. Only echo CORS for loopback origins, never "*".
   app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', '*');
-    res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
-    if (req.method === 'OPTIONS') {
-      return res.sendStatus(200);
+    const host = (req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
+    if (!LOOPBACK_HOSTS.has(host)) {
+      return res.status(403).json({ error: 'Host no permitido. Este servidor solo acepta conexiones locales.' });
     }
+
+    const origin = req.headers.origin;
+    if (isLoopbackOrigin(origin)) {
+      res.header('Access-Control-Allow-Origin', origin as string);
+      res.header('Vary', 'Origin');
+      res.header('Access-Control-Allow-Credentials', 'true');
+      res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      res.header('Access-Control-Allow-Headers', 'Content-Type, Accept');
+    }
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204);
+    }
+
+    const acceptsHtml = (req.headers.accept || '').includes('text/html');
+    if (!req.path.startsWith('/api/') && acceptsHtml) {
+      res.cookie(SESSION_COOKIE, SESSION_TOKEN, {
+        httpOnly: true,
+        sameSite: 'strict',
+        path: '/',
+        secure: false
+      });
+    }
+
+    if (req.path.startsWith('/api/')) {
+      const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+      if (token !== SESSION_TOKEN) {
+        return res.status(401).json({
+          error: 'No autorizado. Recargá la aplicación desde este equipo para obtener una sesión válida.',
+          code: 'NEXUS_AUTH_REQUIRED'
+        });
+      }
+    }
+
     next();
   });
+  // --- End security gate ---------------------------------------------------
 
   // 1. Real System Hardware & OS Info
   app.get('/api/system/info', async (req, res) => {
@@ -552,23 +626,58 @@ async function startServer() {
 
   // 10. Real Action Triggers: System Deep Clean
   app.post('/api/system/clean', async (req, res) => {
-    const result = await executeDeepSystemClean(req.body.targets || []);
+    const raw = req.body?.targets;
+    const targets = Array.isArray(raw) ? raw.filter((t: unknown) => typeof t === 'string') : undefined;
+    const result = await executeDeepSystemClean(targets);
     res.json(result);
   });
 
-  // 11. Kill Real Host Process
-  app.post('/api/system/process/kill', async (req, res) => {
-    const pid = parseInt(req.body.pid, 10);
-    if (!pid || isNaN(pid)) {
-      return res.status(400).json({ success: false, message: 'PID inválido' });
-    }
+  // 11. Kill Real Host Process (validated: real PID, real owner, no critical process)
+  const PROTECTED_PROCESSES = new Set([
+    'system', 'system idle process', 'smss.exe', 'csrss.exe', 'wininit.exe',
+    'winlogon.exe', 'services.exe', 'lsass.exe', 'svchost.exe'
+  ]);
+
+  async function getProcessName(pid: number): Promise<string | null> {
     try {
       if (isWindows) {
-        await execAsync(`taskkill /F /PID ${pid}`);
-      } else {
-        await execAsync(`kill -9 ${pid}`);
+        const { stdout } = await execFileAsync(
+          'tasklist.exe',
+          ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'],
+          { timeout: 8000, windowsHide: true }
+        );
+        const line = stdout.trim().split('\n')[0] || '';
+        const name = line.split('","')[0]?.replace(/"/g, '').trim();
+        return name || null;
       }
-      res.json({ success: true, message: `Proceso PID ${pid} terminado con éxito.` });
+      const comm = fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim();
+      return comm || null;
+    } catch {
+      return null;
+    }
+  }
+
+  app.post('/api/system/process/kill', async (req, res) => {
+    const pid = Number(req.body?.pid);
+    if (!Number.isInteger(pid) || pid <= 4) {
+      return res.status(400).json({ success: false, message: 'PID inválido.' });
+    }
+
+    const name = await getProcessName(pid);
+    if (!name) {
+      return res.status(404).json({ success: false, message: `No existe un proceso con PID ${pid}.` });
+    }
+    if (PROTECTED_PROCESSES.has(name.toLowerCase())) {
+      return res.status(403).json({ success: false, message: `"${name}" es un proceso crítico del sistema y no se puede terminar.` });
+    }
+
+    try {
+      if (isWindows) {
+        await execFileAsync('taskkill.exe', ['/PID', String(pid), '/F'], { timeout: 10000, windowsHide: true });
+      } else {
+        await execFileAsync('kill', ['-9', String(pid)], { timeout: 10000 });
+      }
+      res.json({ success: true, message: `Proceso ${name} (PID ${pid}) terminado.` });
     } catch (err: any) {
       res.status(500).json({ success: false, message: `Error al terminar proceso: ${err.message}` });
     }
@@ -595,9 +704,9 @@ async function startServer() {
   app.post('/api/system/network/tcp-tune', async (req, res) => {
     try {
       if (isWindows) {
-        const script = 'netsh int tcp set global autotuninglevel=normal; netsh int ip reset';
+        const script = 'netsh int tcp set global autotuninglevel=normal';
         const encoded = Buffer.from(script, 'utf16le').toString('base64');
-        await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encoded}`);
+        await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encoded}`, { windowsHide: true });
         res.json({ success: true, message: 'Pila TCP/IP optimizada (autotuninglevel=normal).' });
       } else if (isLinux) {
         await execAsync('sysctl -w net.ipv4.tcp_fastopen=3 2>/dev/null || true');
@@ -817,42 +926,60 @@ Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -eq 3 } | ForEac
     res.send(buffer);
   });
 
-  // 11. Real Shell Command Executor for the CLI Terminal
+  // 11. Whitelisted diagnostic commands for the CLI terminal
+  //     The client sends a command id; nothing from the request body ever
+  //     reaches a shell. Unknown ids are rejected without executing anything.
+  app.get('/api/system/commands', (req, res) => {
+    res.json({
+      commands: COMMAND_CATALOG.filter((c) => !c.exec || c.exec[platform as 'win32' | 'linux']).map((c) => ({
+        id: c.id,
+        label: c.label,
+        aliases: c.aliases
+      }))
+    });
+  });
+
   app.post('/api/system/exec', async (req, res) => {
-    const { command } = req.body;
-    if (!command || typeof command !== 'string') {
-      return res.status(400).json({ error: 'Command required' });
-    }
-
-    const trimmed = command.trim();
-    const allowedPrefixes = [
-      'uname', 'uptime', 'free', 'df', 'ps', 'date', 'whoami',
-      'lscpu', 'ip', 'hostname', 'echo', 'top', 'vmstat', 'nproc', 'ls',
-      'dpkg', 'cat /etc', 'cat /proc',
-      // Windows prefixes
-      'dir', 'ipconfig', 'systeminfo', 'get-process', 'get-service',
-      'tasklist', 'netstat', 'ping', 'driverquery', 'ver', 'set', 'tree'
-    ];
-
-    const lower = trimmed.toLowerCase();
-    const isAllowed = allowedPrefixes.some((p) => lower.startsWith(p));
-    if (!isAllowed) {
-      return res.json({
-        output: `Comando restringido. Comandos permitidos: ${allowedPrefixes.join(', ')}`
+    const commandId = typeof req.body?.commandId === 'string' ? req.body.commandId : '';
+    const definition = getCommandById(commandId);
+    if (!definition) {
+      return res.status(400).json({
+        error: 'Comando no permitido.',
+        availableCommands: COMMAND_IDS
       });
     }
 
     try {
-      let runCmd = trimmed;
-      if (isWindows) {
-        runCmd = `powershell.exe -NoProfile -NonInteractive -Command "${trimmed.replace(/"/g, '\\"')}"`;
+      if (definition.inProcess) {
+        const userInfo = os.userInfo();
+        const output = definition.inProcess({
+          platform,
+          type: os.type(),
+          release: os.release(),
+          arch: os.arch(),
+          hostname: os.hostname(),
+          username: userInfo.username,
+          uptimeSec: os.uptime(),
+          cpuCount: os.cpus().length
+        });
+        return res.json({ output: output.trim() || '[Comando ejecutado sin salida]' });
       }
-      const { stdout, stderr } = await execAsync(runCmd, { timeout: 10000, maxBuffer: 1024 * 1024 });
+
+      const spec = definition.exec?.[platform as 'win32' | 'linux'];
+      if (!spec) {
+        return res.status(400).json({ error: `"${definition.id}" no está disponible en ${platform}.` });
+      }
+
+      const { stdout, stderr } = await execFileAsync(spec.bin, spec.args, {
+        timeout: 10000,
+        maxBuffer: 1024 * 1024,
+        windowsHide: true
+      });
       const rawOutput = (stdout || stderr || '[Comando ejecutado sin salida]').trim();
-      const lines = rawOutput.split('\n').slice(0, 50).join('\n');
-      res.json({ output: lines });
+      const lines = rawOutput.split('\n').slice(0, 60).join('\n');
+      return res.json({ output: lines });
     } catch (err: any) {
-      res.json({ output: `Error: ${err.message}` });
+      return res.status(500).json({ output: `Error al ejecutar "${commandId}": ${err.message}` });
     }
   });
 
@@ -874,8 +1001,9 @@ Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -eq 3 } | ForEac
   }
 
   function listenOnPort(port: number, attemptsLeft = 10) {
-    const serverInstance = app.listen(port, '0.0.0.0', () => {
-      console.log(`[Nexus Optimizer] Server running at http://0.0.0.0:${port} on ${platform} (${isLinux ? getLinuxDistroName() : 'Windows'})`);
+    const serverInstance = app.listen(port, '127.0.0.1', () => {
+      console.log(`[Nexus Optimizer] Server running at http://127.0.0.1:${port} on ${platform} (${isLinux ? getLinuxDistroName() : 'Windows'})`);
+      console.log('[Nexus Optimizer] API protegida: solo loopback + cookie de sesión obligatoria.');
     });
 
     serverInstance.on('error', (err: any) => {

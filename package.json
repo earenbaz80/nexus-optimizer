@@ -57,6 +57,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "src/shared/**/*",
       "package.json"
     ],
     "win": {

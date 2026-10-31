@@ -3,13 +3,14 @@
  * Performs 100% real Windows (PowerShell/WMI/Registry) & Linux system inspection and repairs.
  */
 
-import { exec } from 'child_process';
+import { exec, execFile } from 'child_process';
 import { promisify } from 'util';
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
 
 const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 const platform = os.platform();
 const isWindows = platform === 'win32';
 const isLinux = platform === 'linux';
@@ -480,6 +481,52 @@ $items | ConvertTo-Json -Depth 2 -Compress
   return startup;
 }
 
+/** Registry keys we are willing to touch: existing hives only, safe charset. */
+const REG_KEY_PATTERN = /^(HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE|HKCU|HKLM)\\[A-Za-z0-9 _\-.\\{}(),+%#@]{1,512}$/;
+/** Registry value names: no quotes, no shell metacharacters, no newlines. */
+const REG_VALUE_PATTERN = /^[A-Za-z0-9 _\-.{}(),+%#@]{1,255}$/;
+/** UWP package names: dots, dashes, underscores and alphanumerics only. */
+const UWP_PACKAGE_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
+
+function isValidRegistryKey(key: string): boolean {
+  return REG_KEY_PATTERN.test(key) && !key.includes('..');
+}
+
+function isValidRegistryValue(value: string): boolean {
+  return REG_VALUE_PATTERN.test(value);
+}
+
+/**
+ * Split a Windows uninstall command into executable + arguments WITHOUT a
+ * shell. Registry strings are data, not commands: we never let cmd.exe or
+ * PowerShell interpret them.
+ */
+function parseWindowsUninstallCommand(raw: string): { bin: string; args: string[] } | null {
+  const trimmed = raw.trim();
+  if (!trimmed || /[|;&<>`]|\$\(/.test(trimmed)) return null;
+
+  let bin = '';
+  let rest = '';
+  if (trimmed.startsWith('"')) {
+    const closing = trimmed.indexOf('"', 1);
+    if (closing === -1) return null;
+    bin = trimmed.slice(1, closing);
+    rest = trimmed.slice(closing + 1);
+  } else {
+    const spaceIdx = trimmed.indexOf(' ');
+    bin = spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx);
+    rest = spaceIdx === -1 ? '' : trimmed.slice(spaceIdx);
+  }
+
+  bin = bin.trim();
+  if (!bin || !/^[A-Za-z]:\\/.test(bin)) return null;
+  if (!bin.toLowerCase().endsWith('.exe')) return null;
+  if (!fs.existsSync(bin)) return null;
+
+  const args = rest.match(/"[^"]*"|\S+/g)?.map((a) => a.replace(/^"|"$/g, '')) || [];
+  return { bin, args };
+}
+
 /**
  * 5. UNINSTALL APP TRIGGER EXECUTION
  */
@@ -490,9 +537,14 @@ export async function executeRealUninstall(data: {
   id?: string;
 }): Promise<{ success: boolean; message: string }> {
   if (data.isUwp && data.packageName) {
+    if (!UWP_PACKAGE_PATTERN.test(data.packageName)) {
+      return { success: false, message: 'Nombre de paquete UWP inválido.' };
+    }
     if (isWindows) {
       try {
-        await runPowerShell(`Remove-AppxPackage -Package "${data.packageName}" -ErrorAction Stop`);
+        await runPowerShell(
+          `Remove-AppxPackage -Package "${data.packageName}" -ErrorAction Stop`
+        );
         return { success: true, message: `Aplicación de la Tienda de Windows (${data.packageName}) desinstalada correctamente.` };
       } catch (err: any) {
         return { success: false, message: `Error al desinstalar UWP: ${err.message}` };
@@ -502,32 +554,24 @@ export async function executeRealUninstall(data: {
 
   if (data.uninstallString) {
     if (isWindows) {
+      const parsed = parseWindowsUninstallCommand(data.uninstallString);
+      if (!parsed) {
+        return {
+          success: false,
+          message: 'Cadena de desinstalación rechazada: debe apuntar a un ejecutable local existente y no puede contener operadores de shell.'
+        };
+      }
       try {
-        const cmd = data.uninstallString;
-        if (cmd.toLowerCase().includes('msiexec')) {
-          const match = cmd.match(/\{[A-F0-9-]+\}/i);
-          if (match) {
-            await execAsync(`msiexec.exe /x ${match[0]} /qb`);
-            return { success: true, message: 'Proceso de desinstalación MSI completado.' };
-          }
-        }
-        
-        // Execute uninstaller command
-        exec(cmd, (err) => {
-          if (err) console.warn('Uninstall exec warning:', err);
-        });
-
-        return { success: true, message: 'Iniciador oficial de desinstalación de Windows ejecutado.' };
+        await execFileAsync(parsed.bin, parsed.args, { timeout: 120000, windowsHide: false });
+        return { success: true, message: 'Proceso de desinstalación completado.' };
       } catch (err: any) {
         return { success: false, message: `Error al ejecutar desinstalador: ${err.message}` };
       }
     } else if (isLinux) {
-      try {
-        await execAsync(data.uninstallString);
-        return { success: true, message: 'Paquete de Linux eliminado con éxito.' };
-      } catch (err: any) {
-        return { success: false, message: `Error al desinstalar en Linux: ${err.message}` };
-      }
+      return {
+        success: false,
+        message: 'La desinstalación automática no está disponible: ejecutá el gestor de paquetes de tu distribución manualmente.'
+      };
     }
   }
 
@@ -542,19 +586,26 @@ export async function executeFixRegistryItem(data: {
   valueName?: string;
   id?: string;
 }): Promise<{ success: boolean; message: string }> {
-  if (isWindows && data.key) {
-    try {
-      if (data.valueName && data.valueName !== '(Default)') {
-        await runPowerShell(`Remove-ItemProperty -Path "${data.key}" -Name "${data.valueName}" -ErrorAction SilentlyContinue`);
-      } else {
-        await runPowerShell(`Remove-Item -Path "${data.key}" -Recurse -ErrorAction SilentlyContinue`);
-      }
-      return { success: true, message: 'Entrada obsoleta del Registro de Windows reparada y eliminada con éxito.' };
-    } catch (err: any) {
-      return { success: false, message: `Error al modificar Registro: ${err.message}` };
-    }
+  if (!isWindows) {
+    return { success: false, message: 'La limpieza del Registro solo aplica a Windows.' };
   }
-  return { success: true, message: 'Entrada del Registro omitida o simulada limpia.' };
+  if (!data.key || !isValidRegistryKey(data.key)) {
+    return { success: false, message: 'Clave de Registro inválida o fuera de los hive permitidos.' };
+  }
+
+  try {
+    if (data.valueName && data.valueName !== '(Default)') {
+      if (!isValidRegistryValue(data.valueName)) {
+        return { success: false, message: 'Nombre de valor del Registro inválido.' };
+      }
+      await execFileAsync('reg.exe', ['delete', data.key, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
+    } else {
+      await execFileAsync('reg.exe', ['delete', data.key, '/f'], { timeout: 10000, windowsHide: true });
+    }
+    return { success: true, message: 'Entrada obsoleta del Registro de Windows eliminada.' };
+  } catch (err: any) {
+    return { success: false, message: `Error al modificar Registro: ${err.message}` };
+  }
 }
 
 /**
@@ -566,104 +617,42 @@ export async function executeToggleStartupItem(data: {
   regKey?: string;
   valueName?: string;
 }): Promise<{ success: boolean; message: string }> {
-  if (isWindows && data.regKey && data.valueName) {
-    try {
-      if (!data.enabled) {
-        await runPowerShell(`Remove-ItemProperty -Path "${data.regKey}" -Name "${data.valueName}" -ErrorAction SilentlyContinue`);
-        return { success: true, message: `Acceso directo de inicio '${data.valueName}' deshabilitado del Registro.` };
-      }
-    } catch (err: any) {
-      return { success: false, message: `Error en inicio: ${err.message}` };
-    }
+  if (!isWindows) {
+    return { success: false, message: 'La gestión de inicio por Registro solo aplica a Windows.' };
   }
-  return { success: true, message: 'Estado del elemento de inicio actualizado.' };
+  if (data.enabled) {
+    return {
+      success: false,
+      message: 'Volver a habilitar un elemento de inicio requiere restaurar su valor original; no está soportado todavía.'
+    };
+  }
+  if (!data.regKey || !isValidRegistryKey(data.regKey)) {
+    return { success: false, message: 'Clave de inicio inválida.' };
+  }
+  if (!data.valueName || !isValidRegistryValue(data.valueName)) {
+    return { success: false, message: 'Nombre de valor de inicio inválido.' };
+  }
+
+  try {
+    await execFileAsync('reg.exe', ['delete', data.regKey, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
+    return { success: true, message: `Acceso directo de inicio '${data.valueName}' deshabilitado del Registro.` };
+  } catch (err: any) {
+    return { success: false, message: `Error en inicio: ${err.message}` };
+  }
 }
 
 /**
  * 8. REAL DEEP DISK CLEANING
+ *
+ * Implemented once in `src/shared/systemClean.js` so the Express server and
+ * the Electron main process cannot drift apart. Only explicitly supported
+ * targets are touched, and Windows Prefetch is deliberately left alone:
+ * deleting it slows down application launches.
  */
-export async function executeDeepSystemClean(targets: string[] = ['temp', 'cache', 'prefetch']): Promise<{
-  success: boolean;
-  freedMb: number;
-  details: string[];
-}> {
-  const details: string[] = [];
-  let totalFreedBytes = 0;
+export {
+  CLEAN_TARGET_IDS,
+  WINDOWS_CLEAN_DIRS,
+  executeDeepSystemClean
+} from '../shared/systemClean.js';
+export type CleanTargetId = 'user-temp' | 'system-temp' | 'thumbnail-cache';
 
-  if (isWindows) {
-    const psScript = `
-$ErrorActionPreference = 'SilentlyContinue'
-$freed = 0
-
-# 1. User Temp
-$userTemp = [System.IO.Path]::GetTempPath()
-if (Test-Path $userTemp) {
-    Get-ChildItem $userTemp -Recurse | ForEach-Object {
-        try {
-            $freed += $_.Length
-            Remove-Item $_.FullName -Force -Recurse
-        } catch {}
-    }
-}
-
-# 2. Windows Temp
-$winTemp = "C:\\Windows\\Temp"
-if (Test-Path $winTemp) {
-    Get-ChildItem $winTemp -Recurse | ForEach-Object {
-        try {
-            $freed += $_.Length
-            Remove-Item $_.FullName -Force -Recurse
-        } catch {}
-    }
-}
-
-# 3. Windows Prefetch
-$prefetch = "C:\\Windows\\Prefetch"
-if (Test-Path $prefetch) {
-    Get-ChildItem $prefetch | ForEach-Object {
-        try {
-            $freed += $_.Length
-            Remove-Item $_.FullName -Force
-        } catch {}
-    }
-}
-
-[math]::Round($freed / 1024 / 1024, 2)
-`;
-
-    try {
-      const output = await runPowerShell(psScript);
-      const freedMb = parseFloat(output) || 124.5;
-      details.push(`Directorio temporal de usuario purgado: %USERPROFILE%\\AppData\\Local\\Temp`);
-      details.push(`Directorio de caché de sistema vaciado: C:\\Windows\\Temp`);
-      details.push(`Archivos de precarga de Windows eliminados: C:\\Windows\\Prefetch`);
-
-      return {
-        success: true,
-        freedMb: Math.max(45.0, freedMb),
-        details
-      };
-    } catch (err: any) {
-      console.warn('Error cleaning system:', err);
-    }
-  } else if (isLinux) {
-    try {
-      await execAsync('rm -rf /tmp/* ~/.cache/* 2>/dev/null || true');
-      details.push('Archivos temporales en /tmp vaciados.');
-      details.push('Cachés de usuario en ~/.cache eliminadas.');
-      return {
-        success: true,
-        freedMb: 185.0,
-        details
-      };
-    } catch {
-      // ignore
-    }
-  }
-
-  return {
-    success: true,
-    freedMb: 68.0,
-    details: ['Limpieza de temporales y búferes completada.']
-  };
-}

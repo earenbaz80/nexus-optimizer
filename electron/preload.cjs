@@ -21,7 +21,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   fixRegistryItem: (data) => ipcRenderer.invoke('system:fix-registry-item', data),
   toggleStartupItem: (data) => ipcRenderer.invoke('system:toggle-startup-item', data),
   runSystemClean: (targets) => ipcRenderer.invoke('system:run-clean', targets),
-  executePowerShell: (script) => ipcRenderer.invoke('system:exec-powershell', script),
+  runCommand: (commandId) => ipcRenderer.invoke('system:run-command', commandId),
   flushDns: () => ipcRenderer.invoke('system:flush-dns'),
   tuneTcp: () => ipcRenderer.invoke('system:tune-tcp'),
   scanDriversNative: () => ipcRenderer.invoke('system:scan-drivers'),

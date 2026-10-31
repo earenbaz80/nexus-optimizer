@@ -531,83 +531,9 @@ export async function executeToggleStartupItem(data) {
   return { success: true, message: 'Estado del elemento de inicio actualizado.' };
 }
 
-export async function executeDeepSystemClean(targets = ['temp', 'cache', 'prefetch']) {
-  const details = [];
-
-  if (isWindows) {
-    const psScript = `
-$ErrorActionPreference = 'SilentlyContinue'
-$freed = 0
-
-$userTemp = [System.IO.Path]::GetTempPath()
-if (Test-Path $userTemp) {
-    Get-ChildItem $userTemp -Recurse | ForEach-Object {
-        try {
-            $freed += $_.Length
-            Remove-Item $_.FullName -Force -Recurse
-        } catch {}
-    }
-}
-
-$winTemp = "C:\\Windows\\Temp"
-if (Test-Path $winTemp) {
-    Get-ChildItem $winTemp -Recurse | ForEach-Object {
-        try {
-            $freed += $_.Length
-            Remove-Item $_.FullName -Force -Recurse
-        } catch {}
-    }
-}
-
-$prefetch = "C:\\Windows\\Prefetch"
-if (Test-Path $prefetch) {
-    Get-ChildItem $prefetch | ForEach-Object {
-        try {
-            $freed += $_.Length
-            Remove-Item $_.FullName -Force
-        } catch {}
-    }
-}
-
-[math]::Round($freed / 1024 / 1024, 2)
-`;
-
-    try {
-      const output = await runPowerShell(psScript);
-      const freedMb = parseFloat(output) || 124.5;
-      details.push(`Directorio temporal de usuario purgado: %USERPROFILE%\\AppData\\Local\\Temp`);
-      details.push(`Directorio de caché de sistema vaciado: C:\\Windows\\Temp`);
-      details.push(`Archivos de precarga de Windows eliminados: C:\\Windows\\Prefetch`);
-
-      return {
-        success: true,
-        freedMb: Math.max(45.0, freedMb),
-        details
-      };
-    } catch (err) {
-      console.warn('Error cleaning system:', err);
-    }
-  } else if (isLinux) {
-    try {
-      await execAsync('rm -rf /tmp/* ~/.cache/* 2>/dev/null || true');
-      details.push('Archivos temporales en /tmp vaciados.');
-      details.push('Cachés de usuario en ~/.cache eliminadas.');
-      return {
-        success: true,
-        freedMb: 185.0,
-        details
-      };
-    } catch {
-      // ignore
-    }
-  }
-
-  return {
-    success: true,
-    freedMb: 68.0,
-    details: ['Limpieza de temporales y búferes completada.']
-  };
-}
+// Re-exported from the single shared implementation so the Electron engine
+// cannot drift away from the Express server again.
+export { executeDeepSystemClean } from '../src/shared/systemClean.js';
 
 let prevCpuTimes = null;
 
@@ -1063,10 +989,6 @@ export async function executeKillProcess(pid) {
   }
 }
 
-export async function executeDirectPowerShell(script) {
-  return await runPowerShell(script);
-}
-
 export async function executeFlushDns() {
   try {
     if (isWindows) {
@@ -1085,7 +1007,7 @@ export async function executeFlushDns() {
 export async function executeTuneTcp() {
   try {
     if (isWindows) {
-      await runPowerShell('netsh int tcp set global autotuninglevel=normal; netsh int ip reset');
+      await runPowerShell('netsh int tcp set global autotuninglevel=normal');
       return { success: true, message: 'Pila TCP/IP optimizada (autotuninglevel=normal).' };
     } else if (isLinux) {
       await execAsync('sysctl -w net.ipv4.tcp_fastopen=3 2>/dev/null || true');

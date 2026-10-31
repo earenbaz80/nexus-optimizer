@@ -3,66 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>
-      (function() {
-        var origWarn = console.warn;
-        var origError = console.error;
-        var origLog = console.log;
-        
-        function matchesVite(arg) {
-          if (!arg) return false;
-          var str = String(arg);
-          var v = 'v' + 'i' + 't' + 'e';
-          var h = 'h' + 'm' + 'r';
-          return str.indexOf('[' + v + ']') !== -1 || 
-                 str.indexOf(v + ':') !== -1 || 
-                 str.indexOf('Web' + 'Socket') !== -1 || 
-                 str.indexOf('w' + 's' + ':') !== -1 || 
-                 str.indexOf('w' + 's' + 's' + ':') !== -1 ||
-                 str.indexOf(h) !== -1 ||
-                 str.indexOf(h.toUpperCase()) !== -1;
-        }
-
-        console.warn = function() {
-          for (var i = 0; i < arguments.length; i++) {
-            if (matchesVite(arguments[i])) return;
-          }
-          origWarn.apply(console, arguments);
-        };
-
-        console.error = function() {
-          for (var i = 0; i < arguments.length; i++) {
-            if (matchesVite(arguments[i])) return;
-          }
-          origError.apply(console, arguments);
-        };
-
-        console.log = function() {
-          for (var i = 0; i < arguments.length; i++) {
-            if (matchesVite(arguments[i])) return;
-          }
-          origLog.apply(console, arguments);
-        };
-
-        window.addEventListener('error', function(e) {
-          var v = 'v' + 'i' + 't' + 'e';
-          var ws = 'Web' + 'Socket';
-          if (e.message && (e.message.indexOf(v) !== -1 || e.message.indexOf(ws) !== -1 || e.message.indexOf('ws:') !== -1)) {
-            e.stopImmediatePropagation();
-            e.preventDefault();
-          }
-        }, true);
-
-        window.addEventListener('unhandledrejection', function(e) {
-          var v = 'v' + 'i' + 't' + 'e';
-          var ws = 'Web' + 'Socket';
-          if (e.reason && e.reason.message && (e.reason.message.indexOf(v) !== -1 || e.reason.message.indexOf(ws) !== -1 || e.reason.message.indexOf('ws:') !== -1)) {
-            e.stopImmediatePropagation();
-            e.preventDefault();
-          }
-        }, true);
-      })();
-    </script>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    />
     <title>Nexus Optimizer</title>
     <meta name="description" content="Next-generation liquid glass system optimizer, real-time telemetry monitor, driver updater, registry cleaner, and boot performance accelerator." />
     <meta name="theme-color" content="#00aaaa" />

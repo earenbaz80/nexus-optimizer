@@ -1,8 +1,10 @@
 import { app, BrowserWindow, ipcMain, shell, Menu } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createServer } from 'http';
-import { 
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import os from 'os';
+import {
   getRealInstalledApps, 
   getRealDrivers, 
   getRealRegistryIssues, 
@@ -14,11 +16,13 @@ import {
   getRealSystemInfo,
   getRealProcesses,
   executeKillProcess,
-  executeDirectPowerShell,
   executeFlushDns,
   executeTuneTcp,
   executeScanDrivers
 } from './systemEngine.js';
+import { getCommandById, COMMAND_IDS } from '../src/shared/commandCatalog.js';
+
+const execFileAsync = promisify(execFile);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,8 +43,8 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false,
-      webSecurity: false,
+      sandbox: true,
+      webSecurity: true,
     },
     frame: false, // Frameless window to allow dragging via custom header
     resizable: true, // Allow resizing the application window with pointer
@@ -182,8 +186,37 @@ ipcMain.handle('system:kill-process', async (event, pid) => {
   return await executeKillProcess(pid);
 });
 
-ipcMain.handle('system:exec-powershell', async (event, script) => {
-  return await executeDirectPowerShell(script);
+ipcMain.handle('system:run-command', async (event, commandId) => {
+  const definition = getCommandById(commandId);
+  if (!definition) {
+    throw new Error(`Comando no permitido. Disponibles: ${COMMAND_IDS.join(', ')}`);
+  }
+
+  if (definition.inProcess) {
+    const userInfo = os.userInfo();
+    return definition.inProcess({
+      platform: process.platform,
+      type: os.type(),
+      release: os.release(),
+      arch: os.arch(),
+      hostname: os.hostname(),
+      username: userInfo.username,
+      uptimeSec: os.uptime(),
+      cpuCount: os.cpus().length
+    });
+  }
+
+  const spec = definition.exec?.[process.platform];
+  if (!spec) {
+    throw new Error(`"${definition.id}" no está disponible en ${process.platform}.`);
+  }
+
+  const { stdout, stderr } = await execFileAsync(spec.bin, spec.args, {
+    timeout: 10000,
+    maxBuffer: 1024 * 1024,
+    windowsHide: true
+  });
+  return (stdout || stderr || '[Comando ejecutado sin salida]').trim();
 });
 
 ipcMain.handle('system:flush-dns', async () => {

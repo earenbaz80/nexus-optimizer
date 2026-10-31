@@ -259,30 +259,32 @@ async function checkJsonEndpoint(url: string, init?: RequestInit): Promise<Respo
 
 async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const normPath = path.startsWith('/') ? path : '/' + path;
+  // Session cookie is required by the host API; always send it on loopback calls.
+  const opts: RequestInit = { credentials: 'include', ...init };
 
   // 1. If we already found the working backend base URL, use it first
   if (discoveredApiBase !== null) {
-    const res = await checkJsonEndpoint(`${discoveredApiBase}${normPath}`, init);
+    const res = await checkJsonEndpoint(`${discoveredApiBase}${normPath}`, opts);
     if (res) return res;
     discoveredApiBase = null; // reset if port changed
   }
 
   // 2. Try current relative origin
-  const localRes = await checkJsonEndpoint(normPath, init);
+  const localRes = await checkJsonEndpoint(normPath, opts);
   if (localRes) {
     discoveredApiBase = '';
     return localRes;
   }
 
-  // 3. Probe candidate localhost ports where server.ts could be listening
+  // 3. Probe candidate loopback ports where server.ts could be listening
   const candidatePorts = ['3001', '3000', '3002', '3003', '3004', '8080'];
   if (typeof window !== 'undefined' && window.location.port && !candidatePorts.includes(window.location.port)) {
     candidatePorts.unshift(window.location.port);
   }
 
   for (const port of candidatePorts) {
-    const candidateBase = `http://localhost:${port}`;
-    const res = await checkJsonEndpoint(`${candidateBase}${normPath}`, init);
+    const candidateBase = `http://127.0.0.1:${port}`;
+    const res = await checkJsonEndpoint(`${candidateBase}${normPath}`, opts);
     if (res) {
       discoveredApiBase = candidateBase;
       return res;
@@ -290,7 +292,7 @@ async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   }
 
   // Fallback to direct fetch
-  return fetch(normPath, init);
+  return fetch(normPath, opts);
 }
 
 /**
@@ -594,12 +596,13 @@ export async function measureRealSpeedMbps(): Promise<number> {
 }
 
 /**
- * Execute real terminal command on backend or via Electron
+ * Execute a whitelisted diagnostic command (see src/shared/commandCatalog.js).
+ * The argument is a command id, never a free-form shell string.
  */
-export async function executeRealCommand(command: string): Promise<string> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.executePowerShell) {
+export async function executeRealCommand(commandId: string): Promise<string> {
+  if (typeof window !== 'undefined' && (window as any).electronAPI?.runCommand) {
     try {
-      const output = await (window as any).electronAPI.executePowerShell(command);
+      const output = await (window as any).electronAPI.runCommand(commandId);
       return output || '[Comando ejecutado sin salida]';
     } catch (err: any) {
       return `Error: ${err.message}`;
@@ -610,7 +613,7 @@ export async function executeRealCommand(command: string): Promise<string> {
     const res = await apiFetch('/api/system/exec', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ command })
+      body: JSON.stringify({ commandId })
     });
     const data = await res.json();
     return data.output || data.error || 'Sin respuesta.';

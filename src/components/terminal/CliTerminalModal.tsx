@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { downloadAsciiReport } from '../../utils/reportExporter';
 import { executeRealCommand } from '../../utils/realSystemEngine';
+import { COMMAND_IDS, resolveCommandId } from '../../shared/commandCatalog.js';
 import { Terminal as TerminalIcon, X, Play, RefreshCw, Download, Sparkles } from 'lucide-react';
 
 interface CliTerminalModalProps {
@@ -154,20 +155,30 @@ Respuesta desde 127.0.0.1: bytes=32 tiempo=${realReport?.hardware.rttLatencyMs |
       setInputVal('');
       return;
     } else {
-      // Execute REAL system command on the host backend
-      try {
-        const output = await executeRealCommand(cmd);
-        newLogs.push({
-          id: (Date.now() + 1).toString(),
-          type: 'output',
-          text: output
-        });
-      } catch (err: any) {
+      // Host execution is restricted to the shared whitelist: unknown input
+      // never reaches a shell, it is rejected before leaving the app.
+      const commandId = resolveCommandId(cmd);
+      if (!commandId) {
         newLogs.push({
           id: (Date.now() + 1).toString(),
           type: 'error',
-          text: `Error ejecutando comando "${cmd}": ${err.message}`
+          text: `Comando no permitido: "${cmd}"\nComandos de host disponibles: ${COMMAND_IDS.join(', ')}`
         });
+      } else {
+        try {
+          const output = await executeRealCommand(commandId);
+          newLogs.push({
+            id: (Date.now() + 1).toString(),
+            type: 'output',
+            text: output
+          });
+        } catch (err: any) {
+          newLogs.push({
+            id: (Date.now() + 1).toString(),
+            type: 'error',
+            text: `Error ejecutando "${commandId}": ${err.message}`
+          });
+        }
       }
       setHistory(newLogs);
       setInputVal('');
