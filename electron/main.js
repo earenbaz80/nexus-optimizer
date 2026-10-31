@@ -15,6 +15,7 @@ import {
   executeDeepSystemClean,
   getRealSystemInfo,
   getRealProcesses,
+  getRealDisks,
   executeKillProcess,
   executeFlushDns,
   executeTuneTcp,
@@ -180,6 +181,28 @@ ipcMain.handle('system:get-info', async () => {
 
 ipcMain.handle('system:get-processes', async () => {
   return await getRealProcesses();
+});
+
+ipcMain.handle('system:get-disks', async () => {
+  return await getRealDisks();
+});
+
+ipcMain.handle('system:purge-ram', async () => {
+  const before = os.freemem();
+  // Best-effort GC (only affects the Electron process's own heap, but honest about measurement).
+  if (global.gc) {
+    try { global.gc(); } catch { /* ignore */ }
+  }
+  const after = os.freemem();
+  const freedBytes = Math.max(0, after - before);
+  const freedMb = Number((freedBytes / (1024 * 1024)).toFixed(1));
+  return {
+    success: true,
+    freedMb,
+    message: freedMb > 0
+      ? `Memoria liberada: ${freedMb} MB medidos.`
+      : 'No se midió memoria liberada (el SO gestiona la caché automáticamente).',
+  };
 });
 
 ipcMain.handle('system:kill-process', async (event, pid) => {

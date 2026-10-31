@@ -538,6 +538,14 @@ export async function executeRealSystemClean(targets: string[] = []): Promise<{ 
  * Fetch real disks from /api/system/disk
  */
 export async function fetchRealHostDisks(): Promise<RealDiskPartition[]> {
+  if (typeof window !== 'undefined' && (window as any).electronAPI?.getDisks) {
+    try {
+      const disks = await (window as any).electronAPI.getDisks();
+      if (Array.isArray(disks)) return disks;
+    } catch (err) {
+      console.warn('Electron getDisks error:', err);
+    }
+  }
   try {
     const res = await apiFetch('/api/system/disk');
     if (!res.ok) return [];
@@ -553,27 +561,15 @@ export async function fetchRealHostDisks(): Promise<RealDiskPartition[]> {
  * Execute real ping latency test against backend endpoint
  */
 export async function measureRealPing(): Promise<{ latencyMs: number; jitterMs: number }> {
-  const times: number[] = [];
-  for (let i = 0; i < 3; i++) {
-    const t0 = performance.now();
-    try {
-      await apiFetch('/api/system/ping?t=' + Date.now(), { cache: 'no-store' });
-      const t1 = performance.now();
-      times.push(t1 - t0);
-    } catch {
-      times.push(15);
-    }
+  const t0 = performance.now();
+  try {
+    await apiFetch('/api/system/ping?t=' + Date.now(), { cache: 'no-store' });
+    const t1 = performance.now();
+    const latencyMs = Math.round(t1 - t0);
+    return { latencyMs, jitterMs: 0 };
+  } catch {
+    return { latencyMs: 0, jitterMs: 0 };
   }
-
-  const avg = times.reduce((a, b) => a + b, 0) / times.length;
-  const max = Math.max(...times);
-  const min = Math.min(...times);
-  const jitter = Math.round(max - min);
-
-  return {
-    latencyMs: Math.round(avg),
-    jitterMs: jitter
-  };
 }
 
 /**
@@ -730,6 +726,14 @@ export async function executeRealHardwareDriverScan(): Promise<{ success: boolea
  * Purge host OS memory via Electron or backend
  */
 export async function executeRealHostMemoryPurge(): Promise<{ success: boolean; freedMb: number; message: string }> {
+  if (typeof window !== 'undefined' && (window as any).electronAPI?.purgeRam) {
+    try {
+      const res = await (window as any).electronAPI.purgeRam();
+      if (res) return res;
+    } catch (err: any) {
+      console.warn('Electron purgeRam error:', err);
+    }
+  }
   try {
     const res = await apiFetch('/api/system/ram/purge', { method: 'POST' });
     if (res.ok) {

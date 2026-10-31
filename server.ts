@@ -24,6 +24,7 @@ import {
   getCommandById
 } from './src/shared/commandCatalog.js';
 import { getRealProcesses } from './src/shared/processes.js';
+import { getRealDisks } from './src/shared/disks.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -752,92 +753,11 @@ async function startServer() {
     }
   });
 
-  // 8. Real Host Storage & Disks
+  // 8. Real Host Storage & Disks (shared implementation)
   app.get('/api/system/disk', async (req, res) => {
-    if (!isSupported) {
-      return res.json({ disks: [] });
-    }
-
     try {
-      if (isLinux) {
-        const { stdout } = await execAsync('df -kP / /tmp 2>/dev/null || df -kP /');
-        const lines = stdout.trim().split('\n');
-        const disks = lines.slice(1).map((line) => {
-          const parts = line.trim().split(/\s+/);
-          const totalKb = parseInt(parts[1], 10) || 0;
-          const usedKb = parseInt(parts[2], 10) || 0;
-          const availKb = parseInt(parts[3], 10) || 0;
-          const pctStr = parts[4] || '0%';
-          const mount = parts[5] || '/';
-          return {
-            mount,
-            totalMb: Math.round(totalKb / 1024),
-            usedMb: Math.round(usedKb / 1024),
-            availMb: Math.round(availKb / 1024),
-            percentage: parseInt(pctStr.replace('%', ''), 10) || 0
-          };
-        });
-        return res.json({ disks });
-      } else if (isWindows) {
-        try {
-          const psScript = `
-$ErrorActionPreference = 'SilentlyContinue'
-Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -eq 3 } | ForEach-Object {
-    [PSCustomObject]@{
-        mount = [string]$_.DeviceID
-        totalBytes = [double]$_.Size
-        freeBytes = [double]$_.FreeSpace
-    }
-} | ConvertTo-Json -Compress
-`;
-          const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
-          const { stdout } = await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encoded}`);
-          if (stdout.trim()) {
-            const parsed = JSON.parse(stdout.trim());
-            const list = Array.isArray(parsed) ? parsed : [parsed];
-            const disks = list.map((d: any) => {
-              const totalMb = Math.round((d.totalBytes || 1) / (1024 * 1024));
-              const freeMb = Math.round((d.freeBytes || 0) / (1024 * 1024));
-              const usedMb = Math.max(0, totalMb - freeMb);
-              return {
-                mount: d.mount || 'C:',
-                totalMb,
-                usedMb,
-                availMb: freeMb,
-                percentage: Math.round((usedMb / (totalMb || 1)) * 100)
-              };
-            });
-            return res.json({ disks });
-          }
-        } catch {
-          // Fallback to wmic if PowerShell CimInstance fails
-          try {
-            const { stdout } = await execAsync('wmic logicaldisk get Caption,FreeSpace,Size /format:csv');
-            const lines = stdout.trim().split('\n').slice(1);
-            const disks = lines.map((line) => {
-              const parts = line.split(',');
-              const mount = parts[1] || 'C:';
-              const freeBytes = parseInt(parts[2], 10) || 0;
-              const totalBytes = parseInt(parts[3], 10) || 1;
-              const totalMb = Math.round(totalBytes / (1024 * 1024));
-              const freeMb = Math.round(freeBytes / (1024 * 1024));
-              const usedMb = Math.max(0, totalMb - freeMb);
-              return {
-                mount,
-                totalMb,
-                usedMb,
-                availMb: freeMb,
-                percentage: Math.round((usedMb / totalMb) * 100)
-              };
-            });
-            return res.json({ disks });
-          } catch {
-            // ignore
-          }
-        }
-      }
-
-      res.json({ disks: [] });
+      const disks = await getRealDisks();
+      res.json({ disks });
     } catch (err: any) {
       res.status(500).json({ error: err.message, disks: [] });
     }

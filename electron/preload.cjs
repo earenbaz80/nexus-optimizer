@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getRegistryIssues: () => ipcRenderer.invoke('system:get-registry-issues'),
   getStartupItems: () => ipcRenderer.invoke('system:get-startup-items'),
   getProcesses: () => ipcRenderer.invoke('system:get-processes'),
+  getDisks: () => ipcRenderer.invoke('system:get-disks'),
+  purgeRam: () => ipcRenderer.invoke('system:purge-ram'),
   killProcess: (pid) => ipcRenderer.invoke('system:kill-process', pid),
   uninstallApp: (data) => ipcRenderer.invoke('system:uninstall-app', data),
   fixRegistryItem: (data) => ipcRenderer.invoke('system:fix-registry-item', data),

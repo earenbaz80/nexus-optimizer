@@ -916,6 +916,7 @@ export async function getRealSystemInfo() {
 
 // Re-exported from the single shared implementation.
 export { getRealProcesses } from '../src/shared/processes.js';
+export { getRealDisks } from '../src/shared/disks.js';
 
 export async function executeKillProcess(pid) {
   try {

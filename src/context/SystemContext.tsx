@@ -662,6 +662,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Periodic Telemetry Loop with Real Host & Device Data (1000ms live refresh)
   useEffect(() => {
+    // In the packaged Electron app there is no Express backend; skip the 1s
+    // polling loop to avoid spamming failed requests. Telemetry uses initial data.
+    if (typeof window !== 'undefined' && (window as any).electronAPI) {
+      return;
+    }
     let isCancelled = false;
 
     const interval = setInterval(async () => {
