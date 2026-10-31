@@ -1,0 +1,6 @@
+{
+  "name": "Nexus Optimizer",
+  "description": "Next-generation liquid glass system optimizer, real-time telemetry monitor, driver updater, registry cleaner, and boot performance accelerator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

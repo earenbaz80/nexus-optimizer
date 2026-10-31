@@ -1,0 +1,215 @@
+import { app, BrowserWindow, ipcMain, shell, Menu } from 'electron';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createServer } from 'http';
+import { 
+  getRealInstalledApps, 
+  getRealDrivers, 
+  getRealRegistryIssues, 
+  getRealStartupItems, 
+  executeRealUninstall, 
+  executeFixRegistryItem, 
+  executeToggleStartupItem, 
+  executeDeepSystemClean,
+  getRealSystemInfo,
+  getRealProcesses,
+  executeKillProcess,
+  executeDirectPowerShell,
+  executeFlushDns,
+  executeTuneTcp,
+  executeScanDrivers
+} from './systemEngine.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+let mainWindow = null;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 840,
+    minWidth: 980,
+    minHeight: 650,
+    title: 'Nexus Optimizer',
+    icon: path.join(__dirname, '../public/icon.svg'),
+    backgroundColor: '#000033',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: false,
+      webSecurity: false,
+    },
+    frame: false, // Frameless window to allow dragging via custom header
+    resizable: true, // Allow resizing the application window with pointer
+    autoHideMenuBar: true,
+    show: false, // Show when ready to prevent flicker
+  });
+
+  // Custom application menu
+  const menuTemplate = [
+    {
+      label: 'Sistema',
+      submenu: [
+        { label: 'Reiniciar Nexus Optimizer', accelerator: 'CmdOrCtrl+R', click: () => mainWindow?.reload() },
+        { label: 'Alternar Pantalla Completa', accelerator: 'F11', click: () => mainWindow?.setFullScreen(!mainWindow.isFullScreen()) },
+        { type: 'separator' },
+        { label: 'Salir', accelerator: 'CmdOrCtrl+Q', click: () => app.quit() }
+      ]
+    },
+    {
+      label: 'Herramientas',
+      submenu: [
+        { label: 'Herramientas de Desarrollador', accelerator: 'F12', click: () => mainWindow?.webContents.toggleDevTools() },
+        { type: 'separator' },
+        { label: 'Zoom +', accelerator: 'CmdOrCtrl+Plus', role: 'zoomIn' },
+        { label: 'Zoom -', accelerator: 'CmdOrCtrl+-', role: 'zoomOut' },
+        { label: 'Restablecer Zoom', accelerator: 'CmdOrCtrl+0', role: 'resetZoom' }
+      ]
+    },
+    {
+      label: 'Ayuda',
+      submenu: [
+        {
+          label: 'Acerca de Nexus Optimizer',
+          click: () => {
+            shell.openExternal('https://github.com');
+          }
+        }
+      ]
+    }
+  ];
+
+  const menu = Menu.buildFromTemplate(menuTemplate);
+  Menu.setApplicationMenu(menu);
+
+  // Load URL
+  if (isDev && process.env.VITE_DEV_SERVER_URL) {
+    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
+  } else if (isDev) {
+    mainWindow.loadURL('http://localhost:3000');
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
+  }
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+    mainWindow.focus();
+  });
+
+  // Open external links in default browser
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https:') || url.startsWith('http:')) {
+      shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+// Window controls IPC
+ipcMain.handle('app:minimize', () => {
+  mainWindow?.minimize();
+});
+
+ipcMain.handle('app:maximize', () => {
+  if (mainWindow?.isMaximized()) {
+    mainWindow.unmaximize();
+  } else {
+    mainWindow?.maximize();
+  }
+});
+
+ipcMain.handle('app:close', () => {
+  mainWindow?.close();
+});
+
+ipcMain.handle('app:get-version', () => {
+  return app.getVersion();
+});
+
+ipcMain.handle('app:is-packaged', () => {
+  return app.isPackaged;
+});
+
+// Deep Real System IPC Handlers
+ipcMain.handle('system:get-installed-apps', async () => {
+  return await getRealInstalledApps();
+});
+
+ipcMain.handle('system:get-drivers', async () => {
+  return await getRealDrivers();
+});
+
+ipcMain.handle('system:get-registry-issues', async () => {
+  return await getRealRegistryIssues();
+});
+
+ipcMain.handle('system:get-startup-items', async () => {
+  return await getRealStartupItems();
+});
+
+ipcMain.handle('system:uninstall-app', async (event, data) => {
+  return await executeRealUninstall(data);
+});
+
+ipcMain.handle('system:fix-registry-item', async (event, data) => {
+  return await executeFixRegistryItem(data);
+});
+
+ipcMain.handle('system:toggle-startup-item', async (event, data) => {
+  return await executeToggleStartupItem(data);
+});
+
+ipcMain.handle('system:run-clean', async (event, targets) => {
+  return await executeDeepSystemClean(targets);
+});
+
+ipcMain.handle('system:get-info', async () => {
+  return await getRealSystemInfo();
+});
+
+ipcMain.handle('system:get-processes', async () => {
+  return await getRealProcesses();
+});
+
+ipcMain.handle('system:kill-process', async (event, pid) => {
+  return await executeKillProcess(pid);
+});
+
+ipcMain.handle('system:exec-powershell', async (event, script) => {
+  return await executeDirectPowerShell(script);
+});
+
+ipcMain.handle('system:flush-dns', async () => {
+  return await executeFlushDns();
+});
+
+ipcMain.handle('system:tune-tcp', async () => {
+  return await executeTuneTcp();
+});
+
+ipcMain.handle('system:scan-drivers', async () => {
+  return await executeScanDrivers();
+});
+
+app.whenReady().then(() => {
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});

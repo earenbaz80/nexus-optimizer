@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#000044" />
+      <stop offset="50%" stop-color="#000077" />
+      <stop offset="100%" stop-color="#000022" />
+    </linearGradient>
+    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00ffff" />
+      <stop offset="100%" stop-color="#0088cc" />
+    </linearGradient>
+    <linearGradient id="yellowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffff00" />
+      <stop offset="100%" stop-color="#ffaa00" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Base App Window / Frame -->
+  <rect width="512" height="512" rx="96" fill="url(#bgGrad)" />
+  <rect x="16" y="16" width="480" height="480" rx="84" fill="none" stroke="#00ffff" stroke-width="8" stroke-opacity="0.8" />
+  <rect x="28" y="28" width="456" height="456" rx="72" fill="none" stroke="#0088aa" stroke-width="3" stroke-opacity="0.5" />
+
+  <!-- Top Title Bar in Frame -->
+  <rect x="36" y="36" width="440" height="48" rx="24" fill="#00aaaa" fill-opacity="0.3" stroke="#00ffff" stroke-width="2" />
+  <circle cx="68" cy="60" r="10" fill="#ff5555" />
+  <circle cx="98" cy="60" r="10" fill="#ffff55" />
+  <circle cx="128" cy="60" r="10" fill="#55ff55" />
+  <text x="256" y="66" fill="#00ffff" font-family="monospace, sans-serif" font-size="20" font-weight="900" text-anchor="middle" letter-spacing="4">NEXUS.SYS</text>
+
+  <!-- Central Commander Chip / Hex Core -->
+  <g transform="translate(256, 280)">
+    <!-- Circuit lines radiating out -->
+    <path d="M-140 -80 L-180 -120 M140 -80 L180 -120 M-140 80 L-180 120 M140 80 L180 120 M0 -140 L0 -180 M0 140 L0 180 M-150 0 L-190 0 M150 0 L190 0" stroke="#00ffff" stroke-width="6" stroke-linecap="round" stroke-opacity="0.6" />
+    <circle cx="-180" cy="-120" r="8" fill="#00ffff" />
+    <circle cx="180" cy="-120" r="8" fill="#00ffff" />
+    <circle cx="-180" cy="120" r="8" fill="#00ffff" />
+    <circle cx="180" cy="120" r="8" fill="#00ffff" />
+
+    <!-- CPU Outer Hexagon / Octagon -->
+    <polygon points="-110,-60 -60,-110 60,-110 110,-60 110,60 60,110 -60,110 -110,60" fill="#000033" stroke="url(#cyanGrad)" stroke-width="12" filter="url(#glow)" />
+    <polygon points="-90,-50 -50,-90 50,-90 90,-50 90,50 50,90 -50,90 -90,50" fill="#000055" stroke="#ffff00" stroke-width="4" stroke-opacity="0.8" />
+
+    <!-- Terminal Command Prompt >_ Inside Chip -->
+    <!-- Chevron '>' -->
+    <path d="M-45 -35 L-10 0 L-45 35" fill="none" stroke="url(#cyanGrad)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- Blinking Cursor '_' -->
+    <line x1="5" y1="35" x2="45" y2="35" stroke="url(#yellowGrad)" stroke-width="18" stroke-linecap="round" />
+    <!-- Turbo Lightning Dot -->
+    <polygon points="20,-30 40,-30 25,-10 45,-10 15,20 25,-5 10,-5" fill="#00ffcc" filter="url(#glow)" />
+  </g>
+
+  <!-- Bottom Speed & Status Bars -->
+  <g transform="translate(64, 440)">
+    <rect x="0" y="0" width="384" height="24" rx="6" fill="#000022" stroke="#00aaaa" stroke-width="2" />
+    <!-- Glowing segments -->
+    <rect x="4" y="4" width="36" height="16" fill="#00ffcc" />
+    <rect x="44" y="4" width="36" height="16" fill="#00ffcc" />
+    <rect x="84" y="4" width="36" height="16" fill="#00ffcc" />
+    <rect x="124" y="4" width="36" height="16" fill="#00ffcc" />
+    <rect x="164" y="4" width="36" height="16" fill="#00ffcc" />
+    <rect x="204" y="4" width="36" height="16" fill="#ffff00" />
+    <rect x="244" y="4" width="36" height="16" fill="#ffff00" />
+    <rect x="284" y="4" width="36" height="16" fill="#ff5555" />
+    <rect x="324" y="4" width="56" height="16" fill="#000044" />
+  </g>
+</svg>

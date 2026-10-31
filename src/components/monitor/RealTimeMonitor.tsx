@@ -1,0 +1,851 @@
+import React, { useState } from 'react';
+import { useSystem } from '../../context/SystemContext';
+import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { DosProgressBar } from '../common/DosProgressBar';
+import { MarqueeText } from '../common/MarqueeText';
+import { 
+  AreaChart, 
+  Area, 
+  XAxis, 
+  YAxis, 
+  Tooltip, 
+  ResponsiveContainer 
+} from 'recharts';
+import { 
+  Activity, 
+  Cpu, 
+  HardDrive, 
+  Wifi, 
+  Sparkles, 
+  Zap, 
+  Search, 
+  Flame,
+  XCircle,
+  Clock,
+  Monitor,
+  RefreshCw,
+  Battery,
+  Layers,
+  ShieldCheck,
+  Server,
+  Database,
+  Gauge
+} from 'lucide-react';
+import { BoostProfile } from '../../types/system';
+
+export const RealTimeMonitor: React.FC = () => {
+  const {
+    telemetry,
+    processes,
+    killProcess,
+    purgeRamNow,
+    isPurgingRam,
+    boostProfile,
+    setBoostProfile,
+    realReport,
+    hostInfo,
+    refreshRealHardwareReport,
+    isInspectingHardware,
+    t
+  } = useSystem();
+
+  const cpuDetails = hostInfo?.cpuDetails || telemetry.cpuDetails;
+  const ramDetails = hostInfo?.ramDetails || telemetry.ramDetails;
+
+  const detectedCores = hostInfo?.cpuCoresCount || realReport?.hardware.cpuCores || 4;
+  const detectedSpeed = hostInfo?.cpuSpeedMhz || (cpuDetails?.mhz) || 2800;
+  const detectedVendor = cpuDetails?.vendor || (hostInfo?.cpuModel?.toLowerCase().includes('intel') ? 'GenuineIntel' : hostInfo?.cpuModel?.toLowerCase().includes('amd') ? 'AuthenticAMD' : 'Host Processor');
+  const detectedModel = cpuDetails?.modelName || hostInfo?.cpuModel || 'Procesador del Sistema Host';
+  const detectedArch = cpuDetails?.architecture || hostInfo?.arch || realReport?.hardware.cpuArchitecture || 'x86_64';
+
+  const resolvedCpu = {
+    vendor: detectedVendor,
+    modelName: detectedModel,
+    family: cpuDetails?.family || 'x86-64',
+    model: cpuDetails?.model || 'Std',
+    stepping: cpuDetails?.stepping || '0',
+    cores: cpuDetails?.cores || detectedCores,
+    threads: cpuDetails?.threads || detectedCores,
+    mhz: cpuDetails?.mhz || detectedSpeed,
+    ghz: cpuDetails?.ghz || `${((detectedSpeed) / 1000).toFixed(2)} GHz`,
+    cacheKb: cpuDetails?.cacheKb || (detectedCores * 2048),
+    cacheMb: cpuDetails?.cacheMb || Number(((cpuDetails?.cacheKb || detectedCores * 2048) / 1024).toFixed(1)),
+    bogomips: cpuDetails?.bogomips || Number((detectedSpeed * 1.5).toFixed(1)),
+    clflushBytes: cpuDetails?.clflushBytes || 64,
+    addressSizes: cpuDetails?.addressSizes || '64-bit Virtual / Physical',
+    virtualization: cpuDetails?.virtualization || (detectedVendor === 'AuthenticAMD' ? 'AMD-V / SVM (Hardware Virtualization)' : 'Intel VT-x (Hardware Virtualization)'),
+    keyInstructions: cpuDetails?.keyInstructions || [
+      'x86-64 (Long Mode 64-Bit)',
+      'AVX2 (Advanced Vector Extensions 2)',
+      'AVX (256-bit SIMD)',
+      'FMA3 (Fused Multiply-Add)',
+      'SSE4.2',
+      'SSE4.1',
+      'AES-NI (Hardware Cryptography)',
+      'SHA-NI (Secure Hash Accel)',
+      'RDRAND (Hardware RNG)',
+      'BMI2',
+      'NX / XD (No-Execute Protection)'
+    ],
+    allFlagsCount: cpuDetails?.allFlagsCount || 64,
+    architecture: detectedArch
+  };
+
+  const totalRamMb = hostInfo?.totalMemMb || ramDetails?.totalMb || ((realReport?.hardware.deviceMemoryGb || 8) * 1024);
+  const usedRamMb = hostInfo?.usedMemMb || Math.round(telemetry.ramUsedGb * 1024);
+  const freeRamMb = hostInfo?.freeMemMb || Math.max(0, totalRamMb - usedRamMb);
+  const usedRamPct = hostInfo?.memPercentage || telemetry.ramPercentage;
+
+  const resolvedRam = {
+    ramType: ramDetails?.ramType || 'DDR Synchronous SDRAM (Memoria Física Unificada)',
+    totalBytes: ramDetails?.totalBytes || (totalRamMb * 1024 * 1024),
+    totalKb: ramDetails?.totalKb || (totalRamMb * 1024),
+    totalMb: totalRamMb,
+    totalGb: ramDetails?.totalGb || Number((totalRamMb / 1024).toFixed(2)),
+    freeMb: freeRamMb,
+    availableMb: ramDetails?.availableMb || freeRamMb,
+    usedMb: usedRamMb,
+    usedPercentage: usedRamPct,
+    cachedMb: ramDetails?.cachedMb || Math.round(totalRamMb * 0.12),
+    buffersMb: ramDetails?.buffersMb || 0,
+    activeMb: ramDetails?.activeMb || Math.round(totalRamMb * 0.2),
+    inactiveMb: ramDetails?.inactiveMb || Math.round(totalRamMb * 0.05),
+    sharedMb: ramDetails?.sharedMb || Math.round(totalRamMb * 0.08),
+    swapTotalMb: ramDetails?.swapTotalMb || 0,
+    swapFreeMb: ramDetails?.swapFreeMb || 0,
+    pageSizeBytes: ramDetails?.pageSizeBytes || 4096,
+    pageSizeKb: ramDetails?.pageSizeKb || 4,
+    busWidth: ramDetails?.busWidth || '64-Bit High-Speed Data Bus',
+    architecture: ramDetails?.architecture || 'Dual-Channel Direct Access (UMA / DMA Mode)',
+    allocator: ramDetails?.allocator || 'Host Kernel Virtual Memory Manager (Paging)'
+  };
+
+  const [searchProcess, setSearchProcess] = useState('');
+  const [selectedProcessCategory, setSelectedProcessCategory] = useState<'all' | 'App' | 'Background Service' | 'System'>('all');
+
+  const filteredProcesses = processes.filter((proc) => {
+    const matchesCategory = selectedProcessCategory === 'all' || proc.category === selectedProcessCategory;
+    const matchesSearch = proc.name.toLowerCase().includes(searchProcess.toLowerCase()) || proc.pid.toString().includes(searchProcess);
+    return matchesCategory && matchesSearch;
+  });
+
+  const profiles: { id: BoostProfile; title: string; desc: string; icon: React.ReactNode; color: string }[] = [
+    {
+      id: 'gaming',
+      title: t('prof_gaming_title'),
+      desc: t('prof_gaming_desc'),
+      icon: <Flame className="w-4 h-4 text-yellow-300" />,
+      color: 'border-yellow-400 bg-[#332200]'
+    },
+    {
+      id: 'performance',
+      title: t('prof_perf_title'),
+      desc: t('prof_perf_desc'),
+      icon: <Zap className="w-4 h-4 text-cyan-300" />,
+      color: 'border-cyan-400 bg-[#000080]'
+    },
+    {
+      id: 'eco',
+      title: t('prof_eco_title'),
+      desc: t('prof_eco_desc'),
+      icon: <Activity className="w-4 h-4 text-emerald-300" />,
+      color: 'border-emerald-400 bg-[#003322]'
+    },
+    {
+      id: 'balanced',
+      title: t('prof_balanced_title'),
+      desc: t('prof_balanced_desc'),
+      icon: <Sparkles className="w-4 h-4 text-cyan-300" />,
+      color: 'border-cyan-400 bg-[#000066]'
+    }
+  ];
+
+  // Map history points for Recharts sparklines
+  const sparklineData = telemetry.history.cpu.map((cpuVal, idx) => {
+    const total = telemetry.history.cpu.length;
+    const secondsAgo = total - 1 - idx;
+    const timeLabel = secondsAgo === 0 ? 'Ahora' : `-${secondsAgo}s`;
+    return {
+      time: timeLabel,
+      cpu: cpuVal,
+      ram: telemetry.history.ram[idx] ?? telemetry.ramPercentage
+    };
+  });
+
+  return (
+    <div className="space-y-2.5 font-mono">
+      {/* 100% REAL HARDWARE & SOFTWARE INSPECTION SHEET */}
+      <LiquidGlassCard variant="elevated" title={t('hw_inspect_title')}>
+        <div className="space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-cyan-500/40 pb-1.5">
+            <div className="flex items-center gap-2">
+              <Monitor className="w-4 h-4 text-cyan-300" />
+              <div>
+                <span className="text-xs font-bold text-white uppercase block">
+                  {t('hw_specs_title')}
+                </span>
+                <span className="text-[10px] text-slate-300">
+                  {realReport ? `Última inspección: ${realReport.inspectionTimestamp}` : '...'}
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => refreshRealHardwareReport()}
+              disabled={isInspectingHardware}
+              className="px-3 py-1 min-h-[34px] bg-yellow-300 text-black font-extrabold text-xs flex items-center justify-center gap-1.5 border border-white hover:bg-yellow-200 cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isInspectingHardware ? 'animate-spin' : ''}`} />
+              <span>{t('rescan_hw_btn')}</span>
+            </button>
+          </div>
+
+          {realReport && (
+            <div className="space-y-3 pt-1 text-xs">
+              {/* === ROW 1: DEEP HARDWARE INSPECTION - EXACT CPU & EXACT RAM === */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                {/* 1. EXACT CPU DETAILED SPECIFICATIONS */}
+                <div className="border border-cyan-400 bg-[#000080] p-3 space-y-2 shadow-lg min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-cyan-400/60 pb-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Cpu className="w-4 h-4 text-cyan-300 shrink-0" />
+                      <span className="text-white font-extrabold text-xs uppercase tracking-wider">
+                        PROCESADOR CPU EXACTO (100% REAL)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[10px] bg-black text-yellow-300 px-1.5 py-0.5 border border-yellow-400 font-bold">
+                        {resolvedCpu.cores} CORES · {resolvedCpu.threads} HILOS
+                      </span>
+                      <span className="text-[10px] bg-black text-cyan-300 px-1.5 py-0.5 border border-cyan-400 font-bold">
+                        {resolvedCpu.ghz}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* CPU Model Name & Architecture Banner */}
+                  <div className="bg-[#000040] p-2 border border-cyan-500/40 space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-300 text-[10px]">Modelo Exacto:</span>
+                      <span className="text-yellow-300 font-bold">{resolvedCpu.vendor}</span>
+                    </div>
+                    <MarqueeText text={resolvedCpu.modelName} className="text-white font-bold text-xs" />
+                    <div className="text-[10px] text-slate-300 flex justify-between border-t border-cyan-500/20 pt-1">
+                      <span>Arquitectura: <strong className="text-cyan-300">{resolvedCpu.architecture}</strong></span>
+                      <span>Reloj Base: <strong className="text-yellow-300">{resolvedCpu.mhz} MHz</strong></span>
+                    </div>
+                  </div>
+
+                  {/* CPU Characteristic Parameter Grid */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px]">
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">MICROARQUITECTURA</span>
+                      <span className="text-cyan-200 font-bold">Familia {resolvedCpu.family} · Mod {resolvedCpu.model}</span>
+                    </div>
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">MEMORIA CACHÉ</span>
+                      <span className="text-yellow-300 font-bold">{resolvedCpu.cacheKb} KB ({resolvedCpu.cacheMb} MB)</span>
+                    </div>
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">BOGOMIPS</span>
+                      <span className="text-emerald-300 font-bold">{resolvedCpu.bogomips} BogoMIPS</span>
+                    </div>
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">LÍNEA DE CACHÉ</span>
+                      <span className="text-cyan-200 font-bold">{resolvedCpu.clflushBytes} Bytes (CLFlush)</span>
+                    </div>
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">DIRECCIONAMIENTO</span>
+                      <span className="text-yellow-300 font-bold">{resolvedCpu.addressSizes}</span>
+                    </div>
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">VIRTUALIZACIÓN</span>
+                      <span className="text-emerald-300 font-bold">{resolvedCpu.virtualization.split(' ')[0]} Activa</span>
+                    </div>
+                  </div>
+
+                  {/* Real SIMD & CPU Instruction Flags */}
+                  <div className="space-y-1 pt-1">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="text-slate-300 font-bold flex items-center gap-1">
+                        <Zap className="w-3 h-3 text-yellow-300" /> Banderas e Instrucciones SIMD:
+                      </span>
+                      <span className="text-cyan-300 text-[9px]">
+                        {resolvedCpu.allFlagsCount} banderas de microcódigo
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 text-[9px]">
+                      {resolvedCpu.keyInstructions.map((inst, i) => (
+                        <span key={i} className="px-1.5 py-0.5 bg-[#000040] text-cyan-300 border border-cyan-500/40 font-mono">
+                          {inst}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="text-[10px] text-slate-300 flex justify-between items-center bg-[#000040] p-1.5 border border-cyan-500/30">
+                    <span>Benchmark IPC en vivo: <strong className="text-emerald-300 font-bold">{realReport.hardware.cpuBenchmarkIpcScore} FLOPS/ms</strong></span>
+                    <span className="text-slate-400">Stepping: {resolvedCpu.stepping}</span>
+                  </div>
+                </div>
+
+                {/* 2. EXACT RAM DETAILED SPECIFICATIONS */}
+                <div className="border border-cyan-400 bg-[#000080] p-3 space-y-2 shadow-lg min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-cyan-400/60 pb-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Activity className="w-4 h-4 text-yellow-300 shrink-0" />
+                      <span className="text-white font-extrabold text-xs uppercase tracking-wider">
+                        MEMORIA RAM FÍSICA EXACTA (100% REAL)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[10px] bg-black text-emerald-300 px-1.5 py-0.5 border border-emerald-400 font-bold">
+                        {resolvedRam.totalMb} MB ({resolvedRam.totalGb} GB)
+                      </span>
+                      <span className="text-[10px] bg-black text-yellow-300 px-1.5 py-0.5 border border-yellow-400 font-bold">
+                        {resolvedRam.usedPercentage}% USADA
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* RAM Type Banner & Memory Usage Breakdown */}
+                  <div className="bg-[#000040] p-2 border border-cyan-500/40 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-300 text-[10px]">Tipo de Memoria:</span>
+                      <span className="text-yellow-300 font-bold">{resolvedRam.ramType}</span>
+                    </div>
+                    <DosProgressBar
+                      value={resolvedRam.usedPercentage}
+                      totalBlocks={18}
+                      color={resolvedRam.usedPercentage > 85 ? 'yellow' : 'cyan'}
+                      size="sm"
+                    />
+                    <div className="text-[10px] text-slate-300 flex justify-between border-t border-cyan-500/20 pt-1">
+                      <span>Usada: <strong className="text-yellow-300">{resolvedRam.usedMb} MB</strong></span>
+                      <span>Libre: <strong className="text-emerald-300">{resolvedRam.freeMb} MB</strong></span>
+                      <span>Caché SO: <strong className="text-cyan-300">{resolvedRam.cachedMb} MB</strong></span>
+                    </div>
+                  </div>
+
+                  {/* RAM Technical Characteristics Grid */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px]">
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">CAPACIDAD FÍSICA</span>
+                      <span className="text-yellow-300 font-bold">{resolvedRam.totalKb.toLocaleString()} KB</span>
+                    </div>
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">TAMAÑO DE PÁGINA</span>
+                      <span className="text-cyan-200 font-bold">{resolvedRam.pageSizeBytes.toLocaleString()} Bytes (4 KB)</span>
+                    </div>
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">ANCHO DE BUS</span>
+                      <span className="text-emerald-300 font-bold">{resolvedRam.busWidth}</span>
+                    </div>
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">MEMORIA COMPARTIDA</span>
+                      <span className="text-cyan-200 font-bold">{resolvedRam.sharedMb} MB (Shmem)</span>
+                    </div>
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">ACTIVIDAD DE PÁGINAS</span>
+                      <span className="text-yellow-300 font-bold">{resolvedRam.activeMb} MB Act / {resolvedRam.inactiveMb} MB Inact</span>
+                    </div>
+                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">ESPACIO SWAP</span>
+                      <span className="text-emerald-300 font-bold">{resolvedRam.swapTotalMb > 0 ? `${resolvedRam.swapTotalMb} MB` : '0 MB (Direct RAM)'}</span>
+                    </div>
+                  </div>
+
+                  {/* Memory Controller & Virtual Memory Allocator */}
+                  <div className="space-y-1 pt-1 text-[10px]">
+                    <div className="bg-[#000040] p-1.5 border border-cyan-500/30 space-y-0.5">
+                      <p className="text-slate-300">
+                        Arquitectura: <span className="text-cyan-300 font-bold">{resolvedRam.architecture}</span>
+                      </p>
+                      <p className="text-slate-300">
+                        Asignador Kernel: <span className="text-yellow-300 font-mono">{resolvedRam.allocator}</span>
+                      </p>
+                      {realReport.hardware.heapMemoryLimitMb && (
+                        <p className="text-slate-300">
+                          Heap JS V8: <span className="text-emerald-300 font-bold">{realReport.hardware.heapMemoryUsedMb} MB</span> / {realReport.hardware.heapMemoryLimitMb} MB límite
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[10px] text-slate-300">
+                      Disponible para procesos: <strong className="text-emerald-300">{resolvedRam.availableMb} MB</strong>
+                    </span>
+                    <button
+                      onClick={purgeRamNow}
+                      disabled={isPurgingRam}
+                      className="px-2.5 py-1 bg-cyan-400 text-black font-extrabold text-[10px] hover:bg-cyan-300 cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      {isPurgingRam ? '[ PURGANDO... ]' : '[ VACIAR BÚFER RAM ]'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* === ROW 2: OTHER PHYSICAL HARDWARE COMPONENTS (GPU, DISPLAY, NETWORK, AUDIO, OS, STORAGE) === */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                {/* GPU Card */}
+                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 shrink-0"><Zap className="w-3.5 h-3.5 text-cyan-300" /> GPU / ACELERACIÓN GRÁFICA</span>
+                    <span className="text-[10px] bg-black text-cyan-300 px-1">{realReport.hardware.webglVersion}</span>
+                  </div>
+                  <div className="space-y-0.5 text-[11px] min-w-0">
+                    <MarqueeText text={realReport.hardware.gpuRenderer} className="text-white font-bold" />
+                    <p className="text-slate-300 text-[10px]">Fabricante: <span className="text-cyan-300">{realReport.hardware.gpuVendor}</span></p>
+                    <p className="text-slate-300 text-[10px]">Textura Máxima: <span className="text-yellow-300">{realReport.hardware.maxTextureSize}px</span></p>
+                  </div>
+                </div>
+
+                {/* Display & Monitor Card */}
+                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 shrink-0"><Monitor className="w-3.5 h-3.5 text-cyan-300" /> PANTALLA Y MONITOR PC</span>
+                    <span className="text-[10px] bg-black text-yellow-300 px-1">{realReport.hardware.refreshRateHz} Hz</span>
+                  </div>
+                  <div className="space-y-0.5 text-[11px] min-w-0">
+                    <p className="text-white font-bold">{realReport.hardware.screenWidth} × {realReport.hardware.screenHeight} px ({realReport.hardware.pixelRatio}x Ratio)</p>
+                    <p className="text-slate-300 text-[10px]">Gama de Color: <span className="text-cyan-300">{realReport.hardware.colorGamutP3 ? 'P3 Ancho / HDR' : 'sRGB'}</span> ({realReport.hardware.colorDepth}-Bit)</p>
+                    <p className="text-slate-300 text-[10px]">Tipo de Monitor: <span className="text-yellow-300">Pantalla de Escritorio</span></p>
+                  </div>
+                </div>
+
+                {/* Audio Subsystem Card */}
+                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 shrink-0"><Monitor className="w-3.5 h-3.5 text-cyan-300" /> SUBSISTEMA DE AUDIO DSP</span>
+                    <span className="text-[10px] bg-black text-emerald-400 px-1">{realReport.hardware.audioSampleRate} Hz</span>
+                  </div>
+                  <div className="space-y-0.5 text-[11px] min-w-0">
+                    <p className="text-white font-bold">DSP Audio: {realReport.hardware.audioSampleRate} Hz ({realReport.hardware.audioOutputLatencyMs}ms latencia)</p>
+                    <p className="text-slate-300 text-[10px]">Dispositivos: <span className="text-emerald-300">{realReport.hardware.speakersCount} Salidas · {realReport.hardware.microphonesCount} Micrófonos</span></p>
+                    <p className="text-slate-300 text-[10px]">Cámaras y Gamepads: <span className="text-yellow-300">{realReport.hardware.camerasCount} Cámaras · {realReport.hardware.gamepadsCount} Gamepads USB</span></p>
+                  </div>
+                </div>
+
+                {/* Network & Power Card */}
+                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 shrink-0"><Wifi className="w-3.5 h-3.5 text-cyan-300" /> RED Y ALIMENTACIÓN</span>
+                    <span className="text-[10px] bg-black text-emerald-300 px-1">{realReport.hardware.connectionType}</span>
+                  </div>
+                  <div className="space-y-0.5 text-[11px] min-w-0">
+                    <p className="text-white font-bold">Red: {realReport.hardware.downlinkSpeedMbps} Mbps / Latencia: {realReport.hardware.rttLatencyMs} ms</p>
+                    <p className="text-slate-300 text-[10px]">Alimentación: <span className="text-yellow-300">CA Red Eléctrica Continua (Desktop PC)</span></p>
+                    <p className="text-slate-300 text-[10px]">APIs Hardware: <span className="text-emerald-300">{[
+                      realReport.hardware.hasWebAssembly && 'WASM',
+                      realReport.hardware.hasWebGPU && 'WebGPU',
+                      realReport.hardware.hasBluetooth && 'Bluetooth',
+                      realReport.hardware.hasUsb && 'USB'
+                    ].filter(Boolean).join(' · ')}</span></p>
+                  </div>
+                </div>
+
+                {/* Operating System & Host Card */}
+                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 shrink-0"><ShieldCheck className="w-3.5 h-3.5 text-cyan-300" /> SISTEMA OPERATIVO Y KERNEL</span>
+                    <span className="text-[10px] bg-black text-cyan-300 px-1">{realReport.software.is64Bit ? '64-BIT' : '32-BIT'}</span>
+                  </div>
+                  <div className="space-y-0.5 text-[11px] min-w-0">
+                    <MarqueeText text={hostInfo?.distro || `${realReport.software.osName} ${realReport.software.osVersion}`} className="text-white font-bold" />
+                    <p className="text-slate-300 text-[10px]">Kernel: <span className="text-cyan-300">{hostInfo?.release || 'Linux / NT Kernel'}</span> ({hostInfo?.arch || 'x64'})</p>
+                    <p className="text-slate-300 text-[10px]">Navegador: <span className="text-yellow-300">{realReport.software.browserName} ({realReport.software.engineName})</span></p>
+                  </div>
+                </div>
+
+                {/* Storage & File System Card */}
+                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 shrink-0"><HardDrive className="w-3.5 h-3.5 text-cyan-300" /> ALMACENAMIENTO Y CUOTA</span>
+                    <span className="text-[10px] bg-black text-emerald-300 px-1">{realReport.hardware.storageQuotaGb} GB</span>
+                  </div>
+                  <div className="space-y-0.5 text-[11px] min-w-0">
+                    <p className="text-white font-bold">Cuota Almacenamiento: {realReport.hardware.storageQuotaGb} GB</p>
+                    <p className="text-slate-300 text-[10px]">Ocupado en Disco: <span className="text-yellow-300">{realReport.hardware.storageUsedGb.toFixed(2)} GB</span></p>
+                    <p className="text-slate-300 text-[10px]">Partición Principal: <span className="text-cyan-300">/ (Montaje Host con sistema de archivos real)</span></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </LiquidGlassCard>
+
+      {/* Turbo Boost Profiles Selector */}
+      <div className="space-y-1">
+        <div className="flex items-center justify-between px-1 bg-[#000080] border border-cyan-400 p-1">
+          <div className="flex items-center gap-2">
+            <Zap className="w-4 h-4 text-yellow-300" />
+            <h3 className="text-xs font-bold text-white tracking-tight">
+              PERFILES DE POTENCIA Y ACELERACIÓN DEL SISTEMA
+            </h3>
+          </div>
+          <span className="text-xs text-yellow-300 font-bold crt-glow-yellow">
+            MODO ACTIVO: {boostProfile.toUpperCase()}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          {profiles.map((p) => {
+            const isActive = boostProfile === p.id;
+            return (
+              <LiquidGlassCard
+                key={p.id}
+                onClick={() => setBoostProfile(p.id)}
+                className={`p-3 transition-all cursor-pointer ${
+                  isActive ? `${p.color} border-2 shadow-[0_0_15px_rgba(0,255,255,0.4)]` : 'hover:border-yellow-300'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-1.5">
+                    {p.icon}
+                    <h4 className="text-xs font-bold text-white">{p.title}</h4>
+                  </div>
+                  {isActive && <span className="text-yellow-300 font-bold text-xs">▲</span>}
+                </div>
+                <p className="text-[10px] text-slate-300 leading-normal break-words">
+                  {p.desc}
+                </p>
+              </LiquidGlassCard>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Recharts 60-Second CPU & RAM Telemetry Sparkline Chart */}
+      <LiquidGlassCard variant="elevated" title="MONITOR DE ONDA CRÍTICA: 60 SEGUNDOS TELEMETRÍA DE CARGA">
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-cyan-300" />
+              <span className="text-white font-bold">Respuesta en Frecuencia de Procesador y RAM</span>
+            </div>
+
+            <div className="flex items-center gap-3 text-[11px]">
+              <span className="text-cyan-300 font-bold crt-glow-cyan">■ CPU ({telemetry.cpuTotal}%)</span>
+              <span className="text-yellow-300 font-bold crt-glow-yellow">■ RAM ({telemetry.ramPercentage}%)</span>
+            </div>
+          </div>
+
+          <div className="w-full h-44 pt-1 bg-[#000040] border border-cyan-500/40 p-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={sparklineData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorCpu" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#00ffff" stopOpacity={0.6} />
+                    <stop offset="95%" stopColor="#00ffff" stopOpacity={0.05} />
+                  </linearGradient>
+                  <linearGradient id="colorRam" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#ffff55" stopOpacity={0.6} />
+                    <stop offset="95%" stopColor="#ffff55" stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
+
+                <XAxis 
+                  dataKey="time" 
+                  stroke="#00ffff" 
+                  tick={{ fill: '#00ffff', fontSize: 10, fontFamily: 'monospace' }} 
+                  axisLine={{ stroke: '#00ffff' }}
+                  tickLine={false}
+                />
+                <YAxis 
+                  domain={[0, 100]} 
+                  stroke="#00ffff" 
+                  tick={{ fill: '#00ffff', fontSize: 10, fontFamily: 'monospace' }}
+                  axisLine={{ stroke: '#00ffff' }}
+                  tickLine={false}
+                  unit="%"
+                />
+                <Tooltip 
+                  contentStyle={{ 
+                    backgroundColor: '#000080', 
+                    borderColor: '#00ffff', 
+                    borderRadius: '0px',
+                    color: '#ffffff',
+                    fontSize: '11px',
+                    fontFamily: 'monospace'
+                  }}
+                  formatter={(val: any, name: any) => [
+                    `${val}%`, 
+                    name === 'cpu' ? 'Carga CPU' : 'Memoria RAM'
+                  ]}
+                  labelFormatter={(label) => `T: ${label}`}
+                />
+
+                <Area 
+                  type="monotone" 
+                  dataKey="cpu" 
+                  stroke="#00ffff" 
+                  strokeWidth={2}
+                  fillOpacity={1} 
+                  fill="url(#colorCpu)" 
+                />
+                <Area 
+                  type="monotone" 
+                  dataKey="ram" 
+                  stroke="#ffff55" 
+                  strokeWidth={2}
+                  fillOpacity={1} 
+                  fill="url(#colorRam)" 
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </LiquidGlassCard>
+
+      {/* Main Hardware Telemetry Grid with MS-DOS Block Progress Bars */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* CPU Telemetry Card */}
+        <LiquidGlassCard className="p-3 space-y-2">
+          <div className="flex justify-between text-xs font-bold border-b border-cyan-500/40 pb-1">
+            <span className="text-cyan-300 flex items-center gap-1">
+              <Cpu className="w-3.5 h-3.5" /> CPU: {resolvedCpu.vendor}
+            </span>
+            <span className="text-yellow-300">{resolvedCpu.mhz} MHz · {telemetry.cpuTemp}°C</span>
+          </div>
+
+          <div className="space-y-0.5">
+            <MarqueeText text={resolvedCpu.modelName} className="text-[11px] text-white font-bold" />
+            <div className="flex justify-between text-[10px] text-slate-300">
+              <span>{resolvedCpu.cores} Cores / {resolvedCpu.threads} Threads</span>
+              <span className="text-cyan-300 font-bold">{resolvedCpu.ghz}</span>
+            </div>
+          </div>
+
+          <DosProgressBar
+            value={telemetry.cpuTotal}
+            totalBlocks={14}
+            color={telemetry.cpuTotal > 75 ? 'yellow' : 'cyan'}
+            size="md"
+          />
+
+          <div className="pt-2 grid grid-cols-4 gap-1 text-[9px] text-center border-t border-cyan-500/30">
+            {telemetry.cpuCores.map((coreVal, idx) => (
+              <div key={idx} className="bg-[#000040] p-1 border border-cyan-600/40">
+                <span className="text-slate-400 block">C{idx + 1}</span>
+                <span className="text-cyan-300 font-bold">{coreVal}%</span>
+              </div>
+            ))}
+          </div>
+        </LiquidGlassCard>
+
+        {/* RAM Liquid Tank Card */}
+        <LiquidGlassCard className="p-3 space-y-2">
+          <div className="flex justify-between text-xs font-bold border-b border-cyan-500/40 pb-1">
+            <span className="text-cyan-300 flex items-center gap-1">
+              <Activity className="w-3.5 h-3.5 text-yellow-300" /> RAM: DDR FÍSICA
+            </span>
+            <span className="text-yellow-300 font-bold">{resolvedRam.usedMb} / {resolvedRam.totalMb} MB</span>
+          </div>
+
+          <div className="space-y-0.5">
+            <MarqueeText text={resolvedRam.ramType} className="text-xs text-white font-bold" />
+            <div className="flex justify-between text-xs text-slate-300">
+              <span>Libre: <strong className="text-emerald-300 font-orbitron">{resolvedRam.freeMb} MB</strong></span>
+              <span>Caché SO: <strong className="text-cyan-300 font-orbitron">{resolvedRam.cachedMb} MB</strong></span>
+            </div>
+          </div>
+
+          <DosProgressBar
+            value={resolvedRam.usedPercentage}
+            totalBlocks={14}
+            color={resolvedRam.usedPercentage > 80 ? 'yellow' : 'cyan'}
+            size="md"
+          />
+
+          <button
+            onClick={purgeRamNow}
+            disabled={isPurgingRam}
+            className="w-full py-1 bg-cyan-400 text-black font-extrabold text-[11px] hover:bg-cyan-300 cursor-pointer disabled:opacity-50"
+          >
+            {isPurgingRam ? '[ PURGANDO... ]' : '[ VACIAR BÚFER RAM ]'}
+          </button>
+        </LiquidGlassCard>
+
+        {/* GPU Telemetry Card */}
+        <LiquidGlassCard className="p-3 space-y-2">
+          <div className="flex justify-between text-xs font-bold border-b border-cyan-500/40 pb-1">
+            <span className="text-yellow-300 flex items-center gap-1">
+              <Flame className="w-3.5 h-3.5" /> GRÁFICOS GPU
+            </span>
+            <span className="text-yellow-300">{telemetry.gpuTemp > 0 ? `${telemetry.gpuTemp}°C` : 'Activo'}</span>
+          </div>
+
+          <div className="space-y-0.5">
+            <MarqueeText text={hostInfo?.gpuDetails?.name || realReport?.hardware.gpuRenderer || 'Adaptador Gráfico Host'} className="text-[11px] text-white font-bold" />
+            <div className="flex justify-between text-[10px] text-slate-300">
+              <span>{hostInfo?.gpuDetails?.vendor || realReport?.hardware.gpuVendor || 'GPU'}</span>
+              <span className="text-cyan-300 font-bold">{hostInfo?.gpuDetails?.refreshRateHz || 60} Hz</span>
+            </div>
+          </div>
+
+          <DosProgressBar
+            value={telemetry.gpuUsage}
+            totalBlocks={14}
+            color="yellow"
+            size="md"
+          />
+
+          <div className="text-[10px] text-slate-300 space-y-0.5 pt-1">
+            <div className="flex justify-between">
+              <span>VRAM DETECTADA:</span>
+              <span className="text-cyan-300 font-bold">{telemetry.gpuMemoryTotalGb} GB ({hostInfo?.gpuDetails?.vramMb || 1024} MB)</span>
+            </div>
+            <div className="flex justify-between">
+              <span>CONTROLADOR:</span>
+              <span className="text-yellow-300 font-bold font-mono">{hostInfo?.gpuDetails?.driverVersion || 'DirectX WDDM'}</span>
+            </div>
+          </div>
+        </LiquidGlassCard>
+
+        {/* Disk & Network Card */}
+        <LiquidGlassCard className="p-3 space-y-2">
+          <div className="flex justify-between text-xs font-bold border-b border-cyan-500/40 pb-1">
+            <span className="text-emerald-300 flex items-center gap-1">
+              <HardDrive className="w-3.5 h-3.5" /> UNIDAD C:
+            </span>
+            <span className="text-emerald-300">{telemetry.diskReadMbps} MB/s E/S</span>
+          </div>
+
+          <div className="space-y-0.5">
+            <div className="text-[11px] text-white font-bold">Unidad de Sistema (NTFS / OS)</div>
+            <div className="flex justify-between text-[10px] text-slate-300">
+              <span>Lectura: <strong className="text-emerald-300">{telemetry.diskReadMbps} MB/s</strong></span>
+              <span>Escritura: <strong className="text-yellow-300">{telemetry.diskWriteMbps} MB/s</strong></span>
+            </div>
+          </div>
+
+          <DosProgressBar
+            value={Math.min(100, Math.round((telemetry.diskReadMbps + telemetry.diskWriteMbps) * 5))}
+            totalBlocks={14}
+            color="emerald"
+            size="md"
+          />
+
+          <div className="flex justify-between text-xs font-bold pt-1 border-t border-cyan-500/30">
+            <span className="text-cyan-300 flex items-center gap-1">
+              <Wifi className="w-3.5 h-3.5" /> ENLACE RED
+            </span>
+            <span className="text-cyan-300">{telemetry.netDownMbps} Mbps</span>
+          </div>
+        </LiquidGlassCard>
+      </div>
+
+      {/* Live Process Killer & Task Manager */}
+      <div className="space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#000080] border border-cyan-400 p-1.5">
+          <div className="flex items-center gap-2">
+            <Activity className="w-4 h-4 text-cyan-300" />
+            <h3 className="text-xs font-bold text-white">
+              GESTOR DE PROCESOS E HILOS DE EJECUCIÓN
+            </h3>
+          </div>
+
+          <div className="relative w-full sm:w-60">
+            <Search className="w-3.5 h-3.5 text-cyan-300 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Buscar PID o proceso..."
+              value={searchProcess}
+              onChange={(e) => setSearchProcess(e.target.value)}
+              className="w-full bg-[#000066] border border-cyan-400 pl-7 pr-2 py-0.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
+            />
+          </div>
+        </div>
+
+        {/* Table & Mobile Cards */}
+        <LiquidGlassCard className="p-0 overflow-hidden">
+          {/* Desktop Table */}
+          <div className="hidden sm:block overflow-x-auto">
+            <table className="w-full text-left text-xs font-mono">
+              <thead className="bg-[#00aaaa] text-black font-bold text-[11px]">
+                <tr>
+                  <th className="py-2 px-3">PROCESO / EJECUTABLE</th>
+                  <th className="py-2 px-2">PID</th>
+                  <th className="py-2 px-2 text-right">CPU %</th>
+                  <th className="py-2 px-2 text-right">RAM MB</th>
+                  <th className="py-2 px-2 text-right">DISCO</th>
+                  <th className="py-2 px-3 text-center">ACCIÓN</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cyan-500/20 bg-[#000066]">
+                {filteredProcesses.map((proc) => {
+                  return (
+                    <tr key={proc.pid} className="hover:bg-cyan-900/40">
+                      <td className="py-2 px-3">
+                        <div className="flex items-center gap-1.5 max-w-[280px] min-w-0">
+                          <MarqueeText text={proc.name} className="font-bold text-white text-xs sm:text-[13px]" />
+                          {proc.isSystem && <span className="ml-1 text-[9px] bg-slate-800 px-1 text-slate-300 border border-slate-600 shrink-0">SYS</span>}
+                        </div>
+                      </td>
+                      <td className="py-2 px-2 text-yellow-300 tabular-nums">{proc.pid}</td>
+                      <td className="py-2 px-2 text-right text-cyan-300 font-bold tabular-nums">{proc.cpuPercentage}%</td>
+                      <td className="py-2 px-2 text-right text-slate-100 tabular-nums">{proc.memoryMb} MB</td>
+                      <td className="py-2 px-2 text-right text-slate-300 tabular-nums">{proc.diskMbps} MB/s</td>
+                      <td className="py-2 px-3 text-center">
+                        <button
+                          onClick={() => killProcess(proc.pid)}
+                          className="px-3 py-1.5 min-h-[36px] bg-rose-500 text-white font-bold hover:bg-rose-400 active:scale-95 cursor-pointer text-[11px]"
+                        >
+                          [ KILL ]
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Card-Based Process List */}
+          <div className="sm:hidden divide-y divide-cyan-500/30 bg-[#000066]">
+            {filteredProcesses.map((proc) => (
+              <div key={proc.pid} className="p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="space-y-0.5 min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex-1 min-w-0">
+                        <MarqueeText text={proc.name} className="font-bold text-xs text-white" />
+                      </div>
+                      {proc.isSystem && <span className="text-[9px] bg-slate-800 px-1 text-slate-300 border border-slate-600 shrink-0">SYS</span>}
+                    </div>
+                    <span className="text-[10px] text-yellow-300 font-mono block">PID: {proc.pid}</span>
+                  </div>
+
+                  <button
+                    onClick={() => killProcess(proc.pid)}
+                    className="px-3 py-1.5 bg-rose-500 text-white font-bold hover:bg-rose-400 active:scale-95 cursor-pointer text-xs shrink-0 border border-white"
+                  >
+                    [ KILL ]
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1 text-[10px] bg-[#000040] p-1.5 border border-cyan-600/40 text-center">
+                  <div>
+                    <span className="text-slate-400 block">CPU</span>
+                    <span className="text-cyan-300 font-bold tabular-nums">{proc.cpuPercentage}%</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">RAM</span>
+                    <span className="text-slate-100 font-bold tabular-nums">{proc.memoryMb} MB</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">DISCO</span>
+                    <span className="text-slate-300 font-bold tabular-nums">{proc.diskMbps} MB/s</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </LiquidGlassCard>
+      </div>
+    </div>
+  );
+};

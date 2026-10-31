@@ -1,0 +1,330 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --navy-commander: #000080;
+    --navy-commander-dark: #000040;
+    --navy-commander-panel: #0000aa;
+    --cyan-commander: #00ffff;
+    --yellow-commander: #ffff55;
+    --white-commander: #ffffff;
+    --gray-commander: #aaaaaa;
+  }
+
+  body {
+    font-family: 'Rajdhani', 'Chakra Petch', 'Orbitron', 'Share Tech Mono', sans-serif;
+    letter-spacing: 0.03em;
+    font-weight: 600;
+    background-color: #000055;
+    background-image: 
+      radial-gradient(ellipse 90% 60% at 50% 0%, rgba(0, 0, 180, 0.6), transparent 80%),
+      linear-gradient(to bottom, #000066, #000033);
+    background-attachment: fixed;
+    color: #ffffff;
+    overflow-x: hidden;
+  }
+}
+
+/* Electron & Window Dragging / Non-dragging utility classes */
+.window-drag-region {
+  -webkit-app-region: drag;
+}
+
+.window-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* CRT Theme Switcher Custom Styling Classes */
+body.theme-green {
+  background-color: #001200 !important;
+  background-image: 
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(0, 80, 0, 0.6), transparent 80%),
+    linear-gradient(to bottom, #001a00, #000800) !important;
+}
+
+body.theme-amber {
+  background-color: #1a0f00 !important;
+  background-image: 
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(90, 50, 0, 0.6), transparent 80%),
+    linear-gradient(to bottom, #241400, #0d0800) !important;
+}
+
+body.theme-cyber {
+  background-color: #080c14 !important;
+  background-image: 
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(15, 30, 60, 0.6), transparent 80%),
+    linear-gradient(to bottom, #0d1524, #04060c) !important;
+}
+
+/* CRT Screen Overlay & Scanlines - Static */
+.crt-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100vw;
+  pointer-events: none;
+  z-index: 10;
+  background: 
+    linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.08) 50%);
+  background-size: 100% 4px;
+  opacity: 0.4;
+}
+
+/* Marquee Auto-Scroll Animation */
+@keyframes marqueeScroll {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: marqueeScroll 12s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Phosphor Glow Utilities */
+.crt-glow-cyan {
+  text-shadow: 0 0 8px rgba(0, 255, 255, 0.75), 0 0 15px rgba(0, 255, 255, 0.4);
+}
+
+.crt-glow-yellow {
+  text-shadow: 0 0 8px rgba(255, 255, 85, 0.75), 0 0 15px rgba(255, 255, 85, 0.4);
+}
+
+.crt-glow-emerald {
+  text-shadow: 0 0 8px rgba(16, 185, 129, 0.75), 0 0 15px rgba(16, 185, 129, 0.4);
+}
+
+/* Classic Commander Double-Border & Compact 3D Relief Panel Styling */
+.commander-panel {
+  background: #000080;
+  border: 2px solid #00ffff;
+  border-top-color: #72ffff;
+  border-left-color: #72ffff;
+  border-right-color: #008888;
+  border-bottom-color: #008888;
+  box-shadow: 
+    3px 3px 0px rgba(0, 0, 0, 0.85),
+    inset 1px 1px 0px rgba(255, 255, 255, 0.35),
+    inset -1px -1px 0px rgba(0, 0, 0, 0.6);
+  border-radius: 0px;
+}
+
+.commander-panel-elevated {
+  background: #0000a0;
+  border: 2px solid #00ffff;
+  border-top-color: #aaffff;
+  border-left-color: #aaffff;
+  border-right-color: #00aaaa;
+  border-bottom-color: #00aaaa;
+  box-shadow: 
+    4px 4px 0px rgba(0, 0, 0, 0.9),
+    inset 1px 1px 0px rgba(255, 255, 255, 0.45),
+    inset -1px -1px 0px rgba(0, 0, 0, 0.7);
+  border-radius: 0px;
+}
+
+.commander-panel-amber {
+  background: #281e00;
+  border: 2px solid #facc15;
+  border-top-color: #fef08a;
+  border-left-color: #fef08a;
+  border-right-color: #854d0e;
+  border-bottom-color: #854d0e;
+  box-shadow: 
+    3px 3px 0px rgba(0, 0, 0, 0.85),
+    inset 1px 1px 0px rgba(255, 255, 200, 0.35),
+    inset -1px -1px 0px rgba(0, 0, 0, 0.7);
+  border-radius: 0px;
+}
+
+.commander-panel-emerald {
+  background: #002814;
+  border: 2px solid #10b981;
+  border-top-color: #6ee7b7;
+  border-left-color: #6ee7b7;
+  border-right-color: #047857;
+  border-bottom-color: #047857;
+  box-shadow: 
+    3px 3px 0px rgba(0, 0, 0, 0.85),
+    inset 1px 1px 0px rgba(200, 255, 220, 0.35),
+    inset -1px -1px 0px rgba(0, 0, 0, 0.7);
+  border-radius: 0px;
+}
+
+.commander-panel-crimson {
+  background: #32000f;
+  border: 2px solid #f43f5e;
+  border-top-color: #fda4af;
+  border-left-color: #fda4af;
+  border-right-color: #9f1239;
+  border-bottom-color: #9f1239;
+  box-shadow: 
+    3px 3px 0px rgba(0, 0, 0, 0.85),
+    inset 1px 1px 0px rgba(255, 200, 210, 0.35),
+    inset -1px -1px 0px rgba(0, 0, 0, 0.7);
+  border-radius: 0px;
+}
+
+.commander-header-ribbon {
+  background: #00aaaa;
+  color: #000000;
+  font-weight: 800;
+  font-family: 'Orbitron', 'Chakra Petch', sans-serif;
+  letter-spacing: 0.06em;
+  padding: 2px 5px;
+  text-transform: uppercase;
+  box-shadow: 
+    inset 1px 1px 0px rgba(255, 255, 255, 0.5),
+    inset -1px -1px 0px rgba(0, 0, 0, 0.5),
+    1px 1px 0px rgba(0, 0, 0, 0.6);
+  border-radius: 0px;
+}
+
+.font-orbitron {
+  font-family: 'Orbitron', sans-serif;
+  letter-spacing: 0.05em;
+}
+
+.font-rajdhani {
+  font-family: 'Rajdhani', sans-serif;
+}
+
+.font-chakra {
+  font-family: 'Chakra Petch', sans-serif;
+}
+
+.font-tech {
+  font-family: 'Share Tech Mono', monospace;
+}
+
+/* Reusable 3D Relief & Bevel Utilities for Inner Cards, Inputs and Buttons */
+.dos-bevel-raised {
+  background: #000066;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.5);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.5);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.8);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.8);
+  box-shadow: 
+    2px 2px 0px rgba(0, 0, 0, 0.8),
+    inset 1px 1px 0px rgba(255, 255, 255, 0.3),
+    inset -1px -1px 0px rgba(0, 0, 0, 0.5);
+  border-radius: 0px;
+}
+
+/* Header Pop & Lift Physical Elevation Hover Effect */
+.header-btn-lift {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background-color 0.15s ease, border-color 0.15s ease;
+  will-change: transform, box-shadow;
+}
+
+.header-btn-lift:hover {
+  transform: translateY(-5px) scale(1.08) !important;
+  box-shadow: 0 6px 0px rgba(0, 0, 0, 0.95), 0 8px 16px rgba(0, 0, 0, 0.7), 0 0 14px rgba(0, 255, 255, 0.8) !important;
+  z-index: 50 !important;
+}
+
+.header-btn-lift:active {
+  transform: translateY(1px) scale(0.96) !important;
+  box-shadow: 0 1px 0px rgba(0, 0, 0, 0.9), inset 0 2px 4px rgba(0, 0, 0, 0.8) !important;
+}
+
+/* Sidebar Pop & Physical 3D Elevation Hover Effect (Expanded and Collapsed) */
+.sidebar-btn-lift {
+  position: relative;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background-color 0.15s ease, border-color 0.15s ease;
+  will-change: transform, box-shadow;
+}
+
+.sidebar-btn-lift:hover {
+  transform: translateY(-3px) scale(1.03) !important;
+  box-shadow: 0 4px 0px rgba(0, 0, 0, 0.95), 0 6px 12px rgba(0, 0, 0, 0.7), 0 0 12px rgba(0, 255, 255, 0.75) !important;
+  z-index: 30 !important;
+}
+
+.sidebar-btn-lift:active {
+  transform: translateY(1px) scale(0.97) !important;
+  box-shadow: 0 1px 0px rgba(0, 0, 0, 0.9), inset 0 2px 4px rgba(0, 0, 0, 0.8) !important;
+}
+
+/* Collapsed Sidebar button extra distinct pop */
+.sidebar-collapsed-btn-lift {
+  position: relative;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background-color 0.15s ease, border-color 0.15s ease;
+  will-change: transform, box-shadow;
+}
+
+.sidebar-collapsed-btn-lift:hover {
+  transform: translateY(-4px) scale(1.12) !important;
+  box-shadow: 0 5px 0px rgba(0, 0, 0, 0.95), 0 8px 16px rgba(0, 0, 0, 0.7), 0 0 16px rgba(0, 255, 255, 0.9) !important;
+  z-index: 40 !important;
+}
+
+.sidebar-collapsed-btn-lift:active {
+  transform: translateY(1px) scale(0.95) !important;
+  box-shadow: 0 1px 0px rgba(0, 0, 0, 0.9), inset 0 2px 4px rgba(0, 0, 0, 0.8) !important;
+}
+
+
+.dos-bevel-sunken {
+  background: #000033;
+  border-top: 1.5px solid rgba(0, 0, 0, 0.9);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.9);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.3);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 
+    inset 2px 2px 4px rgba(0, 0, 0, 0.85),
+    1px 1px 0px rgba(255, 255, 255, 0.1);
+  border-radius: 0px;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #000044;
+  border-left: 1px solid #00ffff;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #00ffff;
+  border-radius: 0px;
+  box-shadow: 
+    inset 1px 1px 0px #ffffff,
+    inset -1px -1px 0px #008888,
+    2px 2px 0px #000000;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #ffff55;
+}
+
+/* Liquid wave animations */
+@keyframes liquidWave {
+  0% { transform: translateX(0) translateZ(0) scaleY(1); }
+  50% { transform: translateX(-25%) translateZ(0) scaleY(0.9); }
+  100% { transform: translateX(-50%) translateZ(0) scaleY(1); }
+}
+
+.animate-liquid-wave {
+  animation: liquidWave 8s cubic-bezier(0.36, 0.45, 0.63, 0.53) infinite;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+

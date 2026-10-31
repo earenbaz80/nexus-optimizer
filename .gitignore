@@ -1,0 +1,16 @@
+node_modules/
+build/
+dist/
+dist-electron-build/
+release/
+coverage/
+.DS_Store
+*.log
+*.exe
+*.msi
+*.AppImage
+*.deb
+.env*
+!.env.example
+.freebuff/
+.vite/
