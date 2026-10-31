@@ -156,6 +156,7 @@ export const DriverFileInspector: React.FC = () => {
           <button
             onClick={() => setResult(null)}
             className="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 border border-slate-700 hover:border-slate-500 flex items-center gap-1 cursor-pointer"
+            aria-label={t('driverInspectorClose')}
           >
             <X className="w-3 h-3" />
             <span>{t('driverInspectorClose')}</span>
@@ -266,6 +267,7 @@ export const DriverFileInspector: React.FC = () => {
               <button
                 onClick={() => setResult(null)}
                 className="px-2 py-0.5 bg-cyan-400 text-black font-bold text-xs hover:bg-cyan-300 cursor-pointer"
+                aria-label={t('driverInspectorAnalyzeAnother')}
               >
                 {t('driverInspectorAnalyzeAnother')}
               </button>

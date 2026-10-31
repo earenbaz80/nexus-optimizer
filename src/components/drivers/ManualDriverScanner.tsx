@@ -68,13 +68,13 @@ export const ManualDriverScanner: React.FC = () => {
   };
 
   const categoriesList = [
-    { id: 'GPU', label: 'Gráficos & GPU', icon: Cpu },
-    { id: 'Network', label: 'Red & Wi-Fi', icon: Wifi },
-    { id: 'Audio', label: 'Audio & Sonido HD', icon: Volume2 },
-    { id: 'Storage', label: 'Almacenamiento NVMe/SATA', icon: HardDrive },
-    { id: 'Chipset', label: 'Placa Base & Chipset', icon: Layers },
-    { id: 'Peripheral', label: 'Periféricos & USB', icon: Usb },
-    { id: 'Software', label: 'Runtimes de Software', icon: Package }
+    { id: 'GPU', label: t('manualScanCatGPU'), icon: Cpu },
+    { id: 'Network', label: t('manualScanCatNetwork'), icon: Wifi },
+    { id: 'Audio', label: t('manualScanCatAudio'), icon: Volume2 },
+    { id: 'Storage', label: t('manualScanCatStorage'), icon: HardDrive },
+    { id: 'Chipset', label: t('manualScanCatChipset'), icon: Layers },
+    { id: 'Peripheral', label: t('manualScanCatPeripheral'), icon: Usb },
+    { id: 'Software', label: t('manualScanCatSoftware'), icon: Package }
   ];
 
   return (
@@ -87,13 +87,13 @@ export const ManualDriverScanner: React.FC = () => {
           </div>
           <div>
             <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-              <span>SISTEMA DE ESCANEO MANUAL DE CONTROLADORES Y SOFTWARE</span>
+              <span>{t('manualScanTitle')}</span>
               <span className="text-[10px] px-1.5 py-0.2 bg-cyan-900/80 text-cyan-200 border border-cyan-500 font-normal">
                 {driverPlatform === 'windows' ? 'Windows Win32/WHQL' : 'Android Mobile HAL'}
               </span>
             </h3>
             <p className="text-[11px] text-slate-300">
-              Auditoría directa y bajo demanda de hardware, buses de datos, firmas WHQL y bibliotecas del sistema.
+              {t('manualScanDesc')}
             </p>
           </div>
         </div>
@@ -104,17 +104,19 @@ export const ManualDriverScanner: React.FC = () => {
             <button
               onClick={cancelDriverScan}
               className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 border border-rose-300 shadow-[0_0_10px_rgba(244,63,94,0.4)] cursor-pointer"
+              aria-label={t('manualScanStop')}
             >
               <StopCircle className="w-3.5 h-3.5" />
-              <span>DETENER ESCANEO</span>
+              <span>{t('manualScanStop')}</span>
             </button>
           ) : (
             <button
               onClick={handleStartScan}
               className="px-4 py-1.5 bg-gradient-to-r from-yellow-300 via-amber-300 to-yellow-400 hover:from-yellow-200 hover:to-yellow-300 text-black text-xs font-extrabold flex items-center gap-1.5 border border-yellow-100 shadow-[0_0_12px_rgba(250,204,21,0.5)] cursor-pointer active:scale-95 transition-all"
+              aria-label={t('manualScanStart')}
             >
               <Scan className="w-3.5 h-3.5 text-black" />
-              <span>INICIAR ESCANEO MANUAL</span>
+              <span>{t('manualScanStart')}</span>
             </button>
           )}
         </div>
@@ -123,7 +125,7 @@ export const ManualDriverScanner: React.FC = () => {
       {/* Mode Selector Tabs */}
       <div className="pt-2">
         <div className="flex flex-wrap items-center gap-1 text-xs">
-          <span className="text-[11px] text-cyan-300 font-bold uppercase mr-1">Modo de escaneo:</span>
+          <span className="text-[11px] text-cyan-300 font-bold uppercase mr-1">{t('manualScanModeLabel')}</span>
           
           <button
             onClick={() => setScanMode('quick')}
@@ -135,7 +137,7 @@ export const ManualDriverScanner: React.FC = () => {
             }`}
           >
             <Zap className="w-3.5 h-3.5 inline" />
-            <span>Escaneo Rápido (Núcleo)</span>
+            <span>{t('manualScanModeQuick')}</span>
           </button>
 
           <button
@@ -148,7 +150,7 @@ export const ManualDriverScanner: React.FC = () => {
             }`}
           >
             <Search className="w-3.5 h-3.5 inline" />
-            <span>Escaneo Profundo de Hardware</span>
+            <span>{t('manualScanModeDeep')}</span>
           </button>
 
           <button
@@ -161,7 +163,7 @@ export const ManualDriverScanner: React.FC = () => {
             }`}
           >
             <Sliders className="w-3 h-3 inline mr-1" />
-            Por Categorías
+            {t('manualScanModeCustom')}
           </button>
 
           <button
@@ -174,7 +176,7 @@ export const ManualDriverScanner: React.FC = () => {
             }`}
           >
             <Search className="w-3 h-3 inline mr-1" />
-            ID de Hardware (PCI/USB)
+            {t('manualScanModeHwid')}
           </button>
         </div>
       </div>
@@ -183,19 +185,19 @@ export const ManualDriverScanner: React.FC = () => {
       {scanMode === 'custom' && (
         <div className="mt-2.5 p-2 bg-[#000044] border border-cyan-800 text-xs space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-cyan-300 font-bold">Selecciona las categorías específicas a examinar manualmente:</span>
+            <span className="text-cyan-300 font-bold">{t('manualScanSelectCategories')}</span>
             <div className="flex gap-2 text-[10px]">
               <button 
                 onClick={() => setSelectedCategories(categoriesList.map(c => c.id))}
                 className="text-yellow-300 hover:underline cursor-pointer"
               >
-                [Marcar todas]
+                {t('manualScanMarkAll')}
               </button>
               <button 
                 onClick={() => setSelectedCategories([])}
                 className="text-slate-400 hover:underline cursor-pointer"
               >
-                [Desmarcar]
+                {t('manualScanUnmark')}
               </button>
             </div>
           </div>
@@ -230,15 +232,15 @@ export const ManualDriverScanner: React.FC = () => {
       {scanMode === 'hwid' && (
         <div className="mt-2.5 p-2.5 bg-[#000044] border border-cyan-800 text-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-cyan-300 font-bold">Inspección directa por Vendor ID, Device ID o Nombre:</span>
-            <span className="text-[10px] text-slate-400">Ejemplo: PCI\VEN_10DE, VEN_8086, HDAUDIO, Realtek, RTX</span>
+            <span className="text-cyan-300 font-bold">{t('manualScanHwidTitle')}</span>
+            <span className="text-[10px] text-slate-400">{t('manualScanHwidExample')}</span>
           </div>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="w-3.5 h-3.5 text-cyan-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Escribe ID de Hardware (p. ej. PCI\VEN_10DE&DEV_2704)..."
+                placeholder={t('manualScanHwidPlaceholder')}
                 value={hwIdSearch}
                 onChange={(e) => setHwIdSearch(e.target.value)}
                 className="w-full bg-[#000066] border border-cyan-400 pl-8 pr-2 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
@@ -249,13 +251,13 @@ export const ManualDriverScanner: React.FC = () => {
                 onClick={() => setHwIdSearch('')}
                 className="px-2 py-1 bg-slate-800 text-slate-300 text-xs border border-slate-600 hover:text-white"
               >
-                Limpiar
+                {t('manualScanClear')}
               </button>
             )}
           </div>
           {hwIdSearch && (
             <div className="text-[11px] text-slate-300 bg-[#000022] p-2 border border-cyan-900 max-h-32 overflow-y-auto">
-              <div className="font-bold text-yellow-300 mb-1">Coincidencias en catálogo de controladores:</div>
+              <div className="font-bold text-yellow-300 mb-1">{t('manualScanMatchesTitle')}</div>
               {drivers
                 .filter(d => 
                   d.hardwareId.toLowerCase().includes(hwIdSearch.toLowerCase()) ||
@@ -268,7 +270,7 @@ export const ManualDriverScanner: React.FC = () => {
                       <div className="text-[10px] text-cyan-400 font-mono">{d.hardwareId}</div>
                     </div>
                     <span className={`text-[10px] px-1 ${d.status === 'outdated' ? 'bg-amber-950 text-amber-300 border border-amber-500' : 'bg-emerald-950 text-emerald-300 border border-emerald-500'}`}>
-                      {d.status === 'outdated' ? 'Actualización disponible' : 'Al día'}
+                      {d.status === 'outdated' ? t('manualScanUpdateAvailable') : t('manualScanUpToDate')}
                     </span>
                   </div>
                 ))}
@@ -283,7 +285,7 @@ export const ManualDriverScanner: React.FC = () => {
           <div className="flex items-center justify-between text-xs">
             <span className="text-yellow-300 font-bold flex items-center gap-1.5">
               <RotateCcw className="w-3.5 h-3.5 animate-spin" />
-              ESCANEANDO HARDWARE Y CONTROLADORES EN TIEMPO REAL...
+              {t('manualScanScanning')}
             </span>
             <span className="text-white font-mono font-bold">{driverScanProgress}%</span>
           </div>
@@ -291,7 +293,7 @@ export const ManualDriverScanner: React.FC = () => {
           <DosProgressBar value={driverScanProgress} showPercentage={false} color="cyan" />
 
           <div className="text-[11px] text-cyan-200 font-mono bg-[#000033] px-2 py-1 border border-cyan-800 truncate">
-            &gt; {driverScanCurrentDevice || 'Inspeccionando registros de dispositivos...'}
+            &gt; {driverScanCurrentDevice || t('manualScanInspecting')}
           </div>
         </div>
       )}
@@ -302,30 +304,30 @@ export const ManualDriverScanner: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-emerald-800 pb-1.5">
             <div className="flex items-center gap-1.5 text-xs text-emerald-300 font-bold">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>ESCANEO MANUAL COMPLETADO CON ÉXITO</span>
+              <span>{t('manualScanCompleted')}</span>
               <span className="text-[10px] text-slate-300 font-normal">({driverScanResults.lastScanTime})</span>
             </div>
             <div className="text-[11px] text-slate-300">
-              Plataforma auditada: <span className="text-cyan-300 font-bold">{driverPlatform.toUpperCase()}</span>
+              {t('manualScanPlatformAudited')} <span className="text-cyan-300 font-bold">{driverPlatform.toUpperCase()}</span>
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
             <div className="p-1.5 bg-[#000055] border border-cyan-800">
               <div className="text-lg font-bold text-white">{driverScanResults.scannedCount}</div>
-              <div className="text-[10px] text-slate-300 uppercase">Dispositivos Evaluados</div>
+              <div className="text-[10px] text-slate-300 uppercase">{t('manualScanDevicesEvaluated')}</div>
             </div>
             <div className="p-1.5 bg-[#000055] border border-cyan-800">
               <div className="text-lg font-bold text-emerald-300">{driverScanResults.upToDateCount}</div>
-              <div className="text-[10px] text-slate-300 uppercase">Controladores al Día</div>
+              <div className="text-[10px] text-slate-300 uppercase">{t('manualScanDriversUpToDate')}</div>
             </div>
             <div className="p-1.5 bg-[#000055] border border-amber-600">
               <div className="text-lg font-bold text-yellow-300">{driverScanResults.outdatedCount}</div>
-              <div className="text-[10px] text-yellow-300 uppercase">Actualizaciones Disponibles</div>
+              <div className="text-[10px] text-yellow-300 uppercase">{t('manualScanUpdatesAvailable')}</div>
             </div>
             <div className="p-1.5 bg-[#000055] border border-rose-600">
               <div className="text-lg font-bold text-rose-300">{driverScanResults.criticalCount}</div>
-              <div className="text-[10px] text-rose-300 uppercase">Actualizaciones Críticas</div>
+              <div className="text-[10px] text-rose-300 uppercase">{t('manualScanCriticalUpdates')}</div>
             </div>
           </div>
         </div>

@@ -507,7 +507,7 @@ export const RealTimeMonitor: React.FC = () => {
       </div>
 
       {/* Recharts 60-Second CPU & RAM Telemetry Sparkline Chart */}
-      <LiquidGlassCard variant="elevated" title="MONITOR DE ONDA CRÍTICA: 60 SEGUNDOS TELEMETRÍA DE CARGA">
+      <LiquidGlassCard variant="elevated" title="MONITOR DE ONDA CRÍTICA: 60 SEGUNDOS TELEMETRÍA DE CARGA" aria-live="polite">
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
@@ -780,6 +780,7 @@ export const RealTimeMonitor: React.FC = () => {
                       <td className="py-2 px-3 text-center">
                         <button
                           onClick={() => killProcess(proc.pid)}
+                          aria-label="Terminate selected process"
                           className="px-3 py-1.5 min-h-[36px] bg-rose-500 text-white font-bold hover:bg-rose-400 active:scale-95 cursor-pointer text-[11px]"
                         >
                           [ KILL ]
@@ -808,6 +809,7 @@ export const RealTimeMonitor: React.FC = () => {
                   </div>
 
                   <button
+                    aria-label="Terminate selected process"
                     onClick={() => killProcess(proc.pid)}
                     className="px-3 py-1.5 bg-rose-500 text-white font-bold hover:bg-rose-400 active:scale-95 cursor-pointer text-xs shrink-0 border border-white"
                   >

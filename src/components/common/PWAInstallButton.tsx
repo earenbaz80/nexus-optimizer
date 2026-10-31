@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSystem } from '../../context/SystemContext';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { Download, Smartphone, X, Check, ArrowRight, ShieldCheck, Zap, Sparkles } from 'lucide-react';
 
@@ -8,6 +9,7 @@ interface PWAInstallButtonProps {
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'header', className = '' }) => {
+  const { t } = useSystem();
   const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
   const [showAndroidGuide, setShowAndroidGuide] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
@@ -33,7 +35,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
         <div className={`w-full flex items-center justify-between px-2 py-1.5 min-h-[36px] text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-500/60 ${className}`}>
           <div className="flex items-center gap-1.5 truncate">
             <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="font-bold truncate">APP INSTALADA (PWA)</span>
+            <span className="font-bold truncate">{t('pwaInstalledPwa')}</span>
           </div>
           <span className="text-[10px] bg-emerald-500 text-black px-1 font-bold">100% OFFLINE</span>
         </div>
@@ -46,11 +48,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
           <div className="flex items-center gap-2">
             <Check className="w-5 h-5 text-emerald-400 shrink-0" />
             <div>
-              <div className="font-bold text-white">Nexus Optimizer está instalado</div>
-              <div className="text-[11px] text-emerald-400/80">Ejecutando como aplicación nativa con almacenamiento offline</div>
+              <div className="font-bold text-white">{t('pwaInstalledTitle')}</div>
+              <div className="text-[11px] text-emerald-400/80">{t('pwaInstalledSubtitle')}</div>
             </div>
           </div>
-          <span className="text-[10px] bg-emerald-400 text-black px-1.5 py-0.5 font-bold uppercase shrink-0">Activo</span>
+          <span className="text-[10px] bg-emerald-400 text-black px-1.5 py-0.5 font-bold uppercase shrink-0">{t('pwaActive')}</span>
         </div>
       );
     }
@@ -58,7 +60,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
     return (
       <div className={`h-8 px-2 bg-black/70 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1 border border-emerald-500 shrink-0 shadow-[0_0_6px_rgba(16,185,129,0.3)] ${className}`}>
         <Check className="w-3.5 h-3.5 text-emerald-400" />
-        <span className="hidden xl:inline">INSTALADO</span>
+        <span className="hidden xl:inline">{t('pwaInstalled')}</span>
       </div>
     );
   }
@@ -74,12 +76,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/40 pb-2">
               <span className="flex items-center gap-2 text-sm">
                 <Smartphone className="w-4 h-4 text-yellow-300" />
-                INSTALACIÓN EN ANDROID (PWA)
+                {t('pwaAndroidTitle')}
               </span>
               <button 
                 onClick={() => setShowAndroidGuide(false)} 
                 className="hover:text-white p-1 hover:bg-black/40 border border-transparent hover:border-yellow-300 transition-colors"
-                aria-label="Cerrar"
+                aria-label={t('pwaClose')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -89,7 +91,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             {isInstallable && (
               <div className="p-2.5 bg-yellow-300 text-black border border-white font-bold flex flex-col gap-1 shadow-[0_0_12px_rgba(255,255,0,0.6)]">
                 <div className="text-[11px] uppercase tracking-wide flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5" /> Navegador listo para instalación directa:
+                  <Sparkles className="w-3.5 h-3.5" /> {t('pwaBrowserReady')}
                 </div>
                 <button
                   onClick={async () => {
@@ -99,7 +101,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
                   className="w-full py-2 bg-black text-yellow-300 hover:bg-cyan-950 font-extrabold text-xs flex items-center justify-center gap-2 border border-yellow-300 cursor-pointer active:scale-95 transition-transform"
                 >
                   <Download className="w-4 h-4" />
-                  <span>PULSAR AQUÍ PARA INSTALAR AHORA (1 CLIC)</span>
+                  <span>{t('pwaClickToInstall')}</span>
                 </button>
               </div>
             )}
@@ -107,16 +109,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             {/* Step-by-Step Instructions */}
             <div className="space-y-2.5 text-slate-100">
               <div className="text-yellow-300 font-bold uppercase text-[11px] flex items-center gap-1">
-                <span>Instrucciones para cualquier navegador Android:</span>
+                <span>{t('pwaInstructionsAnyBrowser')}</span>
               </div>
 
               <div className="bg-[#000080] p-2.5 border border-cyan-400/60 space-y-2">
                 <div className="flex items-start gap-2">
                   <span className="bg-yellow-300 text-black font-extrabold px-1.5 py-0.2 shrink-0">1</span>
                   <div>
-                    <span className="font-bold text-yellow-200">Abre el menú de tu navegador</span>
+                    <span className="font-bold text-yellow-200">{t('pwaStep1Title')}</span>
                     <p className="text-[11px] text-cyan-200 mt-0.5">
-                      Toca los <strong>tres puntos verticales (⋮)</strong> en la esquina superior derecha o inferior de la pantalla (Chrome, Samsung Internet, Firefox, Edge, Brave u Opera).
+                      {t('pwaStep1Desc')}
                     </p>
                   </div>
                 </div>
@@ -124,9 +126,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
                 <div className="flex items-start gap-2">
                   <span className="bg-yellow-300 text-black font-extrabold px-1.5 py-0.2 shrink-0">2</span>
                   <div>
-                    <span className="font-bold text-yellow-200">Selecciona "Instalar aplicación"</span>
+                    <span className="font-bold text-yellow-200">{t('pwaStep2Title')}</span>
                     <p className="text-[11px] text-cyan-200 mt-0.5">
-                      Busca y pulsa la opción <strong className="text-white">"Instalar aplicación"</strong> o <strong className="text-white">"Añadir a la pantalla principal"</strong> (<em>Add to Home screen</em>).
+                      {t('pwaStep2Desc')}
                     </p>
                   </div>
                 </div>
@@ -134,9 +136,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
                 <div className="flex items-start gap-2">
                   <span className="bg-yellow-300 text-black font-extrabold px-1.5 py-0.2 shrink-0">3</span>
                   <div>
-                    <span className="font-bold text-yellow-200">Confirma la instalación</span>
+                    <span className="font-bold text-yellow-200">{t('pwaStep3Title')}</span>
                     <p className="text-[11px] text-cyan-200 mt-0.5">
-                      Pulsa <strong className="text-white">"Instalar"</strong>. Nexus Optimizer se agregará a tu lista de apps de Android con su icono propio y funcionará a pantalla completa sin barras de navegador.
+                      {t('pwaStep3Desc')}
                     </p>
                   </div>
                 </div>
@@ -147,11 +149,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             <div className="grid grid-cols-2 gap-2 text-[10px] text-cyan-300">
               <div className="p-1.5 bg-black/40 border border-cyan-500/30 flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
-                <span>Rendimiento nativo</span>
+                <span>{t('pwaBadgeNative')}</span>
               </div>
               <div className="p-1.5 bg-black/40 border border-cyan-500/30 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                <span>100% Seguro y Offline</span>
+                <span>{t('pwaBadgeSafe')}</span>
               </div>
             </div>
 
@@ -166,14 +168,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
                   className="flex-1 py-1.5 bg-yellow-300 text-black font-bold border border-white hover:bg-yellow-200 text-xs active:scale-95 transition-transform flex items-center justify-center gap-1 font-orbitron"
                 >
                   <Zap className="w-3.5 h-3.5 fill-current" />
-                  <span>INSTALAR AHORA</span>
+                  <span>{t('pwaInstallNow')}</span>
                 </button>
               )}
               <button
                 onClick={() => setShowAndroidGuide(false)}
                 className={`py-1.5 px-3 bg-black text-cyan-300 font-bold border border-cyan-400 hover:text-white text-xs ${!isInstallable ? 'w-full' : ''}`}
               >
-                [ CERRAR ]
+                {t('pwaCloseBracket')}
               </button>
             </div>
           </div>
@@ -185,18 +187,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-mono text-xs select-none">
           <div className="w-full max-w-sm bg-[#000055] border-2 border-yellow-300 p-4 text-cyan-300 space-y-3 shadow-[0_0_20px_rgba(255,255,0,0.4)]">
             <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-1">
-              <span className="flex items-center gap-1.5"><Smartphone className="w-4 h-4" /> INSTALAR EN IPHONE / IPAD</span>
+              <span className="flex items-center gap-1.5"><Smartphone className="w-4 h-4" /> {t('pwaIosTitle')}</span>
               <button onClick={() => setShowIOSGuide(false)} className="hover:text-white"><X className="w-4 h-4" /></button>
             </div>
             <p className="text-white leading-relaxed">
-              1. Toca el botón <strong>Compartir (Share)</strong> en Safari.<br />
-              2. Desplázate hacia abajo y selecciona <strong>Añadir a la pantalla de inicio</strong>.
+              {t('pwaIosStep1')}<br />
+              {t('pwaIosStep2')}
             </p>
             <button
               onClick={() => setShowIOSGuide(false)}
               className="w-full py-1.5 bg-yellow-300 text-black font-bold border border-white hover:bg-yellow-200"
             >
-              [ ENTENDIDO ]
+              {t('pwaUnderstood')}
             </button>
           </div>
         </div>
@@ -211,12 +213,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
         <button
           onClick={handleInstallClick}
           className={`w-full flex items-center justify-between px-2 py-2 min-h-[38px] text-xs bg-gradient-to-r from-yellow-300 to-amber-400 text-black font-extrabold border-2 border-white shadow-[0_0_12px_rgba(255,255,0,0.4)] hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer ${className}`}
-          title="Instalar Nexus Optimizer en Android o PC para usar sin conexión"
+          title={t('pwaSidebarTitle')}
         >
           <div className="flex items-center gap-1.5">
             <Download className="w-4 h-4 text-black animate-bounce" />
             <span className="uppercase tracking-tight">
-              {isAndroid ? 'INSTALAR EN ANDROID' : 'INSTALAR APP (PWA)'}
+              {isAndroid ? t('pwaInstallAndroid') : t('pwaInstallAppPwa')}
             </span>
           </div>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -235,11 +237,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             <Smartphone className="w-5 h-5 text-yellow-300 shrink-0 mt-0.5" />
             <div>
               <div className="font-bold text-yellow-300 text-sm flex items-center gap-1.5">
-                <span>Instalar Aplicación en Android / PC</span>
+                <span>{t('pwaCardTitle')}</span>
                 <span className="bg-yellow-300 text-black text-[10px] px-1 font-bold">PWA</span>
               </div>
               <div className="text-[11px] text-cyan-200 mt-0.5">
-                Instala Nexus Optimizer directamente desde tu navegador para tener acceso directo en tu pantalla de inicio, modo pantalla completa y funcionamiento 100% offline.
+                {t('pwaCardDesc')}
               </div>
             </div>
           </div>
@@ -248,7 +250,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             className="px-3 py-1.5 bg-yellow-300 text-black hover:bg-yellow-200 font-extrabold text-xs flex items-center justify-center gap-1.5 border border-white cursor-pointer active:scale-95 transition-transform shrink-0 shadow-[0_0_10px_rgba(255,255,0,0.5)]"
           >
             <Download className="w-4 h-4" />
-            <span>INSTALAR AHORA</span>
+            <span>{t('pwaInstallNow')}</span>
           </button>
         </div>
         {renderModals()}
@@ -262,8 +264,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
       <button
         onClick={handleInstallClick}
         className={`w-8 h-8 bg-yellow-300 text-black hover:bg-yellow-200 font-extrabold text-xs flex items-center justify-center border border-white cursor-pointer header-btn-lift shrink-0 ${className}`}
-        title={isAndroid ? "Instalar AeroCore en Android como App PWA Offline" : "Instalar AeroCore como Aplicación PWA Offline"}
-        aria-label="Instalar App PWA"
+        title={isAndroid ? t('pwaHeaderTitleAndroid') : t('pwaHeaderTitleDefault')}
+        aria-label={t('pwaInstallAppPwaAria')}
       >
         <Download className="w-4 h-4 text-black" />
       </button>

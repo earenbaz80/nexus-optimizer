@@ -140,6 +140,7 @@ export const SidebarNav: React.FC = () => {
                     }
                   }}
                   title={`${getLabel(item)} [${item.hotkey}]`}
+                  aria-label={getLabel(item)}
                   className={`w-full flex items-center cursor-pointer border ${
                     isSidebarCollapsed 
                       ? 'sidebar-collapsed-btn-lift justify-center p-2' 

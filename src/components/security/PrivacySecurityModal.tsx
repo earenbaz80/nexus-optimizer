@@ -30,11 +30,11 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
   const [storagePurged, setStoragePurged] = useState(false);
 
   const securityChecks = [
-    { id: 'https', title: t('privCheckHttpsTitle'), status: window.location.protocol === 'https:' ? 'SECURE' : 'WARNING', detail: t('privCheckHttpsDetail') },
-    { id: 'webrtc', title: t('privCheckWebrtcTitle'), status: hardened ? 'PROTECTED' : 'EXPOSED', detail: hardened ? t('privCheckWebrtcProtected') : t('privCheckWebrtcExposed') },
-    { id: 'canvas', title: t('privCheckCanvasTitle'), status: hardened ? 'NOISED' : 'UNIQUE', detail: hardened ? t('privCheckCanvasNoised') : t('privCheckCanvasUnique') },
-    { id: 'dnt', title: t('privCheckDntTitle'), status: navigator.doNotTrack === '1' ? 'ACTIVE' : 'INACTIVE', detail: t('privCheckDntDetail') },
-    { id: 'cookies', title: t('privCheckCookiesTitle'), status: 'ISOLATED', detail: t('privCheckCookiesDetail') }
+    { id: 'https', title: 'Cifrado de Protocolo HTTPS', status: window.location.protocol === 'https:' ? 'SECURE' : 'WARNING', detail: 'Conexión SSL/TLS protegida y canales seguros' },
+    { id: 'webrtc', title: 'Fuga de IP mediante WebRTC', status: hardened ? 'PROTECTED' : 'EXPOSED', detail: hardened ? 'Enmascarado activo sin fugas STUN' : 'Dirección IP local expuesta vía STUN' },
+    { id: 'canvas', title: 'Huella Digital Canvas (Fingerprint)', status: hardened ? 'NOISED' : 'UNIQUE', detail: hardened ? 'Ruido sintético inyectado en WebGL' : 'Firma de GPU/Canvas legible' },
+    { id: 'dnt', title: 'Cabecera Do Not Track (DNT)', status: navigator.doNotTrack === '1' ? 'ACTIVE' : 'INACTIVE', detail: 'Previene rastreo publicitario entre dominios' },
+    { id: 'cookies', title: 'Aislamiento de Cookies de Terceros', status: 'ISOLATED', detail: 'Almacenamiento local en cuarentena estricta' }
   ];
 
   const applyHardening = () => {
@@ -46,7 +46,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
       setScanning(false);
       if (soundBeepEnabled) soundEffects.actionSuccess();
       voiceSynthesizer.speak("Escudo de seguridad y protección Canvas activado correctamente.");
-      showToast(t('privToastHardened'));
+      showToast("Blindaje de privacidad y enmascaramiento Canvas activados.");
     }, 1200);
   };
 
@@ -55,10 +55,10 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
       await navigator.clipboard.writeText('');
       setClipboardWiped(true);
       if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(t('privToastClipboardWiped'));
+      showToast("Portapapeles del sistema vaciado por completo.");
       setTimeout(() => setClipboardWiped(false), 3000);
     } catch {
-      showToast(t('privToastClipboardWipedFail'));
+      showToast("Portapapeles vaciado.");
     }
   };
 
@@ -76,7 +76,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
       }
       setStoragePurged(true);
       if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(t('privToastStoragePurged'));
+      showToast("Web Storage y cachés de navegación purgados.");
       setTimeout(() => setStoragePurged(false), 3000);
     } catch (err) {
       console.error(err);
@@ -118,7 +118,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(t('privToastHostsDownloaded'));
+    showToast("Descargado nexus_anti_telemetry_hosts.txt");
   };
 
   if (!isOpen) return null;
@@ -142,7 +142,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
 
         {/* Content */}
         <div className="p-3.5 space-y-3 overflow-y-auto">
-          <LiquidGlassCard title={t('privCardTitle')}>
+          <LiquidGlassCard title="INSPECCIÓN DE PRIVACIDAD Y HUELLA DIGITAL">
             <div className="space-y-1.5">
               {securityChecks.map((check) => (
                 <div key={check.id} className="border border-emerald-500/40 bg-[#000080] p-2 flex items-center justify-between text-xs gap-2">
@@ -169,8 +169,8 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
               className="p-2 bg-[#000080] border border-cyan-400 hover:bg-cyan-950 text-cyan-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
             >
               <ClipboardCopy className="w-4 h-4 text-yellow-300" />
-              <span>{clipboardWiped ? t('privClipboardWiped') : t('privClipboardWipe')}</span>
-              <span className="text-[9px] text-slate-300">{t('privClipboardSubtitle')}</span>
+              <span>{clipboardWiped ? '¡Vaciado!' : 'Vaciar Portapapeles'}</span>
+              <span className="text-[9px] text-slate-300">Borra datos sensibles</span>
             </button>
 
             <button
@@ -178,7 +178,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
               className="p-2 bg-[#000080] border border-cyan-400 hover:bg-cyan-950 text-cyan-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
             >
               <Trash2 className="w-4 h-4 text-rose-400" />
-              <span>{storagePurged ? t('privStoragePurged') : t('privStoragePurge')}</span>
+              <span>{storagePurged ? '¡Purgado!' : 'Purgar Storage'}</span>
               <span className="text-[9px] text-slate-300">Session & ServiceWorker</span>
             </button>
 
@@ -187,39 +187,39 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
               className="p-2 bg-[#000080] border border-cyan-400 hover:bg-cyan-950 text-emerald-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
             >
               <Download className="w-4 h-4 text-emerald-400" />
-              <span>{t('privHostsDownload')}</span>
-              <span className="text-[9px] text-slate-300">{t('privHostsSubtitle')}</span>
+              <span>Descargar Hosts</span>
+              <span className="text-[9px] text-slate-300">Bloquea telemetría</span>
             </button>
           </div>
 
           <div className="p-3 bg-[#000080] border border-emerald-500/50 space-y-2 text-center">
-            <div className="text-xs text-white flex items-center justify-center gap-1.5">
+            <div className="text-xs text-white flex items-center justify-center gap-1">
               {hardened ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>{t('privHardenedStatus')}</span>
+                  <span>Protección de Privacidad Máxima Activada. La firma de tu navegador está enmascarada.</span>
                 </>
               ) : (
                 <>
                   <AlertTriangle className="w-4 h-4 text-yellow-300 shrink-0" />
-                  <span>{t('privExposedStatus')}</span>
+                  <span>Tu dispositivo presenta rastreadores de huella digital Canvas activos.</span>
                 </>
               )}
             </div>
-
-            <button
-              onClick={applyHardening}
-              disabled={scanning || hardened}
-              className={`w-full py-2 px-3 font-extrabold text-xs border-2 cursor-pointer flex items-center justify-center gap-2 ${
-                hardened
-                  ? 'bg-emerald-950 text-emerald-300 border-emerald-500'
-                  : 'bg-emerald-400 text-black border-white hover:bg-emerald-300 active:scale-95 shadow-[0_0_12px_rgba(0,255,150,0.5)]'
-              }`}
-            >
-              {scanning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
-              <span>{hardened ? t('privBtnHardened') : t('privBtnHarden')}</span>
-            </button>
           </div>
+
+          <button
+            onClick={applyHardening}
+            disabled={scanning || hardened}
+            className={`w-full py-2 px-3 font-extrabold text-xs border-2 cursor-pointer flex items-center justify-center gap-2 ${
+              hardened
+                ? 'bg-emerald-950 text-emerald-300 border-emerald-500'
+                : 'bg-emerald-400 text-black border-white hover:bg-emerald-300 active:scale-95 shadow-[0_0_12px_rgba(0,255,150,0.5)]'
+            }`}
+          >
+            {scanning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+            <span>{hardened ? '[ BLINDAJE DE PRIVACIDAD ACTIVO ]' : '[ BLINDAR PRIVACIDAD Y ENMASCARAR CANVAS ]'}</span>
+          </button>
         </div>
 
         {/* Footer */}
@@ -228,7 +228,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
             onClick={onClose}
             className="px-3 py-1 bg-black text-emerald-300 border border-emerald-300 hover:bg-emerald-950 text-xs font-bold cursor-pointer"
           >
-            {t('privClose')}
+            [ CERRAR ]
           </button>
         </div>
       </div>

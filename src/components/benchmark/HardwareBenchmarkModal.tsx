@@ -210,6 +210,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
               <button
                 onClick={runFullBenchmark}
                 className="px-6 py-2.5 bg-yellow-300 text-black font-extrabold text-xs border-2 border-white hover:bg-yellow-200 cursor-pointer shadow-[0_0_15px_rgba(255,255,85,0.5)] active:scale-95"
+                aria-label={t('hwBenchStartBtn')}
               >
                 {t('hwBenchStartBtn')}
               </button>
@@ -269,6 +270,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
                 <button
                   onClick={runFullBenchmark}
                   className="px-4 py-2 bg-[#000080] border border-cyan-400 text-cyan-300 font-bold text-xs hover:bg-cyan-900 cursor-pointer flex items-center gap-1.5 active:scale-95"
+                  aria-label={t('hwBenchRepeatBtn')}
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>{t('hwBenchRepeatBtn')}</span>
@@ -285,6 +287,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
                     report: realReport
                   })}
                   className="px-4 py-2 bg-yellow-300 text-black font-extrabold text-xs border border-white hover:bg-yellow-200 cursor-pointer flex items-center gap-1.5 active:scale-95 shadow-[0_0_10px_rgba(255,255,85,0.4)]"
+                  aria-label={t('hwBenchDownloadBtn')}
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{t('hwBenchDownloadBtn')}</span>
