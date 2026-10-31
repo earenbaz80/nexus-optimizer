@@ -32,36 +32,38 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
   const [dischargingTime, setDischargingTime] = useState<number>(Infinity);
 
   useEffect(() => {
+    let cancelled = false;
     let batteryObj: any = null;
-    let listenerRef: (() => void) | null = null;
+    let updateAll: (() => void) | null = null;
 
     const setupBattery = async () => {
       try {
         if ('getBattery' in navigator) {
-          batteryObj = await (navigator as any).getBattery();
+          const battery = await (navigator as any).getBattery();
+          if (cancelled) return;
+          batteryObj = battery;
           setBatterySupported(true);
-          setLevelPct(Math.round(batteryObj.level * 100));
-          setIsCharging(batteryObj.charging);
-          setChargingTime(batteryObj.chargingTime || 0);
-          setDischargingTime(batteryObj.dischargingTime || Infinity);
+          setLevelPct(Math.round(battery.level * 100));
+          setIsCharging(battery.charging);
+          setChargingTime(battery.chargingTime || 0);
+          setDischargingTime(battery.dischargingTime || Infinity);
 
-          const updateAll = () => {
-            setLevelPct(Math.round(batteryObj.level * 100));
-            setIsCharging(batteryObj.charging);
-            setChargingTime(batteryObj.chargingTime || 0);
-            setDischargingTime(batteryObj.dischargingTime || Infinity);
+          updateAll = () => {
+            setLevelPct(Math.round(battery.level * 100));
+            setIsCharging(battery.charging);
+            setChargingTime(battery.chargingTime || 0);
+            setDischargingTime(battery.dischargingTime || Infinity);
           };
 
-          listenerRef = updateAll;
-          batteryObj.addEventListener('chargingchange', updateAll);
-          batteryObj.addEventListener('levelchange', updateAll);
-          batteryObj.addEventListener('chargingtimechange', updateAll);
-          batteryObj.addEventListener('dischargingtimechange', updateAll);
+          battery.addEventListener('chargingchange', updateAll);
+          battery.addEventListener('levelchange', updateAll);
+          battery.addEventListener('chargingtimechange', updateAll);
+          battery.addEventListener('dischargingtimechange', updateAll);
         } else {
-          setBatterySupported(false);
+          if (!cancelled) setBatterySupported(false);
         }
       } catch {
-        setBatterySupported(false);
+        if (!cancelled) setBatterySupported(false);
       }
     };
 
@@ -70,11 +72,12 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
     }
 
     return () => {
-      if (batteryObj && listenerRef) {
-        batteryObj.removeEventListener('chargingchange', listenerRef);
-        batteryObj.removeEventListener('levelchange', listenerRef);
-        batteryObj.removeEventListener('chargingtimechange', listenerRef);
-        batteryObj.removeEventListener('dischargingtimechange', listenerRef);
+      cancelled = true;
+      if (batteryObj && updateAll) {
+        batteryObj.removeEventListener('chargingchange', updateAll);
+        batteryObj.removeEventListener('levelchange', updateAll);
+        batteryObj.removeEventListener('chargingtimechange', updateAll);
+        batteryObj.removeEventListener('dischargingtimechange', updateAll);
       }
     };
   }, [isOpen]);

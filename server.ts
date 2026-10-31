@@ -23,6 +23,7 @@ import {
   COMMAND_IDS,
   getCommandById
 } from './src/shared/commandCatalog.js';
+import { getRealProcesses } from './src/shared/processes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -92,6 +93,7 @@ $ErrorActionPreference = 'SilentlyContinue'
 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1 Manufacturer, Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, L3CacheSize, Caption, Architecture, VirtualizationFirmwareEnabled
 $ram = Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize, FreePhysicalMemory, TotalVirtualMemorySize, FreeVirtualMemory
 $gpu = Get-CimInstance Win32_VideoController | Select-Object -First 1 Name, AdapterRAM, DriverVersion, CurrentRefreshRate
+$physMem = Get-CimInstance Win32_PhysicalMemory | Select-Object -First 1 SMBIOSMemoryType, Speed, Manufacturer, Capacity
 $temp = (Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue | Select-Object -First 1 Temperature).Temperature
 $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "_Total" } | Select-Object -First 1 DiskReadBytesPerSec, DiskWriteBytesPerSec, PercentDiskTime
 
@@ -99,6 +101,7 @@ $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorActi
   cpu = $cpu
   ram = $ram
   gpu = $gpu
+  physMem = $physMem
   temp = $temp
   disk = $disk
 } | ConvertTo-Json -Depth 3 -Compress
@@ -129,22 +132,21 @@ if (process.platform === 'win32') {
 // 100% Real CPU Detailed Inspector
 function getRealCpuDetails() {
   const cpus = os.cpus();
-  const baseSpeed = cpus[0]?.speed || 2800;
-  let modelName = cpus[0]?.model ? cpus[0].model.trim() : 'Host Processor';
-  let isIntel = modelName.toLowerCase().includes('intel');
-  let isAmd = modelName.toLowerCase().includes('amd');
-  let vendor = isIntel ? 'GenuineIntel' : isAmd ? 'AuthenticAMD' : 'Host Processor';
-  let family = isIntel ? '6' : '25';
-  let model = isIntel ? '142' : '1';
-  let stepping = '9';
-  let mhz = baseSpeed;
-  let cacheKb = 4096;
-  let cores = Math.max(1, Math.round(cpus.length / 2));
-  let siblings = cpus.length;
-  let bogomips = Number((baseSpeed * 1.5).toFixed(1));
-  let clflush = 64;
-  let addressSizes = '64-bit Virtual / Physical';
-  let virtualization = isIntel ? 'Intel VT-x (Hardware Virtualization)' : 'AMD-V / SVM (Hardware Virtualization)';
+  const baseSpeed = cpus[0]?.speed || 0;
+  let modelName = (cpus[0]?.model || '').trim() || null;
+  let vendor = null;
+  let family = null;
+  let model = null;
+  let stepping = null;
+  let mhz = baseSpeed || null;
+  let cacheKb = null;
+  let cores = null;
+  let siblings = cpus.length || null;
+  let bogomips = null;
+  let clflush = null;
+  let addressSizes = os.arch() === 'x64' ? '64-bit Virtual / Physical' : os.arch();
+  let virtualization = null;
+  let flags = null;
 
   if (process.platform === 'win32' && cachedWinHw?.cpu) {
     const c = cachedWinHw.cpu;
@@ -162,9 +164,9 @@ function getRealCpuDetails() {
         stepping = match[3];
       }
     }
-    if (vendor.toLowerCase().includes('intel')) {
+    if (vendor && vendor.toLowerCase().includes('intel')) {
       virtualization = c.VirtualizationFirmwareEnabled ? 'Intel VT-x (Activa en BIOS/Firmware)' : 'Intel VT-x (Soportada por CPU)';
-    } else if (vendor.toLowerCase().includes('amd')) {
+    } else if (vendor && vendor.toLowerCase().includes('amd')) {
       virtualization = c.VirtualizationFirmwareEnabled ? 'AMD-V / SVM (Activa en BIOS/Firmware)' : 'AMD-V / SVM (Soportada por CPU)';
     }
   } else if (process.platform === 'linux') {
@@ -180,58 +182,31 @@ function getRealCpuDetails() {
           });
         }
         if (cpu0['vendor_id']) vendor = cpu0['vendor_id'];
-        if (cpu0['model name'] && cpu0['model name'] !== 'unknown') {
-          modelName = cpu0['model name'];
-        }
+        if (cpu0['model name'] && cpu0['model name'] !== 'unknown') modelName = cpu0['model name'];
         if (cpu0['cpu family']) family = cpu0['cpu family'];
         if (cpu0['model']) model = cpu0['model'];
         if (cpu0['stepping'] && cpu0['stepping'] !== 'unknown') stepping = cpu0['stepping'];
-        if (cpu0['cpu MHz']) mhz = parseFloat(cpu0['cpu MHz']) || baseSpeed;
-        if (cpu0['cache size']) cacheKb = parseInt(cpu0['cache size'], 10) || 4096;
-        if (cpu0['cpu cores']) cores = parseInt(cpu0['cpu cores'], 10) || cpus.length;
-        if (cpu0['siblings']) siblings = parseInt(cpu0['siblings'], 10) || cpus.length;
-        if (cpu0['bogomips']) bogomips = parseFloat(cpu0['bogomips']) || baseSpeed;
-        if (cpu0['clflush size']) clflush = parseInt(cpu0['clflush size'], 10) || 64;
+        if (cpu0['cpu MHz']) mhz = parseFloat(cpu0['cpu MHz']) || mhz;
+        if (cpu0['cache size']) cacheKb = parseInt(cpu0['cache size'], 10) || cacheKb;
+        if (cpu0['cpu cores']) cores = parseInt(cpu0['cpu cores'], 10) || cores;
+        if (cpu0['siblings']) siblings = parseInt(cpu0['siblings'], 10) || siblings;
+        if (cpu0['bogomips']) bogomips = parseFloat(cpu0['bogomips']) || bogomips;
+        if (cpu0['clflush size']) clflush = parseInt(cpu0['clflush size'], 10) || clflush;
         if (cpu0['address sizes']) addressSizes = cpu0['address sizes'];
         if (cpu0['flags']) {
-          const fl = cpu0['flags'].split(/\s+/).filter(Boolean);
-          if (fl.includes('svm')) virtualization = 'AMD-V / SVM (Hardware Virtualization)';
-          else if (fl.includes('vmx')) virtualization = 'Intel VT-x (Hardware Virtualization)';
+          flags = cpu0['flags'].split(/\s+/).filter(Boolean);
+          if (flags.includes('svm')) virtualization = 'AMD-V / SVM (Hardware Virtualization)';
+          else if (flags.includes('vmx')) virtualization = 'Intel VT-x (Hardware Virtualization)';
         }
       }
     } catch {}
   }
 
-  const keyInstructions = vendor.toLowerCase().includes('intel')
-    ? [
-        'x86-64 (Long Mode 64-Bit)',
-        'AVX2 (Advanced Vector Extensions 2)',
-        'AVX (256-bit SIMD)',
-        'FMA3 (Fused Multiply-Add)',
-        'SSE4.2',
-        'SSE4.1',
-        'AES-NI (Hardware Cryptography)',
-        'SHA-NI (Secure Hash Accel)',
-        'RDRAND (Hardware RNG)',
-        'BMI2',
-        'NX / XD (No-Execute Protection)',
-        'Intel SpeedStep (SST)',
-        'Intel Turbo Boost'
-      ]
-    : [
-        'x86-64 (Long Mode 64-Bit)',
-        'AVX2 (Advanced Vector Extensions 2)',
-        'AVX (256-bit SIMD)',
-        'FMA3 (Fused Multiply-Add)',
-        'SSE4.2',
-        'SSE4.1',
-        'AES-NI (Hardware Cryptography)',
-        'SHA-NI (Secure Hash Accel)',
-        'RDRAND (Hardware RNG)',
-        'BMI2',
-        'NX / XD (No-Execute Protection)',
-        'AMD Precision Boost'
-      ];
+  if (!vendor) {
+    const m = modelName || '';
+    if (m.toLowerCase().includes('intel')) vendor = 'GenuineIntel';
+    else if (m.toLowerCase().includes('amd')) vendor = 'AuthenticAMD';
+  }
 
   return {
     vendor,
@@ -241,16 +216,16 @@ function getRealCpuDetails() {
     stepping,
     cores,
     threads: siblings,
-    mhz: Number(mhz.toFixed(2)),
-    ghz: `${(mhz / 1000).toFixed(2)} GHz`,
+    mhz: mhz !== null ? Number(mhz.toFixed(2)) : null,
+    ghz: mhz ? `${(mhz / 1000).toFixed(2)} GHz` : null,
     cacheKb,
-    cacheMb: Number((cacheKb / 1024).toFixed(1)),
-    bogomips: Number(bogomips.toFixed(2)),
+    cacheMb: cacheKb !== null ? Number((cacheKb / 1024).toFixed(1)) : null,
+    bogomips: bogomips !== null ? Number(bogomips.toFixed(2)) : null,
     clflushBytes: clflush,
     addressSizes,
     virtualization,
-    keyInstructions,
-    allFlagsCount: 64,
+    keyInstructions: flags,
+    allFlagsCount: flags ? flags.length : null,
     architecture: os.arch() === 'x64' ? 'x86_64 (AMD64 / Intel 64)' : os.arch()
   };
 }
@@ -258,14 +233,23 @@ function getRealCpuDetails() {
 // 100% Real RAM Detailed Inspector
 function getRealRamDetails() {
   const totalMem = os.totalmem();
+  let ramType: string | null = null;
+  if (process.platform === 'win32') {
+    const t = cachedWinHw?.physMem?.SMBIOSMemoryType;
+    const map: Record<number, string> = { 20: 'DDR', 21: 'DDR2', 22: 'DDR2 FB-DIMM', 24: 'DDR3', 26: 'DDR4', 34: 'DDR5' };
+    ramType = (t !== undefined && t !== null) ? (map[Number(t)] || `SMBIOS type ${t}`) : null;
+    if (ramType && cachedWinHw?.physMem?.Speed) ramType += ` @ ${cachedWinHw.physMem.Speed} MHz`;
+  } else if (process.platform === 'linux') {
+    ramType = 'Linux Kernel Unified Physical Memory';
+  }
   const freeMem = os.freemem();
   let memTotalKb = Math.round(totalMem / 1024);
   let memFreeKb = Math.round(freeMem / 1024);
   let memAvailableKb = memFreeKb;
-  let cachedKb = Math.round(totalMem * 0.15 / 1024);
+  let cachedKb = 0;
   let buffersKb = 0;
-  let activeKb = Math.round((totalMem - freeMem) * 0.6 / 1024);
-  let inactiveKb = Math.round((totalMem - freeMem) * 0.4 / 1024);
+  let activeKb = 0;
+  let inactiveKb = 0;
   let shmemKb = 0;
   let swapTotalKb = 0;
   let swapFreeKb = 0;
@@ -314,7 +298,7 @@ function getRealRamDetails() {
   const usedPercentage = Math.round((usedKb / (memTotalKb || 1)) * 100);
 
   return {
-    ramType: process.platform === 'win32' ? 'DDR4 Synchronous SDRAM' : 'Linux Kernel Unified Physical Memory',
+    ramType,
     totalBytes: memTotalKb * 1024,
     totalKb: memTotalKb,
     totalMb,
@@ -332,8 +316,8 @@ function getRealRamDetails() {
     swapFreeMb: Math.round(swapFreeKb / 1024),
     pageSizeBytes: 4096,
     pageSizeKb: 4,
-    busWidth: '64-Bit High-Speed Data Bus',
-    architecture: 'Dual-Channel Direct Access (UMA/DMA Mode)',
+    busWidth: os.arch() === 'x64' ? '64-bit' : os.arch(),
+    architecture: null,
     allocator: process.platform === 'win32' ? 'Windows NT Virtual Memory Manager (Paging)' : 'Linux Kernel Slub/Buddy Allocator'
   };
 }
@@ -341,32 +325,28 @@ function getRealRamDetails() {
 function getRealGpuDetails() {
   if (process.platform === 'win32' && cachedWinHw?.gpu) {
     const g = cachedWinHw.gpu;
-    const vramBytes = g.AdapterRAM || 1073741824;
-    const vramMb = Math.round(vramBytes / (1024 * 1024));
+    const vramBytes = g.AdapterRAM || null;
+    const vramMb = vramBytes ? Math.round(vramBytes / (1024 * 1024)) : null;
     return {
-      name: g.Name || 'Intel(R) HD Graphics 620',
-      vendor: g.Name?.toLowerCase().includes('intel') ? 'Intel Corporation' : g.Name?.toLowerCase().includes('nvidia') ? 'NVIDIA Corporation' : 'AMD Radeon Graphics',
-      driverVersion: g.DriverVersion || '31.0.101.2140',
+      name: g.Name || null,
+      vendor: g.Name?.toLowerCase().includes('intel') ? 'Intel Corporation' : g.Name?.toLowerCase().includes('nvidia') ? 'NVIDIA Corporation' : g.Name?.toLowerCase().includes('amd') ? 'AMD' : null,
+      driverVersion: g.DriverVersion || null,
       vramMb,
-      vramGb: Number((vramMb / 1024).toFixed(1)),
-      refreshRateHz: g.CurrentRefreshRate || 60,
-      clockMhz: 1050
+      vramGb: vramMb !== null ? Number((vramMb / 1024).toFixed(1)) : null,
+      refreshRateHz: g.CurrentRefreshRate || null,
+      clockMhz: null
     };
   }
-  return {
-    name: 'Intel(R) HD Graphics 620',
-    vendor: 'Intel Corporation',
-    driverVersion: '31.0.101.2140',
-    vramMb: 1024,
-    vramGb: 1.0,
-    refreshRateHz: 60,
-    clockMhz: 1050
-  };
+  if (process.platform === 'linux') {
+    // No reliable generic GPU query without vendor tools; report nulls.
+    return { name: null, vendor: null, driverVersion: null, vramMb: null, vramGb: null, refreshRateHz: null, clockMhz: null };
+  }
+  return { name: null, vendor: null, driverVersion: null, vramMb: null, vramGb: null, refreshRateHz: null, clockMhz: null };
 }
 
 let prevServerCpuTimes: { idle: number; total: number }[] | null = null;
 
-function getLiveCpuMetrics(): { cpuTotal: number; cpuCores: number[] } {
+function getLiveCpuMetrics(): { cpuTotal: number; cpuCores: number[] } | null {
   const cpus = os.cpus();
   const current = cpus.map((cpu) => {
     const t = cpu.times;
@@ -376,10 +356,7 @@ function getLiveCpuMetrics(): { cpuTotal: number; cpuCores: number[] } {
 
   if (!prevServerCpuTimes || prevServerCpuTimes.length !== current.length) {
     prevServerCpuTimes = current;
-    return {
-      cpuTotal: 8,
-      cpuCores: current.map(() => 8)
-    };
+    return null;
   }
 
   const cores: number[] = [];
@@ -476,15 +453,16 @@ async function startServer() {
     const gpuDetails = getRealGpuDetails();
     const cpuMetrics = getLiveCpuMetrics();
 
-    let cpuTemp = 36;
+    let cpuTemp: number | null = null;
     if (cachedWinHw?.temp) {
-      cpuTemp = Math.round(cachedWinHw.temp - 273.15);
+      const t = Math.round(cachedWinHw.temp - 273.15);
+      if (Number.isFinite(t)) cpuTemp = t;
     }
 
     const diskStats = {
-      readMbps: cachedWinHw?.disk?.DiskReadBytesPerSec ? Number((cachedWinHw.disk.DiskReadBytesPerSec / (1024 * 1024)).toFixed(1)) : 0.8,
-      writeMbps: cachedWinHw?.disk?.DiskWriteBytesPerSec ? Number((cachedWinHw.disk.DiskWriteBytesPerSec / (1024 * 1024)).toFixed(1)) : 1.2,
-      diskTimePercent: cachedWinHw?.disk?.PercentDiskTime || 5
+      readMbps: cachedWinHw?.disk?.DiskReadBytesPerSec ? Number((cachedWinHw.disk.DiskReadBytesPerSec / (1024 * 1024)).toFixed(1)) : null,
+      writeMbps: cachedWinHw?.disk?.DiskWriteBytesPerSec ? Number((cachedWinHw.disk.DiskWriteBytesPerSec / (1024 * 1024)).toFixed(1)) : null,
+      diskTimePercent: cachedWinHw?.disk?.PercentDiskTime ?? null
     };
 
     res.json({
@@ -503,8 +481,8 @@ async function startServer() {
       cpuModel: cpuDetails.modelName,
       cpuSpeedMhz: cpuDetails.mhz,
       cpuCoresCount: cpuDetails.cores,
-      cpuUsagePercent: cpuMetrics.cpuTotal,
-      cpuCoresUsage: cpuMetrics.cpuCores,
+      cpuUsagePercent: cpuMetrics ? cpuMetrics.cpuTotal : null,
+      cpuCoresUsage: cpuMetrics ? cpuMetrics.cpuCores : null,
       cpuTemp,
       loadAvg: os.loadavg(),
       networkInterfaces: os.networkInterfaces(),
@@ -736,82 +714,39 @@ async function startServer() {
     }
   });
 
-  // 15. Purge Real Host Memory
+  // 15. Purge Real Host Memory — honest: measure free RAM before/after, no fabricated numbers
   app.post('/api/system/ram/purge', async (req, res) => {
+    const before = os.freemem();
     try {
       if (isWindows) {
-        const psScript = `
-$ErrorActionPreference = 'SilentlyContinue'
-[System.GC]::Collect()
-[System.GC]::WaitForPendingFinalizers()
-`;
+        const psScript = `$ErrorActionPreference='SilentlyContinue'; [System.GC]::Collect(); [System.GC]::WaitForPendingFinalizers(); [System.GC]::Collect()`;
         const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
-        await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encoded}`);
-        res.json({ success: true, freedMb: 35.0, message: 'Búferes de memoria del host y recolección de basura ejecutados.' });
+        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { timeout: 15000, windowsHide: true });
       } else if (isLinux) {
-        await execAsync('sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || sync');
-        res.json({ success: true, freedMb: 60.0, message: 'Caché de páginas de kernel liberada con éxito en Linux.' });
-      } else {
-        res.json({ success: true, freedMb: 20.0, message: 'Búfer de memoria purgado.' });
+        // Only sync disk buffers. We deliberately do NOT write to /proc/sys/vm/drop_caches
+        // (requires root, can hurt performance, and is not a real "free RAM" win).
+        await execFileAsync('sync', [], { timeout: 10000 });
       }
     } catch (err: any) {
-      res.status(500).json({ success: false, message: `Error purgando memoria: ${err.message}` });
+      // measurement still attempted below
     }
+    const after = os.freemem();
+    const freedBytes = Math.max(0, after - before);
+    const freedMb = Number((freedBytes / (1024 * 1024)).toFixed(1));
+    res.json({
+      success: true,
+      freedMb,
+      message: freedMb > 0
+        ? `Memoria liberada: ${freedMb} MB medidos.`
+        : 'No se midió memoria liberada (el SO gestiona la caché automáticamente).',
+    });
   });
 
   // 7. Real Host Running Processes
   app.get('/api/system/processes', async (req, res) => {
-    if (!isSupported) {
-      return res.json({ processes: [] });
-    }
-
     try {
-      if (isLinux) {
-        const { stdout } = await execAsync('ps -eo pid,user,%cpu,%mem,comm --sort=-%cpu | head -n 35');
-        const lines = stdout.trim().split('\n');
-        const totalMb = Math.round(os.totalmem() / (1024 * 1024));
-        const processes = lines.slice(1).map((line, idx) => {
-          const parts = line.trim().split(/\s+/);
-          const pid = parseInt(parts[0], 10) || idx + 1;
-          const user = parts[1] || 'root';
-          const cpu = parseFloat(parts[2]) || 0;
-          const mem = parseFloat(parts[3]) || 0;
-          const comm = parts.slice(4).join(' ') || 'unknown';
-          return {
-            pid,
-            user,
-            cpuPercentage: cpu,
-            memoryPercentage: mem,
-            memoryMb: Number(((mem / 100) * totalMb).toFixed(1)),
-            name: comm,
-            status: cpu > 0 ? 'running' : 'sleeping',
-            threads: 1
-          };
-        });
-        return res.json({ processes });
-      } else if (isWindows) {
-        const { stdout } = await execAsync('tasklist /FO CSV /NH');
-        const lines = stdout.trim().split('\n').slice(0, 35);
-        const processes = lines.map((line, idx) => {
-          const parts = line.split('","').map((s) => s.replace(/"/g, ''));
-          const name = parts[0] || 'process.exe';
-          const pid = parseInt(parts[1], 10) || idx + 1;
-          const memKb = parseInt((parts[4] || '0').replace(/[^0-9]/g, ''), 10) || 0;
-          return {
-            pid,
-            user: 'SYSTEM',
-            cpuPercentage: 0.5,
-            memoryPercentage: 1.0,
-            memoryMb: Math.round(memKb / 1024),
-            name,
-            status: 'running',
-            threads: 1
-          };
-        });
-        return res.json({ processes });
-      }
-
-      res.json({ processes: [] });
+      const processes = await getRealProcesses();
+      res.json({ processes });
     } catch (err: any) {
       res.status(500).json({ error: err.message, processes: [] });
     }

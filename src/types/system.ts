@@ -193,7 +193,7 @@ export interface RealGpuDetailed {
 export interface TelemetryData {
   cpuTotal: number;
   cpuCores: number[];
-  cpuTemp: number;
+  cpuTemp: number | null;
   ramUsedGb: number;
   ramTotalGb: number;
   ramPercentage: number;
@@ -201,7 +201,7 @@ export interface TelemetryData {
   diskWriteMbps: number;
   diskPercentage: number;
   gpuUsage: number;
-  gpuTemp: number;
+  gpuTemp: number | null;
   gpuMemoryUsedGb: number;
   gpuMemoryTotalGb: number;
   netDownMbps: number;

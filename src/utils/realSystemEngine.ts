@@ -738,5 +738,5 @@ export async function executeRealHostMemoryPurge(): Promise<{ success: boolean; 
   } catch (err) {
     // fallback
   }
-  return { success: true, freedMb: 25.0, message: 'Búferes de memoria purgados.' };
+  return { success: true, freedMb: 0, message: 'No se midió memoria liberada.' };
 }

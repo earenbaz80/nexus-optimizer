@@ -914,67 +914,8 @@ export async function getRealSystemInfo() {
   };
 }
 
-export async function getRealProcesses() {
-  const processes = [];
-  try {
-    if (isWindows) {
-      const psScript = `
-$ErrorActionPreference = 'SilentlyContinue'
-Get-Process | Sort-Object -Property WorkingSet -Descending | Select-Object -First 35 -Property Id, ProcessName, CPU, WorkingSet | ForEach-Object {
-    [PSCustomObject]@{
-        pid = $_.Id
-        name = [string]$_.ProcessName
-        cpu = if ($_.CPU) { [math]::Round([double]$_.CPU, 1) } else { 0.1 }
-        memMb = if ($_.WorkingSet) { [math]::Round([double]$_.WorkingSet / 1MB, 1) } else { 1.0 }
-    }
-} | ConvertTo-Json -Compress
-`;
-      const output = await runPowerShell(psScript);
-      if (output) {
-        const parsed = JSON.parse(output);
-        const list = Array.isArray(parsed) ? parsed : [parsed];
-        list.forEach(p => {
-          if (!p.name) return;
-          processes.push({
-            pid: p.pid || 0,
-            user: 'SYSTEM',
-            cpuPercentage: p.cpu || 0.1,
-            memoryPercentage: Math.min(100, Math.round(((p.memMb || 1) / (os.totalmem() / 1024 / 1024)) * 100)),
-            memoryMb: p.memMb || 1.0,
-            name: p.name + '.exe',
-            status: 'running',
-            threads: 1
-          });
-        });
-      }
-    } else if (isLinux) {
-      const { stdout } = await execAsync('ps -eo pid,user,%cpu,%mem,comm --sort=-%cpu 2>/dev/null | head -n 35 || true');
-      const lines = stdout.trim().split('\n');
-      const totalMb = Math.round(os.totalmem() / (1024 * 1024));
-      lines.slice(1).forEach((line, idx) => {
-        const parts = line.trim().split(/\s+/);
-        const pid = parseInt(parts[0], 10) || idx + 1;
-        const user = parts[1] || 'root';
-        const cpu = parseFloat(parts[2]) || 0;
-        const mem = parseFloat(parts[3]) || 0;
-        const comm = parts.slice(4).join(' ') || 'unknown';
-        processes.push({
-          pid,
-          user,
-          cpuPercentage: cpu,
-          memoryPercentage: mem,
-          memoryMb: Number(((mem / 100) * totalMb).toFixed(1)),
-          name: comm,
-          status: cpu > 0 ? 'running' : 'sleeping',
-          threads: 1
-        });
-      });
-    }
-  } catch (err) {
-    console.warn('Error fetching processes:', err);
-  }
-  return processes;
-}
+// Re-exported from the single shared implementation.
+export { getRealProcesses } from '../src/shared/processes.js';
 
 export async function executeKillProcess(pid) {
   try {

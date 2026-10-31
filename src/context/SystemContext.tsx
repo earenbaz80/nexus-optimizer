@@ -422,7 +422,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [telemetry, setTelemetry] = useState<TelemetryData>({
     cpuTotal: 0,
     cpuCores: Array.from({ length: detectedCores }, () => 0),
-    cpuTemp: 38,
+    cpuTemp: null,
     ramUsedGb: Number((detectedDeviceMemGb * 0.42).toFixed(1)),
     ramTotalGb: detectedDeviceMemGb,
     ramPercentage: 42,
@@ -430,7 +430,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     diskWriteMbps: 1.2,
     diskPercentage: 25,
     gpuUsage: 8,
-    gpuTemp: 39,
+    gpuTemp: null,
     gpuMemoryUsedGb: 0.5,
     gpuMemoryTotalGb: 1.0,
     netDownMbps: 45.0,
@@ -616,12 +616,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
         const coresArray = host?.cpuCoresUsage && host.cpuCoresUsage.length > 0
           ? host.cpuCoresUsage
-          : Array.from({ length: coresCount }).map((_, i) =>
-              Math.max(4, Math.min(95, Math.round(cpuLoad + (Math.sin(i * 1.5) * 5))))
-            );
+          : Array.from({ length: coresCount }).map(() => cpuLoad);
 
         const realCpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : prev.cpuTemp;
-        const realGpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? Math.round(host.cpuTemp + 1) : prev.gpuTemp;
+        const realGpuTemp = prev.gpuTemp;
         const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
         const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
         const realGpuMemGb = host?.gpuDetails?.vramGb ?? (host?.gpuDetails?.vramMb ? Number((host.gpuDetails.vramMb / 1024).toFixed(1)) : prev.gpuMemoryTotalGb);
@@ -717,11 +715,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             cpuLoad = prev.cpuTotal;
           }
 
-          if (boostProfile === 'gaming') {
-            cpuLoad = Math.max(4, cpuLoad - 3);
-          } else if (boostProfile === 'eco') {
-            cpuLoad = Math.max(2, cpuLoad - 5);
-          }
+          // Boost profiles are a UI preference only; they must not alter measured CPU usage.
 
           // Use real per-core CPU usage if available
           const coresCount = host?.cpuCoresCount || prev.cpuCores.length || 4;
@@ -729,13 +723,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           if (host?.cpuCoresUsage && host.cpuCoresUsage.length > 0) {
             newCores = host.cpuCoresUsage;
           } else {
-            newCores = Array.from({ length: coresCount }).map((_, i) =>
-              Math.max(2, Math.min(100, Math.round(cpuLoad + (Math.sin(i * 1.3 + Date.now() / 1000) * 3))))
-            );
+            newCores = Array.from({ length: coresCount }).map(() => cpuLoad);
           }
 
           const realCpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : prev.cpuTemp;
-          const realGpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? Math.round(host.cpuTemp + 1) : prev.gpuTemp;
+          const realGpuTemp = prev.gpuTemp;
           const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
           const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
           const realGpuMemGb = host?.gpuDetails?.vramGb ?? (host?.gpuDetails?.vramMb ? Number((host.gpuDetails.vramMb / 1024).toFixed(1)) : prev.gpuMemoryTotalGb);
@@ -881,9 +873,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setScanState('fixing');
     setScanProgress(0);
 
+    const selectedCount = scanCategories.filter((c) => c.selected).length;
+
     const [purgeResult, cleanResult] = await Promise.all([
       executeRealPurge(),
-      executeRealSystemClean(['temp', 'prefetch', 'cache'])
+      executeRealSystemClean(['user-temp', 'system-temp', 'thumbnail-cache'])
     ]);
 
     const totalFreed = Math.round(purgeResult.freedMb + cleanResult.freedMb);
@@ -896,9 +890,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (progress >= 100) {
         clearInterval(interval);
         setScanState('completed');
-        setHealthScore(98);
         setTotalSpaceFreedMb((prev) => Number((prev + totalFreed).toFixed(1)));
-        setTotalIssuesRepaired((prev) => prev + 5);
+        setTotalIssuesRepaired((prev) => prev + selectedCount);
         setLastOptimizationDate('Ahora mismo');
 
         setScanCategories((prev) =>
@@ -916,7 +909,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           action: 'Limpieza profunda y optimización real de disco/memoria completada',
           details: allDetails.join(' '),
           freedSpaceMb: totalFreed,
-          itemsRepaired: 5
+          itemsRepaired: selectedCount
         };
         setAuditLogs((prev) => [newLog, ...prev]);
         showToast(`Optimización real completada: ${totalFreed} MB liberados del sistema.`);
@@ -1021,56 +1014,38 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const verifySingleDriver = useCallback(async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Verificando estado del controlador con el sistema...');
-    await new Promise((r) => setTimeout(r, 400));
-    if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast('Controlador verificado y operativo.');
+    showToast('La verificación automática de controladores no está disponible; revisá el Administrador de dispositivos de Windows.');
   }, [soundBeepEnabled, showToast]);
 
   const verifySingleSoftware = useCallback(async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Verificando integridad del paquete en el sistema...');
-    await new Promise((r) => setTimeout(r, 400));
-    if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast('Paquete verificado con éxito.');
+    showToast('La verificación automática de paquetes no está disponible; revisá el instalador del fabricante.');
   }, [soundBeepEnabled, showToast]);
 
   const updateSingleDriver = async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Sincronizando controlador con el bus de hardware host...');
+    showToast('Escaneando controladores PnP...');
     await executeRealHardwareDriverScan().catch(() => {});
-    setDrivers((prev) =>
-      prev.map((drv) => (drv.id === id ? { ...drv, status: 'updated', currentVersion: drv.latestVersion } : drv))
-    );
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast('Controlador sincronizado con el sistema.');
+    showToast('Escaneo completado; la actualización real se gestiona desde el instalador del fabricante.');
   };
 
   const updateAllDrivers = async () => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Sincronizando controladores y dispositivos PNP...');
+    showToast('Escaneando controladores y dispositivos PnP...');
     await executeRealHardwareDriverScan().catch(() => {});
-    setDrivers((prev) =>
-      prev.map((drv) => ({ ...drv, status: 'updated', currentVersion: drv.latestVersion }))
-    );
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast('Todos los controladores reales sincronizados.');
+    showToast('Escaneo completado; las actualizaciones reales se gestionan desde los instaladores de los fabricantes.');
   };
 
   const updateSingleSoftware = (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    setSoftware((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, status: 'updated' } : s))
-    );
-    showToast('Software sincronizado con el repositorio.');
+    showToast('La actualización de software no se automatiza; usá el instalador del fabricante.');
   };
 
   const updateAllSoftware = () => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    setSoftware((prev) =>
-      prev.map((s) => ({ ...s, status: 'updated' }))
-    );
-    showToast('Todos los paquetes actualizados.');
+    showToast('La actualización de software no se automatiza; usá los instaladores de los fabricantes.');
   };
 
   const toggleRegistryItem = (id: string) => {
@@ -1114,11 +1089,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const defragRegistry = async () => {
     setIsDefraggingRegistry(true);
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Compactando búferes locales...');
-    await executeRealPurge();
+    showToast('Purgando caché web local...');
+    const res = await executeRealPurge();
     setIsDefraggingRegistry(false);
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast('Búferes locales compactados.');
+    showToast(`Caché web local purgada: ${res.freedMb} MB.`);
   };
 
   const killProcess = async (pid: number) => {
@@ -1279,14 +1254,14 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (soundBeepEnabled) soundEffects.actionSuccess();
     const newPoint: RestorePoint = {
       id: `rp-${Date.now()}`,
-      title: title || `Diagnóstico y Verificación - ${new Date().toLocaleDateString('es-ES')}`,
+      title: title || `Nota local - ${new Date().toLocaleDateString('es-ES')}`,
       timestamp: 'Ahora mismo',
       type: 'Manual',
-      sizeMb: 14,
+      sizeMb: 0,
       status: 'active'
     };
     setRestorePoints((prev) => [newPoint, ...prev]);
-    showToast('Punto de restauración guardado.');
+    showToast('Nota local guardada (no es un punto de restauración del sistema).');
   };
 
   const rollbackRestorePoint = (id: string) => {
@@ -1294,17 +1269,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!point) return;
 
     if (soundBeepEnabled) soundEffects.scanTick();
-    setRestorePoints((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, status: 'restoring' } : p))
-    );
-
-    setTimeout(() => {
-      setRestorePoints((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, status: 'restored' } : p))
-      );
-      if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(`Configuración restaurada: "${point.title}".`);
-    }, 800);
+    showToast('La restauración automática no está disponible; usá Restaurar sistema de Windows.');
   };
 
   const deleteRestorePoint = (id: string) => {

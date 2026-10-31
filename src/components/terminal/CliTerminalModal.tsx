@@ -103,19 +103,14 @@ ESTADO SALUD : ${healthScore}% [ÓPTIMO]
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',
-        text: `[CHKDSK / SFC /SCANNOW] Verificando descriptores de archivos...
-Etapa 1: Comprobando estructuras de directorio... OK
-Etapa 2: Validando archivos de sistema y firmas WHQL... OK
-Resultado: 0 errores encontrados en las colmenas.`
+        text: `[CHKDSK / SFC] Este terminal no ejecuta comprobaciones del sistema de archivos.\nEjecutá "chkdsk" o "sfc /scannow" en una consola elevada de Windows para verificar el disco.`
       });
     } else if (lowerCmd === 'ping' || lowerCmd === 'flushdns') {
       flushDnsCache();
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',
-        text: `Haciendo ping a dns.nexusoptimizer.net [127.0.0.1]:
-Respuesta desde 127.0.0.1: bytes=32 tiempo=${realReport?.hardware.rttLatencyMs || 15}ms TTL=128
-[FLUSHDNS]: Caché de resolución DNS purgada con éxito.`
+        text: `[FLUSHDNS]: Solicitud de vaciado de caché DNS enviada.\nPara hacer ping a un host real, usá el comando "ping" del sistema operativo en una consola.`
       });
     } else if (lowerCmd === 'purge' || lowerCmd === 'ram') {
       purgeRamNow();

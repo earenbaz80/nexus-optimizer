@@ -61,34 +61,22 @@ export const RealTimeMonitor: React.FC = () => {
   const resolvedCpu = {
     vendor: detectedVendor,
     modelName: detectedModel,
-    family: cpuDetails?.family || 'x86-64',
-    model: cpuDetails?.model || 'Std',
-    stepping: cpuDetails?.stepping || '0',
-    cores: cpuDetails?.cores || detectedCores,
-    threads: cpuDetails?.threads || detectedCores,
-    mhz: cpuDetails?.mhz || detectedSpeed,
-    ghz: cpuDetails?.ghz || `${((detectedSpeed) / 1000).toFixed(2)} GHz`,
-    cacheKb: cpuDetails?.cacheKb || (detectedCores * 2048),
-    cacheMb: cpuDetails?.cacheMb || Number(((cpuDetails?.cacheKb || detectedCores * 2048) / 1024).toFixed(1)),
-    bogomips: cpuDetails?.bogomips || Number((detectedSpeed * 1.5).toFixed(1)),
-    clflushBytes: cpuDetails?.clflushBytes || 64,
-    addressSizes: cpuDetails?.addressSizes || '64-bit Virtual / Physical',
-    virtualization: cpuDetails?.virtualization || (detectedVendor === 'AuthenticAMD' ? 'AMD-V / SVM (Hardware Virtualization)' : 'Intel VT-x (Hardware Virtualization)'),
-    keyInstructions: cpuDetails?.keyInstructions || [
-      'x86-64 (Long Mode 64-Bit)',
-      'AVX2 (Advanced Vector Extensions 2)',
-      'AVX (256-bit SIMD)',
-      'FMA3 (Fused Multiply-Add)',
-      'SSE4.2',
-      'SSE4.1',
-      'AES-NI (Hardware Cryptography)',
-      'SHA-NI (Secure Hash Accel)',
-      'RDRAND (Hardware RNG)',
-      'BMI2',
-      'NX / XD (No-Execute Protection)'
-    ],
-    allFlagsCount: cpuDetails?.allFlagsCount || 64,
-    architecture: detectedArch
+    family: cpuDetails?.family ?? null,
+    model: cpuDetails?.model ?? null,
+    stepping: cpuDetails?.stepping ?? null,
+    cores: cpuDetails?.cores ?? detectedCores ?? null,
+    threads: cpuDetails?.threads ?? detectedCores ?? null,
+    mhz: cpuDetails?.mhz ?? detectedSpeed ?? null,
+    ghz: cpuDetails?.ghz ?? (detectedSpeed ? `${(detectedSpeed / 1000).toFixed(2)} GHz` : null),
+    cacheKb: cpuDetails?.cacheKb ?? null,
+    cacheMb: cpuDetails?.cacheMb ?? null,
+    bogomips: cpuDetails?.bogomips ?? null,
+    clflushBytes: cpuDetails?.clflushBytes ?? null,
+    addressSizes: cpuDetails?.addressSizes ?? null,
+    virtualization: cpuDetails?.virtualization ?? null,
+    keyInstructions: cpuDetails?.keyInstructions ?? null,
+    allFlagsCount: cpuDetails?.allFlagsCount ?? null,
+    architecture: detectedArch ?? null
   };
 
   const totalRamMb = hostInfo?.totalMemMb || ramDetails?.totalMb || ((realReport?.hardware.deviceMemoryGb || 8) * 1024);
@@ -97,27 +85,27 @@ export const RealTimeMonitor: React.FC = () => {
   const usedRamPct = hostInfo?.memPercentage || telemetry.ramPercentage;
 
   const resolvedRam = {
-    ramType: ramDetails?.ramType || 'DDR Synchronous SDRAM (Memoria Física Unificada)',
-    totalBytes: ramDetails?.totalBytes || (totalRamMb * 1024 * 1024),
-    totalKb: ramDetails?.totalKb || (totalRamMb * 1024),
+    ramType: ramDetails?.ramType ?? null,
+    totalBytes: ramDetails?.totalBytes ?? (totalRamMb * 1024 * 1024),
+    totalKb: ramDetails?.totalKb ?? (totalRamMb * 1024),
     totalMb: totalRamMb,
-    totalGb: ramDetails?.totalGb || Number((totalRamMb / 1024).toFixed(2)),
+    totalGb: ramDetails?.totalGb ?? Number((totalRamMb / 1024).toFixed(2)),
     freeMb: freeRamMb,
-    availableMb: ramDetails?.availableMb || freeRamMb,
+    availableMb: ramDetails?.availableMb ?? freeRamMb,
     usedMb: usedRamMb,
     usedPercentage: usedRamPct,
-    cachedMb: ramDetails?.cachedMb || Math.round(totalRamMb * 0.12),
-    buffersMb: ramDetails?.buffersMb || 0,
-    activeMb: ramDetails?.activeMb || Math.round(totalRamMb * 0.2),
-    inactiveMb: ramDetails?.inactiveMb || Math.round(totalRamMb * 0.05),
-    sharedMb: ramDetails?.sharedMb || Math.round(totalRamMb * 0.08),
-    swapTotalMb: ramDetails?.swapTotalMb || 0,
-    swapFreeMb: ramDetails?.swapFreeMb || 0,
-    pageSizeBytes: ramDetails?.pageSizeBytes || 4096,
-    pageSizeKb: ramDetails?.pageSizeKb || 4,
-    busWidth: ramDetails?.busWidth || '64-Bit High-Speed Data Bus',
-    architecture: ramDetails?.architecture || 'Dual-Channel Direct Access (UMA / DMA Mode)',
-    allocator: ramDetails?.allocator || 'Host Kernel Virtual Memory Manager (Paging)'
+    cachedMb: ramDetails?.cachedMb ?? null,
+    buffersMb: ramDetails?.buffersMb ?? null,
+    activeMb: ramDetails?.activeMb ?? null,
+    inactiveMb: ramDetails?.inactiveMb ?? null,
+    sharedMb: ramDetails?.sharedMb ?? null,
+    swapTotalMb: ramDetails?.swapTotalMb ?? null,
+    swapFreeMb: ramDetails?.swapFreeMb ?? null,
+    pageSizeBytes: ramDetails?.pageSizeBytes ?? null,
+    pageSizeKb: ramDetails?.pageSizeKb ?? null,
+    busWidth: ramDetails?.busWidth ?? null,
+    architecture: ramDetails?.architecture ?? null,
+    allocator: ramDetails?.allocator ?? null
   };
 
   const [searchProcess, setSearchProcess] = useState('');
@@ -260,7 +248,7 @@ export const RealTimeMonitor: React.FC = () => {
                     </div>
                     <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">VIRTUALIZACIÓN</span>
-                      <span className="text-emerald-300 font-bold">{resolvedCpu.virtualization.split(' ')[0]} Activa</span>
+                      <span className="text-emerald-300 font-bold">{resolvedCpu.virtualization ? `${resolvedCpu.virtualization.split(' ')[0]} Activa` : '—'}</span>
                     </div>
                   </div>
 
@@ -271,15 +259,15 @@ export const RealTimeMonitor: React.FC = () => {
                         <Zap className="w-3 h-3 text-yellow-300" /> Banderas e Instrucciones SIMD:
                       </span>
                       <span className="text-cyan-300 text-[9px]">
-                        {resolvedCpu.allFlagsCount} banderas de microcódigo
+                        {resolvedCpu.allFlagsCount != null ? `${resolvedCpu.allFlagsCount} banderas de microcódigo` : 'no disponible'}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1 text-[9px]">
-                      {resolvedCpu.keyInstructions.map((inst, i) => (
+                      {Array.isArray(resolvedCpu.keyInstructions) ? resolvedCpu.keyInstructions.map((inst, i) => (
                         <span key={i} className="px-1.5 py-0.5 bg-[#000040] text-cyan-300 border border-cyan-500/40 font-mono">
                           {inst}
                         </span>
-                      ))}
+                      )) : <span className="text-slate-500 text-[9px]">no disponible</span>}
                     </div>
                   </div>
 
@@ -335,7 +323,7 @@ export const RealTimeMonitor: React.FC = () => {
                     </div>
                     <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">TAMAÑO DE PÁGINA</span>
-                      <span className="text-cyan-200 font-bold">{resolvedRam.pageSizeBytes.toLocaleString()} Bytes (4 KB)</span>
+                      <span className="text-cyan-200 font-bold">{resolvedRam.pageSizeBytes != null ? resolvedRam.pageSizeBytes.toLocaleString() : '—'} Bytes</span>
                     </div>
                     <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">ANCHO DE BUS</span>
@@ -351,7 +339,7 @@ export const RealTimeMonitor: React.FC = () => {
                     </div>
                     <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">ESPACIO SWAP</span>
-                      <span className="text-emerald-300 font-bold">{resolvedRam.swapTotalMb > 0 ? `${resolvedRam.swapTotalMb} MB` : '0 MB (Direct RAM)'}</span>
+                      <span className="text-emerald-300 font-bold">{resolvedRam.swapTotalMb != null && resolvedRam.swapTotalMb > 0 ? `${resolvedRam.swapTotalMb} MB` : '0 MB (Direct RAM)'}</span>
                     </div>
                   </div>
 
@@ -608,7 +596,7 @@ export const RealTimeMonitor: React.FC = () => {
             <span className="text-cyan-300 flex items-center gap-1">
               <Cpu className="w-3.5 h-3.5" /> CPU: {resolvedCpu.vendor}
             </span>
-            <span className="text-yellow-300">{resolvedCpu.mhz} MHz · {telemetry.cpuTemp}°C</span>
+            <span className="text-yellow-300">{resolvedCpu.mhz != null ? `${resolvedCpu.mhz} MHz` : '—'}{telemetry.cpuTemp != null ? ` · ${telemetry.cpuTemp}°C` : ''}</span>
           </div>
 
           <div className="space-y-0.5">
@@ -646,7 +634,7 @@ export const RealTimeMonitor: React.FC = () => {
           </div>
 
           <div className="space-y-0.5">
-            <MarqueeText text={resolvedRam.ramType} className="text-xs text-white font-bold" />
+            <MarqueeText text={resolvedRam.ramType || '—'} className="text-xs text-white font-bold" />
             <div className="flex justify-between text-xs text-slate-300">
               <span>Libre: <strong className="text-emerald-300 font-orbitron">{resolvedRam.freeMb} MB</strong></span>
               <span>Caché SO: <strong className="text-cyan-300 font-orbitron">{resolvedRam.cachedMb} MB</strong></span>
@@ -675,14 +663,14 @@ export const RealTimeMonitor: React.FC = () => {
             <span className="text-yellow-300 flex items-center gap-1">
               <Flame className="w-3.5 h-3.5" /> GRÁFICOS GPU
             </span>
-            <span className="text-yellow-300">{telemetry.gpuTemp > 0 ? `${telemetry.gpuTemp}°C` : 'Activo'}</span>
+            <span className="text-yellow-300">{telemetry.gpuTemp != null && telemetry.gpuTemp > 0 ? `${telemetry.gpuTemp}°C` : 'Activo'}</span>
           </div>
 
           <div className="space-y-0.5">
             <MarqueeText text={hostInfo?.gpuDetails?.name || realReport?.hardware.gpuRenderer || 'Adaptador Gráfico Host'} className="text-[11px] text-white font-bold" />
             <div className="flex justify-between text-[10px] text-slate-300">
               <span>{hostInfo?.gpuDetails?.vendor || realReport?.hardware.gpuVendor || 'GPU'}</span>
-              <span className="text-cyan-300 font-bold">{hostInfo?.gpuDetails?.refreshRateHz || 60} Hz</span>
+              <span className="text-cyan-300 font-bold">{hostInfo?.gpuDetails?.refreshRateHz != null ? `${hostInfo.gpuDetails.refreshRateHz} Hz` : '—'}</span>
             </div>
           </div>
 
@@ -696,11 +684,11 @@ export const RealTimeMonitor: React.FC = () => {
           <div className="text-[10px] text-slate-300 space-y-0.5 pt-1">
             <div className="flex justify-between">
               <span>VRAM DETECTADA:</span>
-              <span className="text-cyan-300 font-bold">{telemetry.gpuMemoryTotalGb} GB ({hostInfo?.gpuDetails?.vramMb || 1024} MB)</span>
+              <span className="text-cyan-300 font-bold">{telemetry.gpuMemoryTotalGb} GB ({hostInfo?.gpuDetails?.vramMb != null ? `${hostInfo.gpuDetails.vramMb} MB` : '—'})</span>
             </div>
             <div className="flex justify-between">
               <span>CONTROLADOR:</span>
-              <span className="text-yellow-300 font-bold font-mono">{hostInfo?.gpuDetails?.driverVersion || 'DirectX WDDM'}</span>
+              <span className="text-yellow-300 font-bold font-mono">{hostInfo?.gpuDetails?.driverVersion || '—'}</span>
             </div>
           </div>
         </LiquidGlassCard>

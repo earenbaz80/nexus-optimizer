@@ -3,18 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, lazy, Suspense } from 'react';
 import { SystemProvider, useSystem } from './context/SystemContext';
 import { Header } from './components/layout/Header';
 import { SidebarNav } from './components/layout/SidebarNav';
-import { SmartCareDashboard } from './components/dashboard/SmartCareDashboard';
-import { DriverSoftwareUpdater } from './components/drivers/DriverSoftwareUpdater';
-import { RegistryCleaner } from './components/registry/RegistryCleaner';
-import { RealTimeMonitor } from './components/monitor/RealTimeMonitor';
-import { StartupOptimizer } from './components/startup/StartupOptimizer';
-import { AppUninstaller } from './components/uninstaller/AppUninstaller';
-import { SystemToolkit } from './components/toolkit/SystemToolkit';
-import { SystemSettings } from './components/settings/SystemSettings';
+const SmartCareDashboard = lazy(() => import('./components/dashboard/SmartCareDashboard').then(m => ({ default: m.SmartCareDashboard })));
+const DriverSoftwareUpdater = lazy(() => import('./components/drivers/DriverSoftwareUpdater').then(m => ({ default: m.DriverSoftwareUpdater })));
+const RegistryCleaner = lazy(() => import('./components/registry/RegistryCleaner').then(m => ({ default: m.RegistryCleaner })));
+const RealTimeMonitor = lazy(() => import('./components/monitor/RealTimeMonitor').then(m => ({ default: m.RealTimeMonitor })));
+const StartupOptimizer = lazy(() => import('./components/startup/StartupOptimizer').then(m => ({ default: m.StartupOptimizer })));
+const AppUninstaller = lazy(() => import('./components/uninstaller/AppUninstaller').then(m => ({ default: m.AppUninstaller })));
+const SystemToolkit = lazy(() => import('./components/toolkit/SystemToolkit').then(m => ({ default: m.SystemToolkit })));
+const SystemSettings = lazy(() => import('./components/settings/SystemSettings').then(m => ({ default: m.SystemSettings })));
 import { NotificationToast } from './components/common/NotificationToast';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { 
@@ -223,14 +223,16 @@ const AppContent: React.FC = () => {
 
         {/* Main Content Workspace */}
         <main className="flex-1 p-1 sm:p-2 w-full overflow-y-auto min-w-0 h-full relative z-10 bg-[#000022] border-2 border-cyan-400/50">
-          {activeTab === 'dashboard' && <SmartCareDashboard />}
-          {activeTab === 'drivers' && <DriverSoftwareUpdater />}
-          {activeTab === 'registry' && <RegistryCleaner />}
-          {activeTab === 'monitor' && <RealTimeMonitor />}
-          {activeTab === 'startup' && <StartupOptimizer />}
-          {activeTab === 'uninstaller' && <AppUninstaller />}
-          {activeTab === 'toolkit' && <SystemToolkit />}
-          {activeTab === 'settings' && <SystemSettings />}
+          <Suspense fallback={<div className="p-4 text-cyan-300 text-sm">Cargando módulo...</div>}>
+            {activeTab === 'dashboard' && <SmartCareDashboard />}
+            {activeTab === 'drivers' && <DriverSoftwareUpdater />}
+            {activeTab === 'registry' && <RegistryCleaner />}
+            {activeTab === 'monitor' && <RealTimeMonitor />}
+            {activeTab === 'startup' && <StartupOptimizer />}
+            {activeTab === 'uninstaller' && <AppUninstaller />}
+            {activeTab === 'toolkit' && <SystemToolkit />}
+            {activeTab === 'settings' && <SystemSettings />}
+          </Suspense>
         </main>
       </div>
 
