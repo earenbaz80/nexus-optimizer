@@ -27,13 +27,14 @@ export const CliTerminalModal: React.FC<CliTerminalModalProps> = ({ isOpen, onCl
     purgeRamNow,
     startSystemScan,
     executeOptimization,
-    flushDnsCache
+    flushDnsCache,
+    t
   } = useSystem();
 
   const [inputVal, setInputVal] = useState('');
   const [history, setHistory] = useState<CommandLog[]>([
-    { id: '1', type: 'system', text: 'Nexus Optimizer COMMAND.COM Terminal v4.8 [Español]' },
-    { id: '2', type: 'system', text: 'Escribe "help" o "ayuda" para ver la lista de comandos disponibles.' },
+    { id: '1', type: 'system', text: t('cliTermWelcomeTitle') },
+    { id: '2', type: 'system', text: t('cliTermWelcomeHelp') },
     { id: '3', type: 'system', text: 'C:\\SYS> _' }
   ]);
 
@@ -60,7 +61,7 @@ export const CliTerminalModal: React.FC<CliTerminalModalProps> = ({ isOpen, onCl
 
     if (lowerCmd === 'cls' || lowerCmd === 'clear') {
       setHistory([
-        { id: Date.now().toString(), type: 'system', text: 'Nexus Optimizer COMMAND.COM Terminal [Limpiado]' }
+        { id: Date.now().toString(), type: 'system', text: t('cliTermCleared') }
       ]);
       setInputVal('');
       return;
@@ -70,18 +71,7 @@ export const CliTerminalModal: React.FC<CliTerminalModalProps> = ({ isOpen, onCl
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',
-        text: `
-[LISTA DE COMANDOS DISPONIBLES]:
-  sysinfo / ver    : Muestra resumen completo de Hardware y Software real
-  chkdsk / sfc     : Ejecuta verificación de archivos de sistema e integridad
-  ping / flushdns  : Muestra latencia de red y ejecuta vaciado de caché DNS
-  scan / evaluar   : Inicia escaneo profundo de rendimiento
-  purge / ram      : Ejecuta purga inmediata de memoria RAM
-  report / export  : Descarga el informe de diagnóstico en archivo .txt
-  benchmark        : Indica cómo ejecutar el test gráfico de rendimiento
-  cls / clear      : Limpia el contenido de la pantalla
-  help / ayuda     : Muestra este menú explicativo
-`
+        text: t('cliTermHelpText')
       });
     } else if (lowerCmd === 'sysinfo' || lowerCmd === 'ver') {
       const hw = realReport?.hardware;
@@ -90,41 +80,41 @@ export const CliTerminalModal: React.FC<CliTerminalModalProps> = ({ isOpen, onCl
         id: (Date.now() + 1).toString(),
         type: 'output',
         text: `
---- RESUMEN DE SISTEMA NEXUS OPTIMIZER ---
+${t('cliTermSysInfoTitle')}
 SO           : ${sw ? `${sw.osName} ${sw.osVersion}` : 'Windows'} (${sw?.is64Bit ? '64-Bit' : '32-Bit'})
 PROCESADOR   : ${hw ? `${hw.cpuCores} Cores (${hw.cpuArchitecture}) - IPC ${hw.cpuBenchmarkIpcScore} FLOPS/ms` : '4 Cores'}
 TARJETA GPU  : ${hw ? `${hw.gpuRenderer} (${hw.webglVersion})` : 'Generic WebGL'}
-MEMORIA RAM  : ${hw ? `${hw.deviceMemoryGb} GB Detectada` : '8 GB'}
+MEMORIA RAM  : ${hw ? `${hw.deviceMemoryGb} GB ${t('cliTermDetected')}` : '8 GB'}
 MONITOR      : ${hw ? `${hw.screenWidth}x${hw.screenHeight} px @ ${hw.refreshRateHz} Hz` : '1920x1080 @ 60Hz'}
-ESTADO SALUD : ${healthScore}% [ÓPTIMO]
+ESTADO SALUD : ${healthScore}% [${t('cliTermOptimal')}]
 `
       });
     } else if (lowerCmd === 'chkdsk' || lowerCmd === 'sfc') {
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',
-        text: `[CHKDSK / SFC] Este terminal no ejecuta comprobaciones del sistema de archivos.\nEjecutá "chkdsk" o "sfc /scannow" en una consola elevada de Windows para verificar el disco.`
+        text: t('cliTermChkdsk')
       });
     } else if (lowerCmd === 'ping' || lowerCmd === 'flushdns') {
       flushDnsCache();
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',
-        text: `[FLUSHDNS]: Solicitud de vaciado de caché DNS enviada.\nPara hacer ping a un host real, usá el comando "ping" del sistema operativo en una consola.`
+        text: t('cliTermPing')
       });
     } else if (lowerCmd === 'purge' || lowerCmd === 'ram') {
       purgeRamNow();
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',
-        text: `[PURGA DE RAM]: Solicitud enviada al kernel. Memoria reservada liberada.`
+        text: t('cliTermPurge')
       });
     } else if (lowerCmd === 'scan' || lowerCmd === 'evaluar') {
       startSystemScan();
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',
-        text: `[ESCANEO PROFUNDO]: Iniciado escaneo general de módulos.`
+        text: t('cliTermScan')
       });
     } else if (lowerCmd === 'report' || lowerCmd === 'export') {
       downloadAsciiReport({
@@ -138,7 +128,7 @@ ESTADO SALUD : ${healthScore}% [ÓPTIMO]
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',
-        text: `[INFORME]: Generado y descargado archivo Nexus_System_Audit.txt.`
+        text: t('cliTermReport')
       });
     } else if (lowerCmd === 'matrix') {
       newLogs.push({
@@ -157,7 +147,7 @@ ESTADO SALUD : ${healthScore}% [ÓPTIMO]
         newLogs.push({
           id: (Date.now() + 1).toString(),
           type: 'error',
-          text: `Comando no permitido: "${cmd}"\nComandos de host disponibles: ${COMMAND_IDS.join(', ')}`
+          text: `${t('cliTermCmdNotAllowed')}: "${cmd}"\n${t('cliTermHostCmds')}: ${COMMAND_IDS.join(', ')}`
         });
       } else {
         try {
@@ -171,7 +161,7 @@ ESTADO SALUD : ${healthScore}% [ÓPTIMO]
           newLogs.push({
             id: (Date.now() + 1).toString(),
             type: 'error',
-            text: `Error ejecutando "${commandId}": ${err.message}`
+            text: `${t('cliTermExecError')} "${commandId}": ${err.message}`
           });
         }
       }
@@ -196,7 +186,7 @@ ESTADO SALUD : ${healthScore}% [ÓPTIMO]
           <button
             onClick={onClose}
             className="bg-black text-cyan-300 min-h-[32px] min-w-[32px] flex items-center justify-center p-0.5 border border-cyan-300 cursor-pointer active:scale-95"
-            aria-label="Cerrar Terminal"
+            aria-label={t('cliTermCloseAria')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -230,7 +220,7 @@ ESTADO SALUD : ${healthScore}% [ÓPTIMO]
             type="text"
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
-            placeholder="Escribe un comando (ej: help, sysinfo, ping, chkdsk, purge, report)..."
+            placeholder={t('cliTermPlaceholder')}
             className="flex-1 bg-[#000066] border border-cyan-400 px-2 py-1.5 text-xs text-white placeholder-cyan-500/60 focus:outline-none focus:border-yellow-300"
             autoFocus
           />
@@ -238,7 +228,7 @@ ESTADO SALUD : ${healthScore}% [ÓPTIMO]
             type="submit"
             className="px-3 py-1.5 bg-cyan-400 text-black font-extrabold text-xs hover:bg-cyan-300 cursor-pointer shrink-0"
           >
-            ENVIAR
+            {t('cliTermSend')}
           </button>
         </form>
       </div>

@@ -32,7 +32,7 @@ interface DriverAnalysisResult {
 }
 
 export const DriverFileInspector: React.FC = () => {
-  const { showToast } = useSystem();
+  const { showToast, t } = useSystem();
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<DriverAnalysisResult | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -45,7 +45,7 @@ export const DriverFileInspector: React.FC = () => {
 
   const analyzeFile = async (file: File) => {
     setIsAnalyzing(true);
-    showToast(`Analizando archivo: ${file.name}...`);
+    showToast(`${t('driverInspectorToastAnalyzing')} ${file.name}...`);
 
     try {
       const buffer = await file.arrayBuffer();
@@ -94,7 +94,7 @@ export const DriverFileInspector: React.FC = () => {
 
         hasWhql = !!catalogMatch;
         verdict = hasWhql ? 'valid_signed' : 'unsigned_warning';
-        architecture = 'Agnóstica / Multi-arquitectura';
+        architecture = t('driverInspectorArchAgnostic');
       }
 
       setResult({
@@ -109,10 +109,10 @@ export const DriverFileInspector: React.FC = () => {
         verdict
       });
 
-      showToast('Análisis criptográfico y de cabeceras completado.');
+      showToast(t('driverInspectorToastDone'));
     } catch (err) {
       console.error(err);
-      showToast('Error al leer o analizar el archivo.');
+      showToast(t('driverInspectorToastError'));
     } finally {
       setIsAnalyzing(false);
     }
@@ -141,13 +141,13 @@ export const DriverFileInspector: React.FC = () => {
           </div>
           <div>
             <h4 className="text-xs font-bold text-white uppercase flex items-center gap-2">
-              <span>INSPECTOR MANUAL DE ARCHIVOS DE CONTROLADOR (.INF / .SYS / .DLL)</span>
+              <span>{t('driverInspectorTitle')}</span>
               <span className="text-[10px] text-emerald-300 bg-emerald-950 px-1 border border-emerald-500">
                 Web Crypto SHA-256
               </span>
             </h4>
             <p className="text-[11px] text-slate-300">
-              Arrastra o carga un archivo local para verificar integridad, hash SHA-256 y firma WHQL en tiempo real.
+              {t('driverInspectorDesc')}
             </p>
           </div>
         </div>
@@ -158,7 +158,7 @@ export const DriverFileInspector: React.FC = () => {
             className="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 border border-slate-700 hover:border-slate-500 flex items-center gap-1 cursor-pointer"
           >
             <X className="w-3 h-3" />
-            <span>Cerrar</span>
+            <span>{t('driverInspectorClose')}</span>
           </button>
         )}
       </div>
@@ -185,10 +185,10 @@ export const DriverFileInspector: React.FC = () => {
             <label htmlFor="driver-file-input" className="cursor-pointer space-y-1 block">
               <Upload className="w-6 h-6 text-cyan-400 mx-auto" />
               <div className="text-xs font-bold text-white">
-                {isAnalyzing ? 'Calculando Hash y Verificando Cabeceras...' : 'Haz clic o arrastra un archivo de driver (.inf, .sys, .dll, .exe)'}
+                {isAnalyzing ? t('driverInspectorAnalyzing') : t('driverInspectorDropHint')}
               </div>
               <div className="text-[10px] text-slate-400">
-                Ejecutado localmente mediante Web Cryptography API. Ningún dato sale de tu equipo.
+                {t('driverInspectorDropNote')}
               </div>
             </label>
           </div>
@@ -205,7 +205,7 @@ export const DriverFileInspector: React.FC = () => {
                 </span>
               </div>
               <div className="text-[11px] text-slate-300">
-                Tamaño: <span className="text-yellow-300 font-bold">{(result.fileSizeBytes / 1024).toFixed(1)} KB</span> ({result.fileSizeBytes} bytes)
+                {t('driverInspectorSize')}: <span className="text-yellow-300 font-bold">{(result.fileSizeBytes / 1024).toFixed(1)} KB</span> ({result.fileSizeBytes} bytes)
               </div>
             </div>
 
@@ -213,7 +213,7 @@ export const DriverFileInspector: React.FC = () => {
               <div className="space-y-1">
                 <div className="text-slate-400 flex items-center gap-1">
                   <Hash className="w-3 h-3 text-cyan-400" />
-                  <span>Hash Criptográfico SHA-256 (Real):</span>
+                  <span>{t('driverInspectorHashLabel')}</span>
                 </div>
                 <div className="p-1 bg-[#000022] text-yellow-300 font-mono text-[10px] break-all border border-cyan-950 select-all">
                   {result.sha256}
@@ -223,7 +223,7 @@ export const DriverFileInspector: React.FC = () => {
               <div className="space-y-1">
                 <div className="text-slate-400 flex items-center gap-1">
                   <Cpu className="w-3 h-3 text-cyan-400" />
-                  <span>Arquitectura de CPU de Destino:</span>
+                  <span>{t('driverInspectorArchLabel')}</span>
                 </div>
                 <div className="text-white font-bold bg-[#000022] p-1 border border-cyan-950">
                   {result.architecture}
@@ -233,23 +233,23 @@ export const DriverFileInspector: React.FC = () => {
 
             {result.infDetails && (
               <div className="p-2 bg-[#000044] border border-cyan-800 text-[11px] space-y-1">
-                <div className="text-cyan-300 font-bold">Parámetros del Archivo de Instalación (.INF):</div>
+                <div className="text-cyan-300 font-bold">{t('driverInspectorInfTitle')}</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Versión / Fecha:</span>
-                    <span className="text-white font-mono">{result.infDetails.driverVer || 'N/D'}</span>
+                    <span className="text-slate-400 block text-[10px]">{t('driverInspectorInfVer')}</span>
+                    <span className="text-white font-mono">{result.infDetails.driverVer || t('driverInspectorNa')}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Proveedor:</span>
+                    <span className="text-slate-400 block text-[10px]">{t('driverInspectorInfProvider')}</span>
                     <span className="text-white font-mono">{result.infDetails.provider || 'Microsoft / OEM'}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Clase de Dispositivo:</span>
+                    <span className="text-slate-400 block text-[10px]">{t('driverInspectorInfClass')}</span>
                     <span className="text-white font-mono">{result.infDetails.deviceClass || 'General'}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Catálogo (.CAT):</span>
-                    <span className="text-white font-mono">{result.infDetails.catalogFile || 'Sin catálogo'}</span>
+                    <span className="text-slate-400 block text-[10px]">{t('driverInspectorInfCatalog')}</span>
+                    <span className="text-white font-mono">{result.infDetails.catalogFile || t('driverInspectorNoCatalog')}</span>
                   </div>
                 </div>
               </div>
@@ -258,16 +258,16 @@ export const DriverFileInspector: React.FC = () => {
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span className="text-slate-300">Estado de firma digital:</span>
+                <span className="text-slate-300">{t('driverInspectorSignatureStatus')}</span>
                 <span className="text-emerald-300 font-bold">
-                  {result.hasWhqlSignature ? 'WHQL / Certificado Válido' : 'Binario sin catálogo (.cat)'}
+                  {result.hasWhqlSignature ? t('driverInspectorSigned') : t('driverInspectorUnsigned')}
                 </span>
               </div>
               <button
                 onClick={() => setResult(null)}
                 className="px-2 py-0.5 bg-cyan-400 text-black font-bold text-xs hover:bg-cyan-300 cursor-pointer"
               >
-                Analizar otro archivo
+                {t('driverInspectorAnalyzeAnother')}
               </button>
             </div>
           </div>

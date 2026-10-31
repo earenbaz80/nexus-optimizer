@@ -11,7 +11,7 @@ interface HardwareBenchmarkModalProps {
 }
 
 export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ isOpen, onClose }) => {
-  const { realReport } = useSystem();
+  const { realReport, t } = useSystem();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [isRunning, setIsRunning] = useState(false);
@@ -24,7 +24,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
   const [cpuIpcScore, setCpuIpcScore] = useState(0);
   const [ramSpeedMb, setRamSpeedMb] = useState(0);
   const [totalScore, setTotalScore] = useState(0);
-  const [tierLabel, setTierLabel] = useState('Gamer / Workstation Extreme');
+  const [tierLabel, setTierLabel] = useState(t('hwBenchTierGamer'));
 
   // WebGL 3D Particle Render Loop
   useEffect(() => {
@@ -164,11 +164,11 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
     const finalTotal = Math.round(finalGpuScore * 0.4 + measuredCpuScore * 0.4 + measuredRamSpeed * 0.2);
     setTotalScore(finalTotal);
 
-    let tier = 'Gamer / Workstation Extreme';
-    if (finalTotal > 12000) tier = 'Ultra Tier 1 Enterprise';
-    else if (finalTotal > 8000) tier = 'Alto Rendimiento Gaming Pro';
-    else if (finalTotal > 5000) tier = 'Estándar Oficina / Multitarea';
-    else tier = 'Básico / Modo Ahorro';
+    let tier = t('hwBenchTierGamer');
+    if (finalTotal > 12000) tier = t('hwBenchTierUltra');
+    else if (finalTotal > 8000) tier = t('hwBenchTierHigh');
+    else if (finalTotal > 5000) tier = t('hwBenchTierStd');
+    else tier = t('hwBenchTierBasic');
     setTierLabel(tier);
 
     setStage('completed');
@@ -184,12 +184,12 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
         <div className="bg-yellow-300 text-black px-2 py-1 font-bold text-xs flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Flame className="w-4 h-4 fill-current" />
-            <span>BENCHMARK DE HARDWARE REAL & STRESS TEST</span>
+            <span>{t('hwBenchHeader')}</span>
           </div>
           <button
             onClick={onClose}
             className="bg-black text-yellow-300 min-h-[32px] min-w-[32px] flex items-center justify-center p-0.5 border border-yellow-300 cursor-pointer active:scale-95"
-            aria-label="Cerrar Benchmark"
+            aria-label={t('hwBenchCloseAria')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -201,9 +201,9 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
             <div className="text-center space-y-3 py-4">
               <Award className="w-12 h-12 text-yellow-300 mx-auto crt-glow-yellow" />
               <div>
-                <h3 className="text-base font-bold text-white">TEST DE ESTRÉS Y RENDIMIENTO EN TIEMPO REAL</h3>
+                <h3 className="text-base font-bold text-white">{t('hwBenchIdleTitle')}</h3>
                 <p className="text-xs text-slate-300 max-w-md mx-auto mt-1">
-                  Mide los FPS reales renderizando partículas 3D en WebGL, prueba la capacidad de cálculo en coma flotante del procesador y la velocidad de la memoria RAM.
+                  {t('hwBenchIdleDesc')}
                 </p>
               </div>
 
@@ -211,7 +211,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
                 onClick={runFullBenchmark}
                 className="px-6 py-2.5 bg-yellow-300 text-black font-extrabold text-xs border-2 border-white hover:bg-yellow-200 cursor-pointer shadow-[0_0_15px_rgba(255,255,85,0.5)] active:scale-95"
               >
-                [ INICIAR PRUEBA DE RENDIMIENTO ]
+                {t('hwBenchStartBtn')}
               </button>
             </div>
           )}
@@ -220,9 +220,9 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
             <div className="space-y-3 py-2">
               <div className="text-center space-y-1">
                 <span className="text-xs text-yellow-300 font-bold block crt-glow-yellow">
-                  {stage === 'gpu' && 'PRUEBA 1/3: RENDERIZADO 3D PARTICULAR (GPU)...'}
-                  {stage === 'cpu' && 'PRUEBA 2/3: CÁLCULO EN COMA FLOTANTE IPC (CPU)...'}
-                  {stage === 'ram' && 'PRUEBA 3/3: ANCHO DE BANDA Y ACCESO (RAM)...'}
+                  {stage === 'gpu' && t('hwBenchStageGpu')}
+                  {stage === 'cpu' && t('hwBenchStageCpu')}
+                  {stage === 'ram' && t('hwBenchStageRam')}
                 </span>
                 <span className="text-2xl font-extrabold text-cyan-300 font-mono">{progress}%</span>
               </div>
@@ -242,24 +242,24 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
           {stage === 'completed' && (
             <div className="space-y-3 py-1">
               <div className="bg-[#332200] border-2 border-yellow-400 p-3 text-center space-y-1">
-                <span className="text-xs text-yellow-300 font-bold block uppercase crt-glow-yellow">PUNTUACIÓN GLOBAL DE HARDWARE</span>
+                <span className="text-xs text-yellow-300 font-bold block uppercase crt-glow-yellow">{t('hwBenchGlobalScore')}</span>
                 <span className="text-3xl font-extrabold text-white font-mono">{totalScore} PTS</span>
                 <span className="text-xs text-emerald-300 font-bold block">{tierLabel}</span>
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-xs text-center">
                 <div className="border border-cyan-500 bg-[#000080] p-2">
-                  <span className="text-slate-300 text-[10px] block">RERENDER GPU</span>
+                  <span className="text-slate-300 text-[10px] block">{t('hwBenchGpuLabel')}</span>
                   <span className="text-cyan-300 font-bold text-sm block">{gpuFps} FPS</span>
                   <span className="text-slate-400 text-[10px]">{gpuScore} pts</span>
                 </div>
                 <div className="border border-cyan-500 bg-[#000080] p-2">
-                  <span className="text-slate-300 text-[10px] block">PROCESADOR IPC</span>
+                  <span className="text-slate-300 text-[10px] block">{t('hwBenchCpuLabel')}</span>
                   <span className="text-yellow-300 font-bold text-sm block">{cpuIpcScore} FLOPS</span>
-                  <span className="text-slate-400 text-[10px]">Multi-core</span>
+                  <span className="text-slate-400 text-[10px]">{t('hwBenchMultiCore')}</span>
                 </div>
                 <div className="border border-cyan-500 bg-[#000080] p-2">
-                  <span className="text-slate-300 text-[10px] block">VELOCIDAD RAM</span>
+                  <span className="text-slate-300 text-[10px] block">{t('hwBenchRamLabel')}</span>
                   <span className="text-emerald-300 font-bold text-sm block">{ramSpeedMb} MB/s</span>
                   <span className="text-slate-400 text-[10px]">Throughput</span>
                 </div>
@@ -271,7 +271,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
                   className="px-4 py-2 bg-[#000080] border border-cyan-400 text-cyan-300 font-bold text-xs hover:bg-cyan-900 cursor-pointer flex items-center gap-1.5 active:scale-95"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>[ REPETIR TEST ]</span>
+                  <span>{t('hwBenchRepeatBtn')}</span>
                 </button>
 
                 <button
@@ -287,7 +287,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
                   className="px-4 py-2 bg-yellow-300 text-black font-extrabold text-xs border border-white hover:bg-yellow-200 cursor-pointer flex items-center gap-1.5 active:scale-95 shadow-[0_0_10px_rgba(255,255,85,0.4)]"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>[ DESCARGAR INFORME (.TXT) ]</span>
+                  <span>{t('hwBenchDownloadBtn')}</span>
                 </button>
               </div>
             </div>
