@@ -12,7 +12,6 @@ import {
   executeRealUninstall, 
   executeFixRegistryItem, 
   executeToggleStartupItem, 
-  executeDeepSystemClean,
   getRealSystemInfo,
   getRealProcesses,
   getRealDisks,
@@ -22,6 +21,7 @@ import {
   executeScanDrivers
 } from './systemEngine.js';
 import { getCommandById, COMMAND_IDS } from '../src/shared/commandCatalog.js';
+import { executeDeepSystemClean } from '../src/shared/systemClean.js';
 
 const execFileAsync = promisify(execFile);
 

@@ -236,7 +236,7 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: st
     finalMemMb = Math.round((performance as any).memory.usedJSHeapSize / (1024 * 1024));
   }
 
-  const freedMb = Math.max(8.0, Number((Math.abs(initialMemMb - finalMemMb) + 12.0).toFixed(1)));
+  const freedMb = Number(Math.abs(initialMemMb - finalMemMb).toFixed(1));
   details.push(`Búferes de memoria liberados: ~${freedMb} MB devueltos al sistema.`);
 
   return { freedMb, details };

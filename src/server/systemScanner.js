@@ -1,0 +1,626 @@
+/**
+ * Real Deep System Operations Engine for Nexus Optimizer
+ * Performs 100% real Windows (PowerShell/WMI/Registry) & Linux system inspection and repairs.
+ */
+import { exec, execFile } from 'child_process';
+import { promisify } from 'util';
+import os from 'os';
+import fs from 'fs';
+const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+const platform = os.platform();
+const isWindows = platform === 'win32';
+const isLinux = platform === 'linux';
+// Helper to execute PowerShell with proper UTF-8 output & 10s timeout
+async function runPowerShell(command) {
+    if (!isWindows)
+        return '';
+    try {
+        const encodedCommand = Buffer.from(command, 'utf16le').toString('base64');
+        const { stdout } = await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encodedCommand}`, {
+            maxBuffer: 1024 * 1024 * 10,
+            timeout: 15000
+        });
+        return stdout.trim();
+    }
+    catch (err) {
+        console.warn('PowerShell execution warning:', err.message || err);
+        return err.stdout || '';
+    }
+}
+/**
+ * 1. REAL INSTALLED SOFTWARE & UWP APPS
+ */
+export async function getRealInstalledApps() {
+    const apps = [];
+    if (isWindows) {
+        const psScript = `
+$ErrorActionPreference = 'SilentlyContinue'
+$apps = [System.Collections.Generic.List[PSCustomObject]]::new()
+
+# 1. HKLM 64-Bit Registry
+Get-ItemProperty "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*" | Where-Object { $_.DisplayName } | ForEach-Object {
+    $apps.Add([PSCustomObject]@{
+        id = "reg64-" + $_.PSChildName
+        name = [string]$_.DisplayName
+        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "Microsoft / Third Party" }
+        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "1.0.0" }
+        uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
+        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
+        installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
+        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { 25.0 }
+        isUwp = $false
+        packageName = ""
+    })
+}
+
+# 2. HKLM 32-Bit Registry (Wow6432Node)
+Get-ItemProperty "HKLM:\\Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*" | Where-Object { $_.DisplayName } | ForEach-Object {
+    $apps.Add([PSCustomObject]@{
+        id = "reg32-" + $_.PSChildName
+        name = [string]$_.DisplayName
+        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "32-Bit Software" }
+        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "1.0.0" }
+        uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
+        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
+        installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
+        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { 18.0 }
+        isUwp = $false
+        packageName = ""
+    })
+}
+
+# 3. HKCU User Registry
+Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*" | Where-Object { $_.DisplayName } | ForEach-Object {
+    $apps.Add([PSCustomObject]@{
+        id = "regusr-" + $_.PSChildName
+        name = [string]$_.DisplayName
+        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "User App" }
+        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "1.0.0" }
+        uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
+        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
+        installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
+        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { 15.0 }
+        isUwp = $false
+        packageName = ""
+    })
+}
+
+# 4. UWP / Windows Store Packages
+Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.NonRemovable -ne $true -and $_.SignatureKind -ne "System" } | ForEach-Object {
+    $cleanName = if ($_.Name) { $_.Name.Split('.')[-1] } else { $_.PackageFullName }
+    $apps.Add([PSCustomObject]@{
+        id = "uwp-" + $_.PackageFullName
+        name = $cleanName + " (Windows Store App)"
+        publisher = if ($_.PublisherId) { "Microsoft Store (" + $_.PublisherId + ")" } else { "Microsoft Store" }
+        version = [string]$_.Version
+        uninstallString = "Remove-AppxPackage -Package " + $_.PackageFullName
+        installDate = "UWP System"
+        installLocation = [string]$_.InstallLocation
+        sizeMb = 45.0
+        isUwp = $true
+        packageName = [string]$_.PackageFullName
+    })
+}
+
+$apps | ConvertTo-Json -Depth 2 -Compress
+`;
+        try {
+            const output = await runPowerShell(psScript);
+            if (output) {
+                const parsed = JSON.parse(output);
+                const rawApps = Array.isArray(parsed) ? parsed : [parsed];
+                // Deduplicate by name and format for UI
+                const seenNames = new Set();
+                rawApps.forEach((app) => {
+                    if (!app.name || seenNames.has(app.name.toLowerCase()))
+                        return;
+                    seenNames.add(app.name.toLowerCase());
+                    const lowerPublisher = (app.publisher || '').toLowerCase();
+                    const lowerName = (app.name || '').toLowerCase();
+                    const isBloat = lowerName.includes('toolbar') || lowerName.includes('adware') || lowerPublisher.includes('unknown') || lowerName.includes('search assistant');
+                    apps.push({
+                        id: app.id || `app-${Math.random()}`,
+                        name: app.name,
+                        publisher: app.publisher || 'Desconocido',
+                        version: app.version || '1.0.0',
+                        uninstallString: app.uninstallString || '',
+                        installDate: app.installDate || 'Desconocida',
+                        sizeMb: app.sizeMb || 20.0,
+                        isUwp: !!app.isUwp,
+                        packageName: app.packageName || '',
+                        isBloatware: isBloat,
+                        category: app.isUwp ? 'Windows App' : 'Aplicación de Escritorio',
+                        frequency: 'Normal'
+                    });
+                });
+            }
+        }
+        catch (err) {
+            console.warn('Error fetching Windows apps:', err);
+        }
+    }
+    else if (isLinux) {
+        try {
+            const { stdout } = await execAsync("dpkg-query -W -f='${Package}@@@${Version}@@@${Installed-Size}@@@${Section}\n' 2>/dev/null");
+            const lines = stdout.trim().split('\n');
+            lines.forEach((line) => {
+                if (!line.trim())
+                    return;
+                const [pkg, ver, sizeKbStr, section] = line.split('@@@');
+                if (!pkg || !ver)
+                    return;
+                const sizeKb = parseInt(sizeKbStr, 10) || 1024;
+                apps.push({
+                    id: `pkg-${pkg}`,
+                    name: pkg,
+                    publisher: `Linux Package (${section || 'main'})`,
+                    version: ver,
+                    uninstallString: `sudo apt-get remove -y ${pkg}`,
+                    installDate: 'Sistema Linux',
+                    sizeMb: Number((sizeKb / 1024).toFixed(1)) || 1.0,
+                    isUwp: false,
+                    packageName: pkg,
+                    isBloatware: false,
+                    category: section ? section.charAt(0).toUpperCase() + section.slice(1) : 'Paquete Linux',
+                    frequency: 'Diario'
+                });
+            });
+        }
+        catch (err) {
+            console.warn('Error fetching Linux apps:', err);
+        }
+    }
+    return apps;
+}
+/**
+ * 2. REAL HARDWARE DRIVERS & PNP CONTROLLERS
+ */
+export async function getRealDrivers() {
+    const drivers = [];
+    if (isWindows) {
+        const psScript = `
+$ErrorActionPreference = 'SilentlyContinue'
+$drvs = [System.Collections.Generic.List[PSCustomObject]]::new()
+
+$raw = Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue
+if (-not $raw) { $raw = Get-WmiObject Win32_PnPSignedDriver -ErrorAction SilentlyContinue }
+$raw | Where-Object { $_.DeviceName -and $_.DriverVersion } | Select-Object -First 60 | ForEach-Object {
+    $drvs.Add([PSCustomObject]@{
+        id = "drv-" + ($_.DeviceID -replace '[^a-zA-Z0-9]', '_')
+        name = [string]$_.DeviceName
+        deviceCategory = if ($_.DeviceClass) { [string]$_.DeviceClass } else { "System" }
+        hardwareId = if ($_.HardWareID) { [string]$_.HardWareID } else { [string]$_.DeviceID }
+        currentVersion = [string]$_.DriverVersion
+        latestVersion = [string]$_.DriverVersion
+        releaseDate = if ($_.DriverDate) { [string]$_.DriverDate.Substring(0, 8) } else { "Instalado" }
+        publisher = if ($_.Manufacturer) { [string]$_.Manufacturer } else { "Microsoft Corporation" }
+        whqlCertified = if ($null -ne $_.IsSigned) { [bool]$_.IsSigned } else { $true }
+    })
+}
+
+$drvs | ConvertTo-Json -Depth 2 -Compress
+`;
+        try {
+            const output = await runPowerShell(psScript);
+            if (output) {
+                const parsed = JSON.parse(output);
+                const rawDrvs = Array.isArray(parsed) ? parsed : [parsed];
+                rawDrvs.forEach((drv, idx) => {
+                    if (!drv.name)
+                        return;
+                    let cat = drv.deviceCategory || 'System';
+                    const lowerCat = cat.toLowerCase();
+                    const lowerName = drv.name.toLowerCase();
+                    if (lowerCat.includes('display') || lowerName.includes('nvidia') || lowerName.includes('radeon') || lowerName.includes('intel') || lowerName.includes('graphics')) {
+                        cat = 'Display';
+                    }
+                    else if (lowerCat.includes('net') || lowerName.includes('wi-fi') || lowerName.includes('ethernet') || lowerName.includes('bluetooth')) {
+                        cat = 'Network';
+                    }
+                    else if (lowerCat.includes('media') || lowerCat.includes('audio') || lowerName.includes('realtek') || lowerName.includes('high definition audio')) {
+                        cat = 'Audio';
+                    }
+                    else if (lowerCat.includes('hdc') || lowerCat.includes('scsi') || lowerName.includes('nvme') || lowerName.includes('sata') || lowerName.includes('disk')) {
+                        cat = 'Storage';
+                    }
+                    else if (lowerCat.includes('processor') || lowerName.includes('cpu') || lowerName.includes('amd') || lowerName.includes('intel core')) {
+                        cat = 'CPU';
+                    }
+                    drivers.push({
+                        id: drv.id || `drv-${idx}`,
+                        name: drv.name,
+                        deviceCategory: cat,
+                        hardwareId: drv.hardwareId || 'PnP Device',
+                        currentVersion: drv.currentVersion || '1.0.0.0',
+                        latestVersion: drv.latestVersion || '1.0.0.0',
+                        releaseDate: drv.releaseDate || 'Activo',
+                        publisher: drv.publisher || 'Microsoft / Fabricante',
+                        sizeMb: 12.5,
+                        whqlCertified: drv.whqlCertified !== false,
+                        severity: 'recommended',
+                        status: 'updated'
+                    });
+                });
+            }
+        }
+        catch (err) {
+            console.warn('Error fetching Windows drivers:', err);
+        }
+    }
+    else if (isLinux) {
+        try {
+            const { stdout } = await execAsync('lspci 2>/dev/null || true');
+            const lines = stdout.trim().split('\n');
+            lines.forEach((line, idx) => {
+                if (!line.trim())
+                    return;
+                const parts = line.split(': ');
+                const devName = parts[1] || line;
+                drivers.push({
+                    id: `drv-linux-${idx}`,
+                    name: devName,
+                    deviceCategory: line.includes('VGA') ? 'Display' : line.includes('Network') ? 'Network' : 'System',
+                    hardwareId: line.split(' ')[0] || '00:00.0',
+                    currentVersion: `Kernel Module ${os.release()}`,
+                    latestVersion: `Kernel Module ${os.release()}`,
+                    releaseDate: 'Activo Kernel',
+                    publisher: 'GNU/Linux Kernel Hardware',
+                    sizeMb: 8.0,
+                    whqlCertified: true,
+                    severity: 'recommended',
+                    status: 'updated'
+                });
+            });
+        }
+        catch (err) {
+            console.warn('Error fetching Linux drivers:', err);
+        }
+    }
+    return drivers;
+}
+/**
+ * 3. REAL WINDOWS REGISTRY ISSUES & CLEANER
+ */
+export async function getRealRegistryIssues() {
+    const issues = [];
+    if (isWindows) {
+        const psScript = `
+$ErrorActionPreference = 'SilentlyContinue'
+$issues = [System.Collections.Generic.List[PSCustomObject]]::new()
+
+# 1. Invalid App Paths
+$appPaths = Get-ChildItem "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths"
+foreach ($item in $appPaths) {
+    $val = (Get-ItemProperty $item.PSPath).'(default)'
+    if ($val -and -not (Test-Path $val)) {
+        $issues.Add([PSCustomObject]@{
+            id = "reg-apppath-" + $item.PSChildName
+            category = "Rutas de Aplicación Inválidas"
+            key = $item.Name
+            valueName = "(Default)"
+            path = [string]$val
+            description = "El archivo ejecutable configurado para '" + $item.PSChildName + "' ya no existe en el disco."
+            severity = "High"
+        })
+    }
+}
+
+# 2. Orphaned Uninstall Registry Entries
+$uninst = Get-ItemProperty "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*"
+foreach ($u in $uninst) {
+    if ($u.InstallLocation -and -not (Test-Path $u.InstallLocation)) {
+        $issues.Add([PSCustomObject]@{
+            id = "reg-uninst-" + $u.PSChildName
+            category = "Desinstalaciones Huérfanas"
+            key = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + $u.PSChildName
+            valueName = "InstallLocation"
+            path = [string]$u.InstallLocation
+            description = "Directorio de instalación inexistente para la aplicación '" + $u.DisplayName + "'."
+            severity = "Medium"
+        })
+    }
+}
+
+# 3. Orphaned Startup Run Entries
+$runProps = Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+if ($runProps) {
+    $runProps.psobject.properties | Where-Object { $_.Name -notmatch '^PS' } | ForEach-Object {
+        $cleanPath = $_.Value -replace '"', '' -replace '\\s+/.*$', ''
+        if ($cleanPath -and -not (Test-Path $cleanPath)) {
+            $issues.Add([PSCustomObject]@{
+                id = "reg-run-" + $_.Name
+                category = "Inicio de Windows Obsoleto"
+                key = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+                valueName = [string]$_.Name
+                path = [string]$_.Value
+                description = "El acceso directo de inicio '" + $_.Name + "' apunta a un programa inexistente."
+                severity = "High"
+            })
+        }
+    }
+}
+
+$issues | ConvertTo-Json -Depth 2 -Compress
+`;
+        try {
+            const output = await runPowerShell(psScript);
+            if (output) {
+                const parsed = JSON.parse(output);
+                const rawIssues = Array.isArray(parsed) ? parsed : [parsed];
+                rawIssues.forEach((issue) => {
+                    if (!issue.description)
+                        return;
+                    issues.push({
+                        id: issue.id || `reg-${Math.random()}`,
+                        category: issue.category || 'Registro de Windows',
+                        key: issue.key || 'HKLM\\Software',
+                        valueName: issue.valueName || '',
+                        path: issue.path || '',
+                        description: issue.description,
+                        severity: issue.severity || 'Medium',
+                        selected: true
+                    });
+                });
+            }
+        }
+        catch (err) {
+            console.warn('Error inspecting Windows Registry:', err);
+        }
+    }
+    return issues;
+}
+/**
+ * 4. REAL STARTUP DAEMONS & SERVICES
+ */
+export async function getRealStartupItems() {
+    const startup = [];
+    if (isWindows) {
+        const psScript = `
+$ErrorActionPreference = 'SilentlyContinue'
+$items = [System.Collections.Generic.List[PSCustomObject]]::new()
+
+# HKCU Run
+$hkcuRun = Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+if ($hkcuRun) {
+    $hkcuRun.psobject.properties | Where-Object { $_.Name -notmatch '^PS' } | ForEach-Object {
+        $items.Add([PSCustomObject]@{
+            id = "start-hkcu-" + $_.Name
+            name = [string]$_.Name
+            publisher = "Registro de Usuario (HKCU)"
+            command = [string]$_.Value
+            location = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+            enabled = $true
+            impact = "Medium"
+            category = "Aplicación de Usuario"
+            regKey = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+            valueName = [string]$_.Name
+        })
+    }
+}
+
+# HKLM Run
+$hklmRun = Get-ItemProperty "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+if ($hklmRun) {
+    $hklmRun.psobject.properties | Where-Object { $_.Name -notmatch '^PS' } | ForEach-Object {
+        $items.Add([PSCustomObject]@{
+            id = "start-hklm-" + $_.Name
+            name = [string]$_.Name
+            publisher = "Registro de Sistema (HKLM)"
+            command = [string]$_.Value
+            location = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+            enabled = $true
+            impact = "High"
+            category = "Servicio de Sistema"
+            regKey = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+            valueName = [string]$_.Name
+        })
+    }
+}
+
+$items | ConvertTo-Json -Depth 2 -Compress
+`;
+        try {
+            const output = await runPowerShell(psScript);
+            if (output) {
+                const parsed = JSON.parse(output);
+                const rawItems = Array.isArray(parsed) ? parsed : [parsed];
+                rawItems.forEach((item) => {
+                    if (!item.name)
+                        return;
+                    startup.push({
+                        id: item.id || `start-${Math.random()}`,
+                        name: item.name,
+                        publisher: item.publisher || 'Windows System',
+                        command: item.command || '',
+                        location: item.location || 'Registro de Windows',
+                        enabled: !!item.enabled,
+                        impact: item.impact || 'Medium',
+                        category: item.category || 'Startup Item',
+                        regKey: item.regKey || '',
+                        valueName: item.valueName || ''
+                    });
+                });
+            }
+        }
+        catch (err) {
+            console.warn('Error inspecting Windows startup:', err);
+        }
+    }
+    else if (isLinux) {
+        try {
+            const { stdout } = await execAsync('systemctl list-unit-files --type=service --state=enabled 2>/dev/null | head -n 30 || true');
+            const lines = stdout.trim().split('\n');
+            lines.forEach((line, idx) => {
+                if (!line.includes('.service'))
+                    return;
+                const name = line.split('.service')[0];
+                startup.push({
+                    id: `start-linux-${idx}`,
+                    name: `${name}.service`,
+                    publisher: 'systemd Daemon',
+                    command: `systemctl status ${name}`,
+                    location: '/etc/systemd/system',
+                    enabled: true,
+                    impact: 'Medium',
+                    category: 'Servicio Linux'
+                });
+            });
+        }
+        catch (err) {
+            console.warn('Error inspecting Linux startup:', err);
+        }
+    }
+    return startup;
+}
+/** Registry keys we are willing to touch: existing hives only, safe charset. */
+const REG_KEY_PATTERN = /^(HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE|HKCU|HKLM)\\[A-Za-z0-9 _\-.\\{}(),+%#@]{1,512}$/;
+/** Registry value names: no quotes, no shell metacharacters, no newlines. */
+const REG_VALUE_PATTERN = /^[A-Za-z0-9 _\-.{}(),+%#@]{1,255}$/;
+/** UWP package names: dots, dashes, underscores and alphanumerics only. */
+const UWP_PACKAGE_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
+function isValidRegistryKey(key) {
+    return REG_KEY_PATTERN.test(key) && !key.includes('..');
+}
+function isValidRegistryValue(value) {
+    return REG_VALUE_PATTERN.test(value);
+}
+/**
+ * Split a Windows uninstall command into executable + arguments WITHOUT a
+ * shell. Registry strings are data, not commands: we never let cmd.exe or
+ * PowerShell interpret them.
+ */
+function parseWindowsUninstallCommand(raw) {
+    const trimmed = raw.trim();
+    if (!trimmed || /[|;&<>`]|\$\(/.test(trimmed))
+        return null;
+    let bin = '';
+    let rest = '';
+    if (trimmed.startsWith('"')) {
+        const closing = trimmed.indexOf('"', 1);
+        if (closing === -1)
+            return null;
+        bin = trimmed.slice(1, closing);
+        rest = trimmed.slice(closing + 1);
+    }
+    else {
+        const spaceIdx = trimmed.indexOf(' ');
+        bin = spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx);
+        rest = spaceIdx === -1 ? '' : trimmed.slice(spaceIdx);
+    }
+    bin = bin.trim();
+    if (!bin || !/^[A-Za-z]:\\/.test(bin))
+        return null;
+    if (!bin.toLowerCase().endsWith('.exe'))
+        return null;
+    if (!fs.existsSync(bin))
+        return null;
+    const args = rest.match(/"[^"]*"|\S+/g)?.map((a) => a.replace(/^"|"$/g, '')) || [];
+    return { bin, args };
+}
+/**
+ * 5. UNINSTALL APP TRIGGER EXECUTION
+ */
+export async function executeRealUninstall(data) {
+    if (data.isUwp && data.packageName) {
+        if (!UWP_PACKAGE_PATTERN.test(data.packageName)) {
+            return { success: false, message: 'Nombre de paquete UWP inválido.' };
+        }
+        if (isWindows) {
+            try {
+                await runPowerShell(`Remove-AppxPackage -Package "${data.packageName}" -ErrorAction Stop`);
+                return { success: true, message: `Aplicación de la Tienda de Windows (${data.packageName}) desinstalada correctamente.` };
+            }
+            catch (err) {
+                return { success: false, message: `Error al desinstalar UWP: ${err.message}` };
+            }
+        }
+    }
+    if (data.uninstallString) {
+        if (isWindows) {
+            const parsed = parseWindowsUninstallCommand(data.uninstallString);
+            if (!parsed) {
+                return {
+                    success: false,
+                    message: 'Cadena de desinstalación rechazada: debe apuntar a un ejecutable local existente y no puede contener operadores de shell.'
+                };
+            }
+            try {
+                await execFileAsync(parsed.bin, parsed.args, { timeout: 120000, windowsHide: false });
+                return { success: true, message: 'Proceso de desinstalación completado.' };
+            }
+            catch (err) {
+                return { success: false, message: `Error al ejecutar desinstalador: ${err.message}` };
+            }
+        }
+        else if (isLinux) {
+            return {
+                success: false,
+                message: 'La desinstalación automática no está disponible: ejecutá el gestor de paquetes de tu distribución manualmente.'
+            };
+        }
+    }
+    return { success: false, message: 'No se encontró la cadena o el método de desinstalación para esta aplicación.' };
+}
+/**
+ * 6. FIX REGISTRY ITEM TRIGGER EXECUTION
+ */
+export async function executeFixRegistryItem(data) {
+    if (!isWindows) {
+        return { success: false, message: 'La limpieza del Registro solo aplica a Windows.' };
+    }
+    if (!data.key || !isValidRegistryKey(data.key)) {
+        return { success: false, message: 'Clave de Registro inválida o fuera de los hive permitidos.' };
+    }
+    try {
+        if (data.valueName && data.valueName !== '(Default)') {
+            if (!isValidRegistryValue(data.valueName)) {
+                return { success: false, message: 'Nombre de valor del Registro inválido.' };
+            }
+            await execFileAsync('reg.exe', ['delete', data.key, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
+        }
+        else {
+            await execFileAsync('reg.exe', ['delete', data.key, '/f'], { timeout: 10000, windowsHide: true });
+        }
+        return { success: true, message: 'Entrada obsoleta del Registro de Windows eliminada.' };
+    }
+    catch (err) {
+        return { success: false, message: `Error al modificar Registro: ${err.message}` };
+    }
+}
+/**
+ * 7. TOGGLE STARTUP ITEM TRIGGER EXECUTION
+ */
+export async function executeToggleStartupItem(data) {
+    if (!isWindows) {
+        return { success: false, message: 'La gestión de inicio por Registro solo aplica a Windows.' };
+    }
+    if (data.enabled) {
+        return {
+            success: false,
+            message: 'Volver a habilitar un elemento de inicio requiere restaurar su valor original; no está soportado todavía.'
+        };
+    }
+    if (!data.regKey || !isValidRegistryKey(data.regKey)) {
+        return { success: false, message: 'Clave de inicio inválida.' };
+    }
+    if (!data.valueName || !isValidRegistryValue(data.valueName)) {
+        return { success: false, message: 'Nombre de valor de inicio inválido.' };
+    }
+    try {
+        await execFileAsync('reg.exe', ['delete', data.regKey, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
+        return { success: true, message: `Acceso directo de inicio '${data.valueName}' deshabilitado del Registro.` };
+    }
+    catch (err) {
+        return { success: false, message: `Error en inicio: ${err.message}` };
+    }
+}
+/**
+ * 8. REAL DEEP DISK CLEANING
+ *
+ * Implemented once in `src/shared/systemClean.js` so the Express server and
+ * the Electron main process cannot drift apart. Only explicitly supported
+ * targets are touched, and Windows Prefetch is deliberately left alone:
+ * deleting it slows down application launches.
+ */
+export { CLEAN_TARGET_IDS, WINDOWS_CLEAN_DIRS, executeDeepSystemClean } from '../shared/systemClean.js';

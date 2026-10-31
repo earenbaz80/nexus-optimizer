@@ -1,0 +1,370 @@
+import os from 'os';
+import fs from 'fs';
+import { exec } from 'child_process';
+import { promisify } from 'util';
+
+const execAsync = promisify(exec);
+
+/** @type {any} */
+export let cachedWinHw = null;
+let lastWinHwFetchTime = 0;
+
+/**
+ * Windows hardware cache (WMI via PowerShell). Valid for 45s, then refetched.
+ * Returns the cached object or null when unavailable. Never fabricates fallbacks.
+ */
+export async function getWindowsHardwareCached() {
+  if (process.platform !== 'win32') return null;
+  const now = Date.now();
+  if (cachedWinHw && now - lastWinHwFetchTime < 45000) {
+    return cachedWinHw;
+  }
+
+  try {
+    const psScript = `
+$ProgressPreference = 'SilentlyContinue'
+$ErrorActionPreference = 'SilentlyContinue'
+
+$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1 Manufacturer, Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, L3CacheSize, Caption, Architecture, VirtualizationFirmwareEnabled
+$ram = Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize, FreePhysicalMemory, TotalVirtualMemorySize, FreeVirtualMemory
+$gpu = Get-CimInstance Win32_VideoController | Select-Object -First 1 Name, AdapterRAM, DriverVersion, CurrentRefreshRate
+$physMem = Get-CimInstance Win32_PhysicalMemory | Select-Object -First 1 SMBIOSMemoryType, Speed, Manufacturer, Capacity
+$temp = (Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue | Select-Object -First 1 Temperature).Temperature
+$disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "_Total" } | Select-Object -First 1 DiskReadBytesPerSec, DiskWriteBytesPerSec, PercentDiskTime
+
+[PSCustomObject]@{
+  cpu = $cpu
+  ram = $ram
+  gpu = $gpu
+  physMem = $physMem
+  temp = $temp
+  disk = $disk
+} | ConvertTo-Json -Depth 3 -Compress
+`;
+    const b64 = Buffer.from(psScript, 'utf16le').toString('base64');
+    const { stdout } = await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${b64}`, {
+      maxBuffer: 1024 * 1024 * 10,
+      timeout: 12000
+    });
+    if (stdout && stdout.trim()) {
+      cachedWinHw = JSON.parse(stdout.trim());
+      lastWinHwFetchTime = now;
+      return cachedWinHw;
+    }
+  } catch (err) {
+    console.warn('Windows hardware inspection warning:', err && err.message ? err.message : err);
+  }
+  return cachedWinHw;
+}
+
+// Eager initial hardware query (Windows only)
+if (process.platform === 'win32') {
+  setTimeout(() => {
+    getWindowsHardwareCached().catch(() => {});
+  }, 100);
+}
+
+/**
+ * Real CPU details. Uses cached WMI data on Windows, /proc/cpuinfo on Linux.
+ * Returns nulls when information is unavailable — never fabricates.
+ */
+export function getRealCpuDetails() {
+  const cpus = os.cpus();
+  const baseSpeed = (cpus[0] && cpus[0].speed) || 0;
+  let modelName = (cpus[0] && cpus[0].model ? cpus[0].model.trim() : '') || null;
+  let vendor = null;
+  let family = null;
+  let model = null;
+  let stepping = null;
+  let mhz = baseSpeed || null;
+  let cacheKb = null;
+  let cores = null;
+  let siblings = (cpus.length) || null;
+  let bogomips = null;
+  let clflush = null;
+  let addressSizes = os.arch() === 'x64' ? '64-bit Virtual / Physical' : os.arch();
+  let virtualization = null;
+  let flags = null;
+
+  if (process.platform === 'win32' && cachedWinHw && cachedWinHw.cpu) {
+    const c = cachedWinHw.cpu;
+    if (c.Manufacturer) vendor = c.Manufacturer;
+    if (c.Name) modelName = c.Name.trim();
+    if (c.NumberOfCores) cores = c.NumberOfCores;
+    if (c.NumberOfLogicalProcessors) siblings = c.NumberOfLogicalProcessors;
+    if (c.MaxClockSpeed) mhz = c.MaxClockSpeed;
+    if (c.L3CacheSize) cacheKb = c.L3CacheSize;
+    if (c.Caption) {
+      const match = c.Caption.match(/Family\s+(\d+)\s+Model\s+(\d+)\s+Stepping\s+(\d+)/i);
+      if (match) {
+        family = match[1];
+        model = match[2];
+        stepping = match[3];
+      }
+    }
+    if (vendor && vendor.toLowerCase().includes('intel')) {
+      virtualization = c.VirtualizationFirmwareEnabled ? 'Intel VT-x (Activa en BIOS/Firmware)' : 'Intel VT-x (Soportada por CPU)';
+    } else if (vendor && vendor.toLowerCase().includes('amd')) {
+      virtualization = c.VirtualizationFirmwareEnabled ? 'AMD-V / SVM (Activa en BIOS/Firmware)' : 'AMD-V / SVM (Soportada por CPU)';
+    }
+  } else if (process.platform === 'linux') {
+    try {
+      if (fs.existsSync('/proc/cpuinfo')) {
+        const raw = fs.readFileSync('/proc/cpuinfo', 'utf8');
+        const sections = raw.trim().split(/\n\s*\n/);
+        const cpu0 = {};
+        if (sections[0]) {
+          sections[0].split('\n').forEach((line) => {
+            const idx = line.indexOf(':');
+            if (idx === -1) return;
+            const k = line.slice(0, idx).trim();
+            const v = line.slice(idx + 1).trim();
+            if (k && v) cpu0[k] = v;
+          });
+        }
+        if (cpu0['vendor_id']) vendor = cpu0['vendor_id'];
+        if (cpu0['model name'] && cpu0['model name'] !== 'unknown') modelName = cpu0['model name'];
+        if (cpu0['cpu family']) family = cpu0['cpu family'];
+        if (cpu0['model']) model = cpu0['model'];
+        if (cpu0['stepping'] && cpu0['stepping'] !== 'unknown') stepping = cpu0['stepping'];
+        if (cpu0['cpu MHz']) {
+          const parsed = parseFloat(cpu0['cpu MHz']);
+          if (!Number.isNaN(parsed)) mhz = parsed;
+        }
+        if (cpu0['cache size']) {
+          const parsed = parseInt(cpu0['cache size'], 10);
+          if (!Number.isNaN(parsed)) cacheKb = parsed;
+        }
+        if (cpu0['cpu cores']) {
+          const parsed = parseInt(cpu0['cpu cores'], 10);
+          if (!Number.isNaN(parsed)) cores = parsed;
+        }
+        if (cpu0['siblings']) {
+          const parsed = parseInt(cpu0['siblings'], 10);
+          if (!Number.isNaN(parsed)) siblings = parsed;
+        }
+        if (cpu0['bogomips']) {
+          const parsed = parseFloat(cpu0['bogomips']);
+          if (!Number.isNaN(parsed)) bogomips = parsed;
+        }
+        if (cpu0['clflush size']) {
+          const parsed = parseInt(cpu0['clflush size'], 10);
+          if (!Number.isNaN(parsed)) clflush = parsed;
+        }
+        if (cpu0['address sizes']) addressSizes = cpu0['address sizes'];
+        if (cpu0['flags']) {
+          flags = cpu0['flags'].split(/\s+/).filter(Boolean);
+          if (flags.includes('svm')) virtualization = 'AMD-V / SVM (Hardware Virtualization)';
+          else if (flags.includes('vmx')) virtualization = 'Intel VT-x (Hardware Virtualization)';
+        }
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  if (!vendor) {
+    const m = modelName || '';
+    if (m.toLowerCase().includes('intel')) vendor = 'GenuineIntel';
+    else if (m.toLowerCase().includes('amd')) vendor = 'AuthenticAMD';
+  }
+
+  return {
+    vendor,
+    modelName,
+    family,
+    model,
+    stepping,
+    cores,
+    threads: siblings,
+    mhz: mhz !== null ? Number(Number(mhz).toFixed(2)) : null,
+    ghz: mhz ? `${(Number(mhz) / 1000).toFixed(2)} GHz` : null,
+    cacheKb,
+    cacheMb: cacheKb !== null ? Number((cacheKb / 1024).toFixed(1)) : null,
+    bogomips: bogomips !== null ? Number(bogomips.toFixed(2)) : null,
+    clflushBytes: clflush,
+    addressSizes,
+    virtualization,
+    keyInstructions: flags,
+    allFlagsCount: flags ? flags.length : null,
+    architecture: os.arch() === 'x64' ? 'x86_64 (AMD64 / Intel 64)' : os.arch()
+  };
+}
+
+/**
+ * Real RAM details. Uses cached WMI data on Windows, /proc/meminfo on Linux.
+ * No fabricated ramType/architecture/cachedKb/activeKb fallbacks.
+ */
+export function getRealRamDetails() {
+  const totalMem = os.totalmem();
+  let ramType = null;
+  if (process.platform === 'win32') {
+    const t = cachedWinHw && cachedWinHw.physMem ? cachedWinHw.physMem.SMBIOSMemoryType : undefined;
+    const map = { 20: 'DDR', 21: 'DDR2', 22: 'DDR2 FB-DIMM', 24: 'DDR3', 26: 'DDR4', 34: 'DDR5' };
+    ramType = (t !== undefined && t !== null) ? (map[Number(t)] || `SMBIOS type ${t}`) : null;
+    if (ramType && cachedWinHw && cachedWinHw.physMem && cachedWinHw.physMem.Speed) {
+      ramType += ` @ ${cachedWinHw.physMem.Speed} MHz`;
+    }
+  } else if (process.platform === 'linux') {
+    ramType = 'Linux Kernel Unified Physical Memory';
+  }
+  const freeMem = os.freemem();
+  let memTotalKb = Math.round(totalMem / 1024);
+  let memFreeKb = Math.round(freeMem / 1024);
+  let memAvailableKb = memFreeKb;
+  let cachedKb = 0;
+  let buffersKb = 0;
+  let activeKb = 0;
+  let inactiveKb = 0;
+  let shmemKb = 0;
+  let swapTotalKb = 0;
+  let swapFreeKb = 0;
+
+  if (process.platform === 'win32' && cachedWinHw && cachedWinHw.ram) {
+    const r = cachedWinHw.ram;
+    if (r.TotalVisibleMemorySize) memTotalKb = r.TotalVisibleMemorySize;
+    if (r.FreePhysicalMemory) {
+      memFreeKb = r.FreePhysicalMemory;
+      memAvailableKb = memFreeKb;
+    }
+    if (r.TotalVirtualMemorySize && r.TotalVisibleMemorySize) {
+      swapTotalKb = Math.max(0, r.TotalVirtualMemorySize - r.TotalVisibleMemorySize);
+    }
+    if (r.FreeVirtualMemory && r.FreePhysicalMemory) {
+      swapFreeKb = Math.max(0, r.FreeVirtualMemory - r.FreePhysicalMemory);
+    }
+  } else if (process.platform === 'linux') {
+    try {
+      if (fs.existsSync('/proc/meminfo')) {
+        const raw = fs.readFileSync('/proc/meminfo', 'utf8');
+        const mem = {};
+        raw.split('\n').forEach((line) => {
+          const idx = line.indexOf(':');
+          if (idx === -1) return;
+          const k = line.slice(0, idx).trim();
+          const v = parseInt(line.slice(idx + 1).trim(), 10);
+          if (k) mem[k] = Number.isNaN(v) ? 0 : v;
+        });
+        if (mem['MemTotal']) memTotalKb = mem['MemTotal'];
+        if (mem['MemFree']) memFreeKb = mem['MemFree'];
+        if (mem['MemAvailable']) memAvailableKb = mem['MemAvailable'];
+        if (mem['Cached']) cachedKb = mem['Cached'];
+        if (mem['Buffers']) buffersKb = mem['Buffers'];
+        if (mem['Active']) activeKb = mem['Active'];
+        if (mem['Inactive']) inactiveKb = mem['Inactive'];
+        if (mem['Shmem']) shmemKb = mem['Shmem'];
+        if (mem['SwapTotal']) swapTotalKb = mem['SwapTotal'];
+        if (mem['SwapFree']) swapFreeKb = mem['SwapFree'];
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  const usedKb = Math.max(0, memTotalKb - memAvailableKb);
+  const totalMb = Math.round(memTotalKb / 1024);
+  const usedMb = Math.round(usedKb / 1024);
+  const freeMb = Math.round(memFreeKb / 1024);
+  const availableMb = Math.round(memAvailableKb / 1024);
+  const usedPercentage = Math.round((usedKb / (memTotalKb || 1)) * 100);
+
+  return {
+    ramType,
+    totalBytes: memTotalKb * 1024,
+    totalKb: memTotalKb,
+    totalMb,
+    totalGb: Number((totalMb / 1024).toFixed(2)),
+    freeMb,
+    availableMb,
+    usedMb,
+    usedPercentage,
+    cachedMb: Math.round(cachedKb / 1024),
+    buffersMb: Math.round(buffersKb / 1024),
+    activeMb: Math.round(activeKb / 1024),
+    inactiveMb: Math.round(inactiveKb / 1024),
+    sharedMb: Math.round(shmemKb / 1024),
+    swapTotalMb: Math.round(swapTotalKb / 1024),
+    swapFreeMb: Math.round(swapFreeKb / 1024),
+    pageSizeBytes: 4096,
+    pageSizeKb: 4,
+    busWidth: os.arch() === 'x64' ? '64-bit' : os.arch(),
+    architecture: null,
+    allocator: process.platform === 'win32' ? 'Windows NT Virtual Memory Manager (Paging)' : 'Linux Kernel Slub/Buddy Allocator'
+  };
+}
+
+/**
+ * Real GPU details. Uses cached WMI data on Windows; null on Linux/other.
+ * No fabricated fallbacks (Intel HD 620 / 1GB / driver 31.0.101.2140).
+ */
+export function getRealGpuDetails() {
+  if (process.platform === 'win32' && cachedWinHw && cachedWinHw.gpu) {
+    const g = cachedWinHw.gpu;
+    const vramBytes = g.AdapterRAM || null;
+    const vramMb = vramBytes ? Math.round(vramBytes / (1024 * 1024)) : null;
+    return {
+      name: g.Name || null,
+      vendor: g.Name && g.Name.toLowerCase().includes('intel') ? 'Intel Corporation'
+        : g.Name && g.Name.toLowerCase().includes('nvidia') ? 'NVIDIA Corporation'
+        : g.Name && g.Name.toLowerCase().includes('amd') ? 'AMD' : null,
+      driverVersion: g.DriverVersion || null,
+      vramMb,
+      vramGb: vramMb !== null ? Number((vramMb / 1024).toFixed(1)) : null,
+      refreshRateHz: g.CurrentRefreshRate || null,
+      clockMhz: null
+    };
+  }
+  // No reliable generic GPU query without vendor tools; report nulls.
+  return { name: null, vendor: null, driverVersion: null, vramMb: null, vramGb: null, refreshRateHz: null, clockMhz: null };
+}
+
+let prevServerCpuTimes = null;
+
+/**
+ * Real CPU metrics. Samples os.cpus() twice and computes delta.
+ * Returns null on first call (no prior sample) — never fabricates 8%/50%.
+ */
+export function getLiveCpuMetrics() {
+  const cpus = os.cpus();
+  const current = cpus.map((cpu) => {
+    const t = cpu.times;
+    const total = t.user + t.nice + t.sys + t.idle + t.irq;
+    return { idle: t.idle, total };
+  });
+
+  if (!prevServerCpuTimes || prevServerCpuTimes.length !== current.length) {
+    prevServerCpuTimes = current;
+    return null;
+  }
+
+  const cores = [];
+  let totalUsage = 0;
+
+  for (let i = 0; i < current.length; i++) {
+    const dTotal = current[i].total - prevServerCpuTimes[i].total;
+    const dIdle = current[i].idle - prevServerCpuTimes[i].idle;
+    let pct = 0;
+    if (dTotal > 0) {
+      pct = Math.max(0, Math.min(100, Math.round(((dTotal - dIdle) / dTotal) * 100)));
+    }
+    cores.push(pct);
+    totalUsage += pct;
+  }
+
+  prevServerCpuTimes = current;
+  const cpuTotal = Math.round(totalUsage / (current.length || 1));
+
+  return {
+    cpuTotal,
+    cpuCores: cores
+  };
+}
+
+// Default export bundle (optional convenience)
+export default {
+  getWindowsHardwareCached,
+  getRealCpuDetails,
+  getRealRamDetails,
+  getRealGpuDetails,
+  getLiveCpuMetrics,
+};
