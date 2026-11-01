@@ -15,6 +15,36 @@ export const TWEAK_CATEGORIES = {
 
 export const TWEAKS = [
   {
+    id: 'wu-disable-auto-update',
+    name: 'Windows Update - Disable Auto Update',
+    description: 'Disables automatic Windows updates (requires manual check).',
+    category: TWEAK_CATEGORIES.ADVANCED,
+    type: 'registry',
+    entries: [
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU', name: 'AUOptions', value: '1', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU', name: 'NoAutoUpdate', value: '1', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'wu-disable-driver-updates',
+    name: 'Windows Update - Disable Driver Updates',
+    description: 'Prevents Windows Update from installing driver updates.',
+    category: TWEAK_CATEGORIES.ADVANCED,
+    type: 'registry',
+    entries: [
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate', name: 'ExcludeWUDriversInQualityUpdate', value: '1', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'wu-pause-updates',
+    name: 'Windows Update - Pause Updates (35 days)',
+    description: 'Pauses Windows updates for 35 days.',
+    category: TWEAK_CATEGORIES.ADVANCED,
+    type: 'script',
+    applyScript: 'reg add "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseFeatureUpdatesStartTime /t REG_SZ /d "" /f; reg add "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseQualityUpdatesStartTime /t REG_SZ /d "" /f',
+    undoScript: 'reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseFeatureUpdatesStartTime /f; reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseQualityUpdatesStartTime /f',
+  },
+  {
     id: 'telemetry-disable',
     name: 'Telemetry - Disable',
     description: 'Disables Microsoft Telemetry (diagtrack, WerSvc services and registry keys).',

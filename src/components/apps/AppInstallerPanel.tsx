@@ -16,6 +16,7 @@ export const AppInstallerPanel: React.FC = () => {
   const [apps, setApps] = useState<App[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [installing, setInstalling] = useState<string | null>(null);
+  const [batchInstalling, setBatchInstalling] = useState(false);
   const [filter, setFilter] = useState('');
 
   useEffect(() => {
@@ -51,6 +52,32 @@ export const AppInstallerPanel: React.FC = () => {
     }
   };
 
+  const installSelected = async () => {
+    if (selected.size === 0) {
+      showToast('Selecciona al menos una app.');
+      return;
+    }
+    setBatchInstalling(true);
+    const selectedApps = apps.filter((a) => selected.has(a.id));
+    for (const app of selectedApps) {
+      showToast(`Instalando ${app.name}...`);
+      try {
+        const res = await apiFetch('/api/system/apps/install', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ wingetId: app.wingetId }),
+        });
+        const data = await res.json();
+        showToast(data.message || (data.success ? `${app.name} instalado.` : `Error: ${app.name}`));
+      } catch {
+        showToast(`Error instalando ${app.name}.`);
+      }
+    }
+    setBatchInstalling(false);
+    setSelected(new Set());
+    showToast('Instalacion batch completada.');
+  };
+
   const categories = [...new Set(apps.map((a) => a.category))];
   const filtered = apps.filter((a) =>
     a.name.toLowerCase().includes(filter.toLowerCase()) ||
@@ -70,6 +97,15 @@ export const AppInstallerPanel: React.FC = () => {
           onChange={(e) => setFilter(e.target.value)}
           className="w-full bg-[#000044] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 mb-3"
         />
+        {selected.size > 0 && (
+          <button
+            onClick={installSelected}
+            disabled={batchInstalling}
+            className="w-full mb-3 px-3 py-2 text-xs bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/30 cursor-pointer disabled:opacity-50 font-bold"
+          >
+            {batchInstalling ? 'Instalando...' : `Instalar seleccionados (${selected.size})`}
+          </button>
+        )}
         {categories.map((cat) => {
           const catApps = filtered.filter((a) => a.category === cat);
           if (catApps.length === 0) return null;
@@ -79,6 +115,12 @@ export const AppInstallerPanel: React.FC = () => {
               <div className="space-y-1">
                 {catApps.map((app) => (
                   <div key={app.id} className="flex items-center justify-between p-2 bg-[#000044] border border-cyan-800 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(app.id)}
+                      onChange={() => toggleSelect(app.id)}
+                      className="mr-2 accent-cyan-400 cursor-pointer"
+                    />
                     <div className="flex-1 min-w-0">
                       <div className="text-white font-bold truncate">{app.name}</div>
                       <div className="text-slate-400 text-[10px] truncate">{app.description}</div>
