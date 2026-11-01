@@ -1,3 +1,37 @@
+export interface ElectronAPI {
+  isElectron?: boolean;
+  minimize?: () => void;
+  maximize?: () => void;
+  close?: () => void;
+  getVersion?: () => Promise<string>;
+  isPackaged?: () => Promise<boolean>;
+  getSystemInfo?: () => Promise<any>;
+  getInstalledApps?: () => Promise<any[]>;
+  getDrivers?: () => Promise<any[]>;
+  getRegistryIssues?: () => Promise<any[]>;
+  getStartupItems?: () => Promise<any[]>;
+  getProcesses?: () => Promise<any[]>;
+  getDisks?: () => Promise<any[]>;
+  purgeRam?: () => Promise<any>;
+  killProcess?: (pid: number) => Promise<any>;
+  uninstallApp?: (data: any) => Promise<any>;
+  fixRegistryItem?: (data: any) => Promise<any>;
+  toggleStartupItem?: (data: any) => Promise<any>;
+  runSystemClean?: (targets: string[]) => Promise<any>;
+  runCommand?: (commandId: string) => Promise<any>;
+  flushDns?: () => Promise<any>;
+  tuneTcp?: () => Promise<any>;
+  scanDriversNative?: () => Promise<any>;
+  openSystemRestore?: () => Promise<any>;
+  openExternal?: (url: string) => Promise<any>;
+}
+
+declare global {
+  interface Window {
+    electronAPI?: ElectronAPI;
+  }
+}
+
 export type NavigationTab = 
   | 'dashboard'
   | 'drivers'

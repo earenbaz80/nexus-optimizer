@@ -185,8 +185,8 @@ export async function auditRealClientStorage(): Promise<RealStorageAudit> {
 export async function executeRealPurge(): Promise<{ freedMb: number; details: string[] }> {
   const details: string[] = [];
   let initialMemMb = 0;
-  if ((performance as any).memory) {
-    initialMemMb = Math.round((performance as any).memory.usedJSHeapSize / (1024 * 1024));
+  if ((performance as { memory?: { usedJSHeapSize: number } }).memory) {
+    initialMemMb = Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize || 0) / (1024 * 1024));
   }
 
   // 1. Purge CacheStorage entries
@@ -232,8 +232,8 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: st
   await new Promise((r) => setTimeout(r, 300));
 
   let finalMemMb = 0;
-  if ((performance as any).memory) {
-    finalMemMb = Math.round((performance as any).memory.usedJSHeapSize / (1024 * 1024));
+  if ((performance as { memory?: { usedJSHeapSize: number } }).memory) {
+    finalMemMb = Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize || 0) / (1024 * 1024));
   }
 
   const freedMb = Number(Math.abs(initialMemMb - finalMemMb).toFixed(1));
@@ -299,9 +299,9 @@ async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
  * Fetch real host info from electronAPI or server endpoint /api/system/info
  */
 export async function fetchRealHostInfo(): Promise<RealHostInfo | null> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.getSystemInfo) {
+  if (typeof window !== 'undefined' && window.electronAPI?.getSystemInfo) {
     try {
-      const info = await (window as any).electronAPI.getSystemInfo();
+      const info = await window.electronAPI.getSystemInfo();
       if (info) return info;
     } catch (err) {
       console.warn('Electron getSystemInfo error:', err);
@@ -322,9 +322,9 @@ export async function fetchRealHostInfo(): Promise<RealHostInfo | null> {
  * Fetch real running processes from electronAPI or server endpoint /api/system/processes
  */
 export async function fetchRealHostProcesses(): Promise<RealHostProcess[]> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.getProcesses) {
+  if (typeof window !== 'undefined' && window.electronAPI?.getProcesses) {
     try {
-      const procs = await (window as any).electronAPI.getProcesses();
+      const procs = await window.electronAPI.getProcesses();
       if (Array.isArray(procs) && procs.length > 0) return procs;
     } catch (err) {
       console.warn('Electron getProcesses error:', err);
@@ -346,9 +346,9 @@ export async function fetchRealHostProcesses(): Promise<RealHostProcess[]> {
  * Fetch real drivers and hardware controllers
  */
 export async function fetchRealHostDrivers(): Promise<any[]> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.getDrivers) {
+  if (typeof window !== 'undefined' && window.electronAPI?.getDrivers) {
     try {
-      const drvs = await (window as any).electronAPI.getDrivers();
+      const drvs = await window.electronAPI.getDrivers();
       if (Array.isArray(drvs) && drvs.length > 0) return drvs;
     } catch (err) {
       console.warn('Electron getDrivers error:', err);
@@ -370,9 +370,9 @@ export async function fetchRealHostDrivers(): Promise<any[]> {
  * Fetch real installed software
  */
 export async function fetchRealHostSoftware(): Promise<any[]> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.getInstalledApps) {
+  if (typeof window !== 'undefined' && window.electronAPI?.getInstalledApps) {
     try {
-      const apps = await (window as any).electronAPI.getInstalledApps();
+      const apps = await window.electronAPI.getInstalledApps();
       if (Array.isArray(apps) && apps.length > 0) return apps;
     } catch (err) {
       console.warn('Electron getInstalledApps error:', err);
@@ -394,9 +394,9 @@ export async function fetchRealHostSoftware(): Promise<any[]> {
  * Fetch real system startup items & services
  */
 export async function fetchRealHostServices(): Promise<any[]> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.getStartupItems) {
+  if (typeof window !== 'undefined' && window.electronAPI?.getStartupItems) {
     try {
-      const items = await (window as any).electronAPI.getStartupItems();
+      const items = await window.electronAPI.getStartupItems();
       if (Array.isArray(items) && items.length > 0) return items;
     } catch (err) {
       console.warn('Electron getStartupItems error:', err);
@@ -418,9 +418,9 @@ export async function fetchRealHostServices(): Promise<any[]> {
  * Fetch real system configuration / registry issues
  */
 export async function fetchRealHostConfiguration(): Promise<any[]> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.getRegistryIssues) {
+  if (typeof window !== 'undefined' && window.electronAPI?.getRegistryIssues) {
     try {
-      const issues = await (window as any).electronAPI.getRegistryIssues();
+      const issues = await window.electronAPI.getRegistryIssues();
       if (Array.isArray(issues) && issues.length > 0) return issues;
     } catch (err) {
       console.warn('Electron getRegistryIssues error:', err);
@@ -442,9 +442,9 @@ export async function fetchRealHostConfiguration(): Promise<any[]> {
  * Trigger real software uninstaller
  */
 export async function executeRealUninstallApp(appData: any): Promise<{ success: boolean; message: string }> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.uninstallApp) {
+  if (typeof window !== 'undefined' && window.electronAPI?.uninstallApp) {
     try {
-      return await (window as any).electronAPI.uninstallApp(appData);
+      return await window.electronAPI.uninstallApp(appData);
     } catch (err: any) {
       return { success: false, message: err.message };
     }
@@ -466,9 +466,9 @@ export async function executeRealUninstallApp(appData: any): Promise<{ success: 
  * Trigger real registry item fix
  */
 export async function executeRealFixRegistry(registryData: any): Promise<{ success: boolean; message: string }> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.fixRegistryItem) {
+  if (typeof window !== 'undefined' && window.electronAPI?.fixRegistryItem) {
     try {
-      return await (window as any).electronAPI.fixRegistryItem(registryData);
+      return await window.electronAPI.fixRegistryItem(registryData);
     } catch (err: any) {
       return { success: false, message: err.message };
     }
@@ -490,9 +490,9 @@ export async function executeRealFixRegistry(registryData: any): Promise<{ succe
  * Trigger real startup item toggle
  */
 export async function executeRealToggleStartup(startupData: any): Promise<{ success: boolean; message: string }> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.toggleStartupItem) {
+  if (typeof window !== 'undefined' && window.electronAPI?.toggleStartupItem) {
     try {
-      return await (window as any).electronAPI.toggleStartupItem(startupData);
+      return await window.electronAPI.toggleStartupItem(startupData);
     } catch (err: any) {
       return { success: false, message: err.message };
     }
@@ -514,9 +514,9 @@ export async function executeRealToggleStartup(startupData: any): Promise<{ succ
  * Trigger real deep system clean
  */
 export async function executeRealSystemClean(targets: string[] = []): Promise<{ success: boolean; freedMb: number; details: string[] }> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.runSystemClean) {
+  if (typeof window !== 'undefined' && window.electronAPI?.runSystemClean) {
     try {
-      return await (window as any).electronAPI.runSystemClean(targets);
+      return await window.electronAPI.runSystemClean(targets);
     } catch (err: any) {
       return { success: false, freedMb: 0, details: [err.message] };
     }
@@ -538,9 +538,9 @@ export async function executeRealSystemClean(targets: string[] = []): Promise<{ 
  * Fetch real disks from /api/system/disk
  */
 export async function fetchRealHostDisks(): Promise<RealDiskPartition[]> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.getDisks) {
+  if (typeof window !== 'undefined' && window.electronAPI?.getDisks) {
     try {
-      const disks = await (window as any).electronAPI.getDisks();
+      const disks = await window.electronAPI.getDisks();
       if (Array.isArray(disks)) return disks;
     } catch (err) {
       console.warn('Electron getDisks error:', err);
@@ -597,9 +597,9 @@ export async function measureRealSpeedMbps(): Promise<number> {
  * The argument is a command id, never a free-form shell string.
  */
 export async function executeRealCommand(commandId: string): Promise<string> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.runCommand) {
+  if (typeof window !== 'undefined' && window.electronAPI?.runCommand) {
     try {
-      const output = await (window as any).electronAPI.runCommand(commandId);
+      const output = await window.electronAPI.runCommand(commandId);
       return output || '[Comando ejecutado sin salida]';
     } catch (err: any) {
       return `Error: ${err.message}`;
@@ -623,9 +623,9 @@ export async function executeRealCommand(commandId: string): Promise<string> {
  * Execute real process kill via Electron or Express backend
  */
 export async function executeRealKillProcess(pid: number): Promise<{ success: boolean; message: string }> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.killProcess) {
+  if (typeof window !== 'undefined' && window.electronAPI?.killProcess) {
     try {
-      const res = await (window as any).electronAPI.killProcess(pid);
+      const res = await window.electronAPI.killProcess(pid);
       if (res) return res;
     } catch (err: any) {
       console.warn('Electron killProcess error:', err);
@@ -652,9 +652,9 @@ export async function executeRealKillProcess(pid: number): Promise<{ success: bo
  * Execute real DNS flush via Electron or Express backend
  */
 export async function executeRealFlushDns(): Promise<{ success: boolean; message: string }> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.flushDns) {
+  if (typeof window !== 'undefined' && window.electronAPI?.flushDns) {
     try {
-      const res = await (window as any).electronAPI.flushDns();
+      const res = await window.electronAPI.flushDns();
       if (res) return res;
     } catch (err: any) {
       console.warn('Electron flushDns error:', err);
@@ -677,9 +677,9 @@ export async function executeRealFlushDns(): Promise<{ success: boolean; message
  * Execute real TCP stack optimization via Electron or Express backend
  */
 export async function executeRealOptimizeTcp(): Promise<{ success: boolean; message: string }> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.tuneTcp) {
+  if (typeof window !== 'undefined' && window.electronAPI?.tuneTcp) {
     try {
-      const res = await (window as any).electronAPI.tuneTcp();
+      const res = await window.electronAPI.tuneTcp();
       if (res) return res;
     } catch (err: any) {
       console.warn('Electron tuneTcp error:', err);
@@ -702,9 +702,9 @@ export async function executeRealOptimizeTcp(): Promise<{ success: boolean; mess
  * Trigger real hardware PnP driver scan via Electron or Express backend
  */
 export async function executeRealHardwareDriverScan(): Promise<{ success: boolean; message: string }> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.scanDriversNative) {
+  if (typeof window !== 'undefined' && window.electronAPI?.scanDriversNative) {
     try {
-      const res = await (window as any).electronAPI.scanDriversNative();
+      const res = await window.electronAPI.scanDriversNative();
       if (res) return res;
     } catch (err: any) {
       console.warn('Electron scanDrivers error:', err);
@@ -727,9 +727,9 @@ export async function executeRealHardwareDriverScan(): Promise<{ success: boolea
  * Purge host OS memory via Electron or backend
  */
 export async function executeRealHostMemoryPurge(): Promise<{ success: boolean; freedMb: number; message: string }> {
-  if (typeof window !== 'undefined' && (window as any).electronAPI?.purgeRam) {
+  if (typeof window !== 'undefined' && window.electronAPI?.purgeRam) {
     try {
-      const res = await (window as any).electronAPI.purgeRam();
+      const res = await window.electronAPI.purgeRam();
       if (res) return res;
     } catch (err: any) {
       console.warn('Electron purgeRam error:', err);
