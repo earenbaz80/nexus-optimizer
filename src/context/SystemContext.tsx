@@ -74,6 +74,8 @@ interface SystemContextType {
   // Sound Beep Setting
   soundBeepEnabled: boolean;
   setSoundBeepEnabled: (enabled: boolean) => void;
+  exportConfig: () => void;
+  importConfig: (file: File) => Promise<void>;
   theme: 'dark' | 'light';
   setTheme: (theme: 'dark' | 'light') => void;
   
@@ -270,6 +272,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Sound Beep state
   const [soundBeepEnabled, setSoundBeepEnabledState] = useState<boolean>(true);
 
+
   // Theme (dark/light) state (#21)
   const [theme, setThemeState] = useState<'dark' | 'light'>(() => {
     try {
@@ -295,6 +298,41 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       document.documentElement.setAttribute('data-theme', theme);
     } catch { /* ignore */ }
   }, [theme]);
+
+  // Backup/restore of configuration (#backup)
+  const exportConfig = useCallback(() => {
+    try {
+      const config = {
+        theme,
+        soundBeepEnabled,
+        optimizationHistory: JSON.parse(localStorage.getItem('nexus_optimization_history') || '[]'),
+        exportedAt: new Date().toISOString(),
+      };
+      const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'nexus-optimizer-config.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Configuración exportada.');
+    } catch {
+      showToast('Error exportando configuración.');
+    }
+  }, [theme, soundBeepEnabled, showToast]);
+
+  const importConfig = useCallback(async (file: File) => {
+    try {
+      const text = await file.text();
+      const config = JSON.parse(text);
+      if (config.theme) setTheme(config.theme);
+      if (typeof config.soundBeepEnabled === 'boolean') setSoundBeepEnabled(config.soundBeepEnabled);
+      showToast('Configuración importada.');
+    } catch {
+      showToast('Error importando configuración.');
+    }
+  }, [setTheme, setSoundBeepEnabled, showToast]);
+
 
   const setSoundBeepEnabled = useCallback((enabled: boolean) => {
     setSoundBeepEnabledState(enabled);
@@ -1413,6 +1451,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setSoundBeepEnabled,
         theme,
         setTheme,
+        exportConfig,
+        importConfig,
         scanState,
         scanProgress,
         currentScanningCategory,
