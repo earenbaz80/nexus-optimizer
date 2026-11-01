@@ -44,7 +44,8 @@ export type NavigationTab =
   | 'tweaks'
   | 'wintools'
   | 'appinstaller'
-  | 'presets';
+  | 'presets'
+  | 'services';
 
 export type BoostProfile = 'balanced' | 'gaming' | 'performance' | 'eco' | 'work';
 

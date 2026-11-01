@@ -64,6 +64,7 @@ export const SidebarNav: React.FC = () => {
     { id: 'wintools', labelKey: 'navWinTools', hotkey: 'F10', icon: Wrench },
     { id: 'appinstaller', labelKey: 'navAppInstaller', hotkey: '', icon: Download },
     { id: 'presets', labelKey: 'navPresets', hotkey: '', icon: Sparkles },
+    { id: 'services', labelKey: 'navServices', hotkey: '', icon: Settings },
     { id: 'settings', labelKey: 'navSettings', hotkey: 'F8', icon: Settings },
     { 
       id: 'scan', 

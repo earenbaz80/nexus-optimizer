@@ -910,6 +910,52 @@ if (-not $tasks) { Write-Output '[]' } else { $tasks }
     }
   });
 
+  // Windows Services: list
+  app.get('/api/system/win-services', async (req, res) => {
+    if (process.platform !== 'win32') {
+      return res.json({ services: [] });
+    }
+    try {
+      const psScript = `
+$ErrorActionPreference = 'SilentlyContinue'
+Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Json -Compress
+`;
+      const tmpFile = path.join(os.tmpdir(), `nexus-winsvc-${Date.now()}.ps1`);
+      fs.writeFileSync(tmpFile, psScript, 'utf8');
+      try {
+        const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        res.json({ services: list.filter(Boolean) });
+      } finally {
+        try { fs.unlinkSync(tmpFile); } catch {}
+      }
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message, services: [] });
+    }
+  });
+
+  // Windows Services: change startup type
+  app.post('/api/system/win-services/set', async (req, res) => {
+    const { name, startupType } = req.body || {};
+    if (!name || typeof name !== 'string' || !/^[A-Za-z0-9._-]+$/.test(name)) {
+      return res.status(400).json({ success: false, message: 'Nombre de servicio inválido.' });
+    }
+    const validTypes = ['Automatic', 'Manual', 'Disabled'];
+    if (!validTypes.includes(startupType)) {
+      return res.status(400).json({ success: false, message: 'Tipo de inicio inválido.' });
+    }
+    if (process.platform !== 'win32') {
+      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+    }
+    try {
+      await execFileAsync('sc.exe', ['config', name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true });
+      res.json({ success: true, message: `Servicio ${name} configurado a ${startupType}.` });
+    } catch (err) {
+      res.status(500).json({ success: false, message: (err as Error).message });
+    }
+  });
+
   // Vite integration
   if (!isProd) {
     const vite = await createViteServer({
