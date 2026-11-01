@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, Menu, session } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { execFile } from 'child_process';
@@ -257,7 +257,6 @@ ipcMain.handle('system:scan-drivers', async () => {
 ipcMain.handle('system:open-system-restore', async () => {
   try {
     if (process.platform === 'win32') {
-      const { execFile } = require('child_process');
       execFile('rstrui.exe', [], { windowsHide: false });
       return { success: true };
     }
@@ -269,7 +268,6 @@ ipcMain.handle('system:open-system-restore', async () => {
 
 ipcMain.handle('system:open-external', async (event, url) => {
   try {
-    const { shell } = require('electron');
     await shell.openExternal(url);
     return { success: true };
   } catch (err) {
@@ -279,7 +277,6 @@ ipcMain.handle('system:open-external', async (event, url) => {
 
 app.whenReady().then(() => {
   // CSP for Electron (defense in depth)
-  const { session } = require('electron');
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
