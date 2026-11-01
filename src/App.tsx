@@ -15,6 +15,7 @@ const StartupOptimizer = lazy(() => import('./components/startup/StartupOptimize
 const AppUninstaller = lazy(() => import('./components/uninstaller/AppUninstaller').then(m => ({ default: m.AppUninstaller })));
 const SystemToolkit = lazy(() => import('./components/toolkit/SystemToolkit').then(m => ({ default: m.SystemToolkit })));
 const SystemSettings = lazy(() => import('./components/settings/SystemSettings').then(m => ({ default: m.SystemSettings })));
+const TweaksPanel = lazy(() => import('./components/tweaks/TweaksPanel').then(m => ({ default: m.TweaksPanel })));
 import { NotificationToast } from './components/common/NotificationToast';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { 
@@ -233,6 +234,7 @@ const AppContent: React.FC = () => {
             {activeTab === 'uninstaller' && <AppUninstaller />}
             {activeTab === 'toolkit' && <SystemToolkit />}
             {activeTab === 'settings' && <SystemSettings />}
+            {activeTab === 'tweaks' && <TweaksPanel />}
           </Suspense>
         </main>
       </div>

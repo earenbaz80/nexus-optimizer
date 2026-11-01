@@ -26,6 +26,7 @@ import {
 import { getRealProcesses } from './src/shared/processes.js';
 import { getRealDisks } from './src/shared/disks.js';
 import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw } from './src/shared/hardwareEngine.js';
+import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -529,6 +530,107 @@ async function startServer() {
       return res.json({ output: lines });
     } catch (err: any) {
       return res.status(500).json({ output: `Error al ejecutar "${commandId}": ${err.message}` });
+    }
+  });
+
+  // Tweaks: list available tweaks
+  app.get('/api/system/tweaks', (req, res) => {
+    res.json({ tweaks: TWEAKS });
+  });
+
+  // Tweaks: apply or undo a tweak
+  app.post('/api/system/tweaks/apply', async (req, res) => {
+    const { tweakId, action } = req.body || {};
+    const tweak = getTweakById(tweakId);
+    if (!tweak) {
+      return res.status(400).json({ success: false, message: 'Tweak no encontrado.' });
+    }
+    const isUndo = action === 'undo';
+    const results = [];
+
+    try {
+      // Registry entries
+      if (tweak.entries) {
+        for (const entry of tweak.entries) {
+          const regPath = entry.path;
+          const regName = entry.name;
+          const regValue = isUndo ? ((entry as any).originalValue || entry.value) : entry.value;
+          const regType = entry.type || 'DWord';
+
+          if (regValue === '<RemoveEntry>') {
+            // Remove the registry value
+            try {
+              await execFileAsync('reg.exe', ['delete', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/f'], { timeout: 10000, windowsHide: true });
+              results.push(`Removed ${regName} from ${regPath}`);
+            } catch {
+              // Value may not exist; that's fine
+            }
+          } else {
+            // Set the registry value
+            const regArgs = ['add', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/t', regType, '/d', regValue, '/f'];
+            await execFileAsync('reg.exe', regArgs, { timeout: 10000, windowsHide: true });
+            results.push(`Set ${regName}=${regValue} in ${regPath}`);
+          }
+        }
+      }
+
+      // Services
+      if (tweak.services) {
+        for (const svc of tweak.services) {
+          const startupType = isUndo ? ((svc as any).originalType || svc.startupType) : svc.startupType;
+          try {
+            await execFileAsync('sc.exe', ['config', svc.name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true });
+            results.push(`Service ${svc.name} set to ${startupType}`);
+          } catch (err) {
+            results.push(`Service ${svc.name}: ${(err as Error).message}`);
+          }
+        }
+      }
+
+      // Scripts
+      const script = isUndo ? tweak.undoScript : tweak.applyScript;
+      if (script) {
+        const scripts = Array.isArray(script) ? script : [script];
+        for (const s of scripts) {
+          try {
+            const psScript = s.trim();
+            if (psScript) {
+              const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
+              fs.writeFileSync(tmpFile, psScript, 'utf8');
+              try {
+                const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+                results.push(stdout.trim() || 'Script executed');
+              } finally {
+                try { fs.unlinkSync(tmpFile); } catch {}
+              }
+            }
+          } catch (err) {
+            results.push(`Script error: ${(err as Error).message}`);
+          }
+        }
+      }
+
+      // Invoke script (apply only)
+      if (!isUndo && tweak.invokeScript) {
+        const scripts = Array.isArray(tweak.invokeScript) ? tweak.invokeScript : [tweak.invokeScript];
+        for (const s of scripts) {
+          try {
+            const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
+            fs.writeFileSync(tmpFile, s.trim(), 'utf8');
+            try {
+              await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+            } finally {
+              try { fs.unlinkSync(tmpFile); } catch {}
+            }
+          } catch (err) {
+            results.push(`Invoke error: ${(err as Error).message}`);
+          }
+        }
+      }
+
+      res.json({ success: true, message: results.join('; ') || 'Tweak applied.' });
+    } catch (err) {
+      res.status(500).json({ success: false, message: (err as Error).message });
     }
   });
 

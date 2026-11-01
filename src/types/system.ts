@@ -40,7 +40,8 @@ export type NavigationTab =
   | 'uninstaller'
   | 'startup'
   | 'toolkit'
-  | 'settings';
+  | 'settings'
+  | 'tweaks';
 
 export type BoostProfile = 'balanced' | 'gaming' | 'performance' | 'eco' | 'work';
 

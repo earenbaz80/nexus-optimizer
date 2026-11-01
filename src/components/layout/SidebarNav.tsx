@@ -59,6 +59,7 @@ export const SidebarNav: React.FC = () => {
     { id: 'startup', labelKey: 'navStartup', hotkey: 'F5', icon: Rocket, count: highImpactStartup > 0 ? highImpactStartup : undefined, countColor: 'bg-rose-500 text-white' },
     { id: 'uninstaller', labelKey: 'navUninstaller', hotkey: 'F6', icon: Trash2, count: bloatwareCount > 0 ? bloatwareCount : undefined, countColor: 'bg-yellow-400 text-black' },
     { id: 'toolkit', labelKey: 'navToolkit', hotkey: 'F7', icon: Wrench },
+    { id: 'tweaks', labelKey: 'navTweaks', hotkey: 'F9', icon: Sparkles },
     { id: 'settings', labelKey: 'navSettings', hotkey: 'F8', icon: Settings },
     { 
       id: 'scan', 

@@ -257,7 +257,7 @@ async function checkJsonEndpoint(url: string, init?: RequestInit): Promise<Respo
   return null;
 }
 
-async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const normPath = path.startsWith('/') ? path : '/' + path;
   // Session cookie is required by the host API; always send it on loopback calls.
   const opts: RequestInit = { credentials: 'include', ...init };
