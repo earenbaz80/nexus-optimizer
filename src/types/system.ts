@@ -42,7 +42,9 @@ export type NavigationTab =
   | 'toolkit'
   | 'settings'
   | 'tweaks'
-  | 'wintools';
+  | 'wintools'
+  | 'appinstaller'
+  | 'presets';
 
 export type BoostProfile = 'balanced' | 'gaming' | 'performance' | 'eco' | 'work';
 

@@ -27,6 +27,8 @@ import { getRealProcesses } from './src/shared/processes.js';
 import { getRealDisks } from './src/shared/disks.js';
 import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw } from './src/shared/hardwareEngine.js';
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
+import { APP_CATALOG, getAppsByCategory } from './src/shared/appCatalog.js';
+import { PRESETS } from './src/shared/presets.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -780,6 +782,81 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
     } catch (err) {
       res.status(500).json({ success: false, message: (err as Error).message });
     }
+  });
+
+  // Apps: list catalog
+  app.get('/api/system/apps/catalog', (req, res) => {
+    res.json({ apps: APP_CATALOG });
+  });
+
+  // Apps: install via winget
+  app.post('/api/system/apps/install', async (req, res) => {
+    const { wingetId } = req.body || {};
+    if (!wingetId || typeof wingetId !== 'string' || !/^[A-Za-z0-9._-]+$/.test(wingetId)) {
+      return res.status(400).json({ success: false, message: 'WingetId inválido.' });
+    }
+    if (process.platform !== 'win32') {
+      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+    }
+    try {
+      await execFileAsync('winget', ['install', '--id', wingetId, '--silent', '--accept-package-agreements', '--accept-source-agreements'], { timeout: 300000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+      res.json({ success: true, message: `${wingetId} instalado.` });
+    } catch (err) {
+      res.status(500).json({ success: false, message: (err as Error).message });
+    }
+  });
+
+  // Presets: list
+  app.get('/api/system/presets', (req, res) => {
+    res.json({ presets: PRESETS });
+  });
+
+  // Presets: apply
+  app.post('/api/system/presets/apply', async (req, res) => {
+    const { presetId } = req.body || {};
+    const preset = PRESETS.find((p) => p.id === presetId);
+    if (!preset) {
+      return res.status(400).json({ success: false, message: 'Preset no encontrado.' });
+    }
+    const results = [];
+    for (const tweakId of preset.tweakIds) {
+      const tweak = getTweakById(tweakId);
+      if (!tweak) continue;
+      try {
+        // Apply registry entries
+        if (tweak.entries) {
+          for (const entry of tweak.entries) {
+            const regPath = entry.path.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER');
+            if (entry.value === '<RemoveEntry>') {
+              try { await execFileAsync('reg.exe', ['delete', regPath, '/v', entry.name, '/f'], { timeout: 10000, windowsHide: true }); } catch {}
+            } else {
+              await execFileAsync('reg.exe', ['add', regPath, '/v', entry.name, '/t', entry.type || 'DWord', '/d', entry.value, '/f'], { timeout: 10000, windowsHide: true });
+            }
+          }
+        }
+        // Apply services
+        if (tweak.services) {
+          for (const svc of tweak.services) {
+            try { await execFileAsync('sc.exe', ['config', svc.name, `start=${svc.startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true }); } catch {}
+          }
+        }
+        // Apply scripts
+        if (tweak.applyScript) {
+          const scripts = Array.isArray(tweak.applyScript) ? tweak.applyScript : [tweak.applyScript];
+          for (const s of scripts) {
+            try {
+              const tmpFile = path.join(os.tmpdir(), `nexus-preset-${Date.now()}.ps1`);
+              fs.writeFileSync(tmpFile, s.trim(), 'utf8');
+              try { await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 }); } finally { try { fs.unlinkSync(tmpFile); } catch {} }
+            } catch {}
+          }
+        }
+        results.push(tweak.name);
+      } catch (err) {
+        results.push(`${tweak.name}: ${(err as Error).message}`);
+      }
+    }
+    res.json({ success: true, message: `Preset ${preset.name} aplicado: ${results.join(', ')}` });
   });
 
   // Vite integration

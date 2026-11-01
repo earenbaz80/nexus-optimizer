@@ -17,6 +17,8 @@ const SystemToolkit = lazy(() => import('./components/toolkit/SystemToolkit').th
 const SystemSettings = lazy(() => import('./components/settings/SystemSettings').then(m => ({ default: m.SystemSettings })));
 const TweaksPanel = lazy(() => import('./components/tweaks/TweaksPanel').then(m => ({ default: m.TweaksPanel })));
 const WindowsToolsPanel = lazy(() => import('./components/tools/WindowsToolsPanel').then(m => ({ default: m.WindowsToolsPanel })));
+const AppInstallerPanel = lazy(() => import('./components/apps/AppInstallerPanel').then(m => ({ default: m.AppInstallerPanel })));
+const PresetsPanel = lazy(() => import('./components/presets/PresetsPanel').then(m => ({ default: m.PresetsPanel })));
 import { NotificationToast } from './components/common/NotificationToast';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { 
@@ -237,6 +239,8 @@ const AppContent: React.FC = () => {
             {activeTab === 'settings' && <SystemSettings />}
             {activeTab === 'tweaks' && <TweaksPanel />}
             {activeTab === 'wintools' && <WindowsToolsPanel />}
+            {activeTab === 'appinstaller' && <AppInstallerPanel />}
+            {activeTab === 'presets' && <PresetsPanel />}
           </Suspense>
         </main>
       </div>
