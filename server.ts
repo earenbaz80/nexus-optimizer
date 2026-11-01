@@ -859,6 +859,57 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
     res.json({ success: true, message: `Preset ${preset.name} aplicado: ${results.join(', ')}` });
   });
 
+  // Scheduled Tasks: list telemetry-related tasks
+  app.get('/api/system/scheduled-tasks', async (req, res) => {
+    if (process.platform !== 'win32') {
+      return res.json({ tasks: [] });
+    }
+    try {
+      const psScript = `
+$ErrorActionPreference = 'SilentlyContinue'
+$tasks = Get-ScheduledTask | Where-Object { $_.TaskName -match 'Telemetry|CEIP|SQM|CompatTel|ProgramDataUpdater|Consolidator' } |
+  Select-Object TaskName, TaskPath, State | ConvertTo-Json -Compress
+if (-not $tasks) { Write-Output '[]' } else { $tasks }
+`;
+      const tmpFile = path.join(os.tmpdir(), `nexus-tasks-${Date.now()}.ps1`);
+      fs.writeFileSync(tmpFile, psScript, 'utf8');
+      try {
+        const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        res.json({ tasks: list.filter(Boolean) });
+      } finally {
+        try { fs.unlinkSync(tmpFile); } catch {}
+      }
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message, tasks: [] });
+    }
+  });
+
+  // Scheduled Tasks: disable
+  app.post('/api/system/scheduled-tasks/disable', async (req, res) => {
+    const { taskPath, taskName } = req.body || {};
+    if (!taskName || typeof taskName !== 'string') {
+      return res.status(400).json({ success: false, message: 'TaskName inválido.' });
+    }
+    if (process.platform !== 'win32') {
+      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+    }
+    try {
+      const psScript = `Disable-ScheduledTask -TaskPath "${taskPath || '\\'}" -TaskName "${taskName}" -ErrorAction Stop | Out-Null; Write-Host "Done"`;
+      const tmpFile = path.join(os.tmpdir(), `nexus-taskdis-${Date.now()}.ps1`);
+      fs.writeFileSync(tmpFile, psScript, 'utf8');
+      try {
+        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        res.json({ success: true, message: `Tarea deshabilitada: ${taskName}` });
+      } finally {
+        try { fs.unlinkSync(tmpFile); } catch {}
+      }
+    } catch (err) {
+      res.status(500).json({ success: false, message: (err as Error).message });
+    }
+  });
+
   // Vite integration
   if (!isProd) {
     const vite = await createViteServer({
