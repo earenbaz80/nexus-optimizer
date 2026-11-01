@@ -698,7 +698,7 @@ export const RealTimeMonitor: React.FC = () => {
             <span className="text-yellow-300 flex items-center gap-1">
               <Flame className="w-3.5 h-3.5" /> GRÁFICOS GPU
             </span>
-            <span className="text-yellow-300">{telemetry.gpuTemp != null && telemetry.gpuTemp > 0 ? `${telemetry.gpuTemp}°C` : 'Activo'}</span>
+            <span className="text-yellow-300">{telemetry.gpuTemp != null && telemetry.gpuTemp > 0 ? `${telemetry.gpuTemp}°C` : 'N/A'}</span>
           </div>
 
           <div className="space-y-0.5">
