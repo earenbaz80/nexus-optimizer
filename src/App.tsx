@@ -16,6 +16,7 @@ const AppUninstaller = lazy(() => import('./components/uninstaller/AppUninstalle
 const SystemToolkit = lazy(() => import('./components/toolkit/SystemToolkit').then(m => ({ default: m.SystemToolkit })));
 const SystemSettings = lazy(() => import('./components/settings/SystemSettings').then(m => ({ default: m.SystemSettings })));
 const TweaksPanel = lazy(() => import('./components/tweaks/TweaksPanel').then(m => ({ default: m.TweaksPanel })));
+const WindowsToolsPanel = lazy(() => import('./components/tools/WindowsToolsPanel').then(m => ({ default: m.WindowsToolsPanel })));
 import { NotificationToast } from './components/common/NotificationToast';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { 
@@ -235,6 +236,7 @@ const AppContent: React.FC = () => {
             {activeTab === 'toolkit' && <SystemToolkit />}
             {activeTab === 'settings' && <SystemSettings />}
             {activeTab === 'tweaks' && <TweaksPanel />}
+            {activeTab === 'wintools' && <WindowsToolsPanel />}
           </Suspense>
         </main>
       </div>

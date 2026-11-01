@@ -634,6 +634,154 @@ async function startServer() {
     }
   });
 
+  // DNS: list presets
+  app.get('/api/system/dns/presets', (req, res) => {
+    res.json({
+      presets: [
+        { id: 'cloudflare', name: 'Cloudflare (1.1.1.1)', primary: '1.1.1.1', secondary: '1.0.0.1' },
+        { id: 'google', name: 'Google (8.8.8.8)', primary: '8.8.8.8', secondary: '8.8.4.4' },
+        { id: 'quad9', name: 'Quad9 (9.9.9.9)', primary: '9.9.9.9', secondary: '149.112.112.112' },
+        { id: 'opendns', name: 'OpenDNS (208.67.222.222)', primary: '208.67.222.222', secondary: '208.67.220.220' },
+        { id: 'adguard', name: 'AdGuard (94.140.14.14)', primary: '94.140.14.14', secondary: '94.140.15.15' },
+        { id: 'default', name: 'DHCP (Automatic)', primary: '', secondary: '' },
+      ]
+    });
+  });
+
+  // DNS: set DNS servers
+  app.post('/api/system/dns/set', async (req, res) => {
+    const { primary, secondary } = req.body || {};
+    if (process.platform !== 'win32') {
+      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+    }
+    try {
+      // Get active interface
+      const { stdout: iface } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-NetAdapter | Where-Object { $_.Status -eq \"Up\" } | Select-Object -First 1).Name'], { timeout: 10000, windowsHide: true });
+      const ifaceName = iface.trim();
+      if (!ifaceName) {
+        return res.status(400).json({ success: false, message: 'No se encontró interfaz de red activa.' });
+      }
+      if (!primary) {
+        // Reset to DHCP
+        await execFileAsync('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'source=dhcp'], { timeout: 10000, windowsHide: true });
+        return res.json({ success: true, message: `DNS restablecido a DHCP en ${ifaceName}.` });
+      }
+      await execFileAsync('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'static', primary], { timeout: 10000, windowsHide: true });
+      if (secondary) {
+        await execFileAsync('netsh', ['interface', 'ip', 'add', 'dns', `name=${ifaceName}`, secondary, 'index=2'], { timeout: 10000, windowsHide: true });
+      }
+      return res.json({ success: true, message: `DNS configurado: ${primary}${secondary ? ', ' + secondary : ''} en ${ifaceName}.` });
+    } catch (err) {
+      return res.status(500).json({ success: false, message: (err as Error).message });
+    }
+  });
+
+  // AppX: list removable UWP apps
+  app.get('/api/system/appx', async (req, res) => {
+    if (process.platform !== 'win32') {
+      return res.json({ apps: [] });
+    }
+    try {
+      const psScript = `
+$ErrorActionPreference = 'SilentlyContinue'
+Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -notmatch 'Windows|Microsoft.Windows' } |
+  Select-Object Name, PackageFullName, Publisher, Version | ConvertTo-Json -Compress
+`;
+      const tmpFile = path.join(os.tmpdir(), `nexus-appx-${Date.now()}.ps1`);
+      fs.writeFileSync(tmpFile, psScript, 'utf8');
+      try {
+        const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        res.json({ apps: list.filter(Boolean) });
+      } finally {
+        try { fs.unlinkSync(tmpFile); } catch {}
+      }
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message, apps: [] });
+    }
+  });
+
+  // AppX: remove a package
+  app.post('/api/system/appx/remove', async (req, res) => {
+    const { packageFullName } = req.body || {};
+    if (!packageFullName || typeof packageFullName !== 'string') {
+      return res.status(400).json({ success: false, message: 'PackageFullName inválido.' });
+    }
+    if (!/^[A-Za-z0-9._-]+$/.test(packageFullName)) {
+      return res.status(400).json({ success: false, message: 'Nombre de paquete inválido.' });
+    }
+    if (process.platform !== 'win32') {
+      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+    }
+    try {
+      const psScript = `Get-AppxPackage -Package "${packageFullName}" -AllUsers | Remove-AppxPackage -AllUsers -ErrorAction Stop; Write-Host "Removed"`;
+      const tmpFile = path.join(os.tmpdir(), `nexus-appxrm-${Date.now()}.ps1`);
+      fs.writeFileSync(tmpFile, psScript, 'utf8');
+      try {
+        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        res.json({ success: true, message: 'AppX eliminado.' });
+      } finally {
+        try { fs.unlinkSync(tmpFile); } catch {}
+      }
+    } catch (err) {
+      res.status(500).json({ success: false, message: (err as Error).message });
+    }
+  });
+
+  // Windows Features: list optional features
+  app.get('/api/system/features', async (req, res) => {
+    if (process.platform !== 'win32') {
+      return res.json({ features: [] });
+    }
+    try {
+      const psScript = `
+$ErrorActionPreference = 'SilentlyContinue'
+Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertTo-Json -Compress
+`;
+      const tmpFile = path.join(os.tmpdir(), `nexus-feat-${Date.now()}.ps1`);
+      fs.writeFileSync(tmpFile, psScript, 'utf8');
+      try {
+        const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        res.json({ features: list.filter(Boolean) });
+      } finally {
+        try { fs.unlinkSync(tmpFile); } catch {}
+      }
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message, features: [] });
+    }
+  });
+
+  // Windows Features: enable/disable
+  app.post('/api/system/features/toggle', async (req, res) => {
+    const { featureName, enable } = req.body || {};
+    if (!featureName || typeof featureName !== 'string') {
+      return res.status(400).json({ success: false, message: 'FeatureName inválido.' });
+    }
+    if (!/^[A-Za-z0-9._-]+$/.test(featureName)) {
+      return res.status(400).json({ success: false, message: 'Nombre de feature inválido.' });
+    }
+    if (process.platform !== 'win32') {
+      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+    }
+    try {
+      const cmd = enable ? 'Enable-WindowsOptionalFeature' : 'Disable-WindowsOptionalFeature';
+      const psScript = `${cmd} -FeatureName "${featureName}" -Online -NoRestart -ErrorAction Stop | Out-Null; Write-Host "Done"`;
+      const tmpFile = path.join(os.tmpdir(), `nexus-feattoggle-${Date.now()}.ps1`);
+      fs.writeFileSync(tmpFile, psScript, 'utf8');
+      try {
+        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 120000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        res.json({ success: true, message: `Feature ${enable ? 'habilitada' : 'deshabilitada'}: ${featureName}` });
+      } finally {
+        try { fs.unlinkSync(tmpFile); } catch {}
+      }
+    } catch (err) {
+      res.status(500).json({ success: false, message: (err as Error).message });
+    }
+  });
+
   // Vite integration
   if (!isProd) {
     const vite = await createViteServer({

@@ -41,7 +41,8 @@ export type NavigationTab =
   | 'startup'
   | 'toolkit'
   | 'settings'
-  | 'tweaks';
+  | 'tweaks'
+  | 'wintools';
 
 export type BoostProfile = 'balanced' | 'gaming' | 'performance' | 'eco' | 'work';
 
