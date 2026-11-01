@@ -13,7 +13,7 @@ import {
 import { useSystem } from '../../context/SystemContext';
 
 export const WindowsNativeDriverTools: React.FC = () => {
-  const { driverPlatform, showToast } = useSystem();
+  const { driverPlatform, showToast, t } = useSystem();
   const [activeToolTab, setActiveToolTab] = useState<'powershell' | 'cmd' | 'winget' | 'linux'>(
     driverPlatform === 'linux' ? 'linux' : 'powershell'
   );
@@ -22,7 +22,7 @@ export const WindowsNativeDriverTools: React.FC = () => {
   const copyToClipboard = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(key);
-    showToast('Comando copiado al portapapeles.');
+    showToast(t('cmdCopiedToClipboard'));
     setTimeout(() => setCopiedKey(null), 2500);
   };
 
@@ -34,7 +34,7 @@ export const WindowsNativeDriverTools: React.FC = () => {
     a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`Archivo ${filename} descargado.`);
+    showToast(t('fileDownloaded').replace('{name}', filename));
   };
 
   const powershellDriverScan = `# ========================================================
@@ -119,7 +119,7 @@ lsmod | head -n 25
           </div>
           <div>
             <h4 className="text-xs font-bold text-white uppercase flex items-center gap-2">
-              <span>COMANDOS NATIVOS DE ESCANEO DE HARDWARE (WINDOWS / LINUX DESKTOP)</span>
+              <span>{t('nativeHardwareScanCommands')}</span>
               <span className="text-[10px] text-yellow-300 bg-[#000055] px-1 border border-yellow-400">
                 100% Real OS Execution
               </span>
@@ -186,7 +186,7 @@ lsmod | head -n 25
                   aria-label="Copiar script PowerShell de escaneo"
                 >
                   {copiedKey === 'ps-scan' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                  <span>{copiedKey === 'ps-scan' ? 'Copiado' : 'Copiar'}</span>
+                  <span>{copiedKey === 'ps-scan' ? t('copiedLabel') : t('copyLabel')}</span>
                 </button>
                 <button
                   onClick={() => downloadScriptFile(powershellDriverScan, 'NexusOptimizer-Scan.ps1')}
@@ -194,7 +194,7 @@ lsmod | head -n 25
                   aria-label="Descargar script PowerShell de escaneo"
                 >
                   <Download className="w-3 h-3" />
-                  <span>Descargar .ps1</span>
+                  <span>{t('downloadPs1')}</span>
                 </button>
               </div>
             </div>
@@ -216,7 +216,7 @@ lsmod | head -n 25
                 aria-label="Copiar comando winget upgrade --all --include-unknown"
               >
                 {copiedKey === 'winget-all' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                <span>{copiedKey === 'winget-all' ? 'Copiado' : 'Copiar comando'}</span>
+                <span>{copiedKey === 'winget-all' ? t('copiedLabel') : t('copyCommandLabel')}</span>
               </button>
             </div>
             <pre className="p-2 bg-[#000022] text-yellow-300 border border-cyan-900 text-[10px] leading-relaxed overflow-x-auto select-all max-h-36">
@@ -236,7 +236,7 @@ lsmod | head -n 25
                 className="px-2 py-0.5 bg-yellow-400 hover:bg-yellow-300 text-black font-bold flex items-center gap-1 cursor-pointer"
               >
                 <Download className="w-3 h-3" />
-                <span>Descargar .bat</span>
+                <span>{t('downloadBat')}</span>
               </button>
             </div>
             <pre className="p-2 bg-[#000022] text-cyan-300 border border-cyan-900 text-[10px] leading-relaxed overflow-x-auto select-all max-h-36">
@@ -258,7 +258,7 @@ lsmod | head -n 25
                   aria-label="Copiar comandos terminal Linux"
                 >
                   {copiedKey === 'linux-cmd' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                  <span>{copiedKey === 'linux-cmd' ? 'Copiado' : 'Copiar'}</span>
+                  <span>{copiedKey === 'linux-cmd' ? t('copiedLabel') : t('copyLabel')}</span>
                 </button>
                 <button
                   onClick={() => downloadScriptFile(linuxTerminalCommands, 'nexusoptimizer-linux.sh')}
@@ -266,7 +266,7 @@ lsmod | head -n 25
                   aria-label="Descargar script Linux .sh"
                 >
                   <Download className="w-3 h-3" />
-                  <span>Descargar .sh</span>
+                  <span>{t('downloadSh')}</span>
                 </button>
               </div>
             </div>
