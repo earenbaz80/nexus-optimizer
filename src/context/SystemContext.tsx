@@ -430,7 +430,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   });
 
   const detectedCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4;
-  const detectedDeviceMemGb = typeof navigator !== 'undefined' && (navigator as any).deviceMemory ? (navigator as any).deviceMemory : 16;
+  const detectedDeviceMemGb = (typeof navigator !== 'undefined' && (navigator as { deviceMemory?: number }).deviceMemory) || 16;
 
   const [telemetry, setTelemetry] = useState<TelemetryData>({
     cpuTotal: 0,
@@ -677,7 +677,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     // In the packaged Electron app there is no Express backend; skip the 1s
     // polling loop to avoid spamming failed requests. Telemetry uses initial data.
-    if (typeof window !== 'undefined' && (window as any).electronAPI) {
+    if (typeof window !== 'undefined' && window.electronAPI) {
       return;
     }
     let isCancelled = false;
@@ -720,10 +720,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             let heapPct = prev.ramPercentage;
             let heapUsedGb = prev.ramUsedGb;
 
-            if (typeof window !== 'undefined' && (performance as any).memory) {
-              const mem = (performance as any).memory;
+            if (typeof window !== 'undefined' && (performance as { memory?: { usedJSHeapSize: number; jsHeapSizeLimit?: number } }).memory) {
+              const mem = (performance as { memory?: { usedJSHeapSize: number; jsHeapSizeLimit?: number } }).memory!;
               const heapUsedMb = Math.round(mem.usedJSHeapSize / (1024 * 1024));
-              const heapLimitMb = Math.round(mem.jsHeapSizeLimit / (1024 * 1024));
+              const heapLimitMb = Math.round((mem.jsHeapSizeLimit || 0) / (1024 * 1024));
               heapPct = Math.round((heapUsedMb / heapLimitMb) * 100);
               heapUsedGb = Number((heapUsedMb / 1024).toFixed(2));
             }
@@ -1071,7 +1071,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [soundBeepEnabled, showToast]);
 
   const openExternalUrl = async (url: string) => {
-    const electronAPI = (window as any).electronAPI;
+    const electronAPI = window.electronAPI;
     if (electronAPI && typeof electronAPI.openExternal === 'function') {
       try { await electronAPI.openExternal(url); } catch { /* ignore */ }
     } else {
@@ -1143,7 +1143,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const openSystemRestore = async () => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    const electronAPI = (window as any).electronAPI;
+    const electronAPI = window.electronAPI;
     if (electronAPI && typeof electronAPI.openSystemRestore === 'function') {
       try {
         const res = await electronAPI.openSystemRestore();
@@ -1233,8 +1233,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       await executeRealToggleStartup({
         id: item.id,
         enabled: newEnabled,
-        regKey: (item as any).regKey,
-        valueName: (item as any).valueName
+        regKey: (item as { regKey?: string }).regKey,
+        valueName: (item as { valueName?: string }).valueName
       });
 
       showToast(`Elemento de inicio '${item.name}' ${newEnabled ? 'habilitado' : 'deshabilitado'}.`);

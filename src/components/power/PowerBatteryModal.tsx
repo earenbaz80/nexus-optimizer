@@ -41,7 +41,9 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
     const setupBattery = async () => {
       try {
         if ('getBattery' in navigator) {
-          const battery = await (navigator as any).getBattery();
+          const getBattery = (navigator as { getBattery?: () => Promise<any> }).getBattery;
+          if (!getBattery) return;
+          const battery = await getBattery();
           if (cancelled) return;
           batteryObj = battery;
           setBatterySupported(true);

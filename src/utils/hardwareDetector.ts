@@ -134,13 +134,14 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
   }
 
   // 3. RAM Memory
-  const deviceMemoryGb = (navigator as any).deviceMemory || 8;
+  const deviceMemoryGb = (navigator as { deviceMemory?: number }).deviceMemory || 8;
   let heapMemoryLimitMb: number | undefined;
   let heapMemoryUsedMb: number | undefined;
 
-  if ((performance as any).memory) {
-    heapMemoryLimitMb = Math.round((performance as any).memory.jsHeapSizeLimit / (1024 * 1024));
-    heapMemoryUsedMb = Math.round((performance as any).memory.usedJSHeapSize / (1024 * 1024));
+  if ((performance as { memory?: { jsHeapSizeLimit: number; usedJSHeapSize: number } }).memory) {
+    const pmem = (performance as { memory?: { jsHeapSizeLimit: number; usedJSHeapSize: number } }).memory!;
+    heapMemoryLimitMb = Math.round(pmem.jsHeapSizeLimit / (1024 * 1024));
+    heapMemoryUsedMb = Math.round(pmem.usedJSHeapSize / (1024 * 1024));
   }
 
   // 4. Storage Estimate
@@ -187,7 +188,8 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
 
   // 6. Network Telemetry
   const networkOnline = navigator.onLine;
-  const conn = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+  const nav = navigator as { connection?: any; mozConnection?: any; webkitConnection?: any };
+  const conn = nav.connection || nav.mozConnection || nav.webkitConnection;
   const connectionType = conn ? (conn.effectiveType || conn.type || 'ethernet').toUpperCase() : 'Ethernet / LAN';
   const downlinkSpeedMbps = conn ? (conn.downlink || 50) : 50;
   const rttLatencyMs = conn ? (conn.rtt || 20) : 20;
@@ -196,7 +198,7 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
   let audioSampleRate = 48000;
   let audioOutputLatencyMs = 10;
   try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    const AudioCtx = window.AudioContext || (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (AudioCtx) {
       const ctx = new AudioCtx();
       audioSampleRate = ctx.sampleRate || 48000;

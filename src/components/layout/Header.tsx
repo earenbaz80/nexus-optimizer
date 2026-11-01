@@ -128,8 +128,8 @@ export const Header: React.FC<HeaderProps> = () => {
           <div className="flex items-center gap-1.5 bg-black/70 p-1.5 border border-black shadow-[2px_2px_0px_rgba(0,0,0,0.8)] window-no-drag">
             <button
               onClick={() => {
-                if ((window as any).electronAPI?.close) {
-                  (window as any).electronAPI.close();
+                if (window.electronAPI?.close) {
+                  window.electronAPI.close();
                 } else if (window.confirm('¿Desea salir de Nexus Optimizer?')) {
                   window.close();
                 }
@@ -143,8 +143,8 @@ export const Header: React.FC<HeaderProps> = () => {
 
             <button
               onClick={() => {
-                if ((window as any).electronAPI?.minimize) {
-                  (window as any).electronAPI.minimize();
+                if (window.electronAPI?.minimize) {
+                  window.electronAPI.minimize();
                 } else {
                   toggleFullscreen();
                 }
@@ -158,8 +158,8 @@ export const Header: React.FC<HeaderProps> = () => {
 
             <button
               onClick={() => {
-                if ((window as any).electronAPI?.maximize) {
-                  (window as any).electronAPI.maximize();
+                if (window.electronAPI?.maximize) {
+                  window.electronAPI.maximize();
                 } else {
                   toggleFullscreen();
                 }

@@ -118,7 +118,7 @@ export const SystemSettings: React.FC = () => {
               ].map((theme) => (
                 <button
                   key={theme.id}
-                  onClick={() => setCrtTheme(theme.id as any)}
+                  onClick={() => setCrtTheme(theme.id as 'commander' | 'green' | 'amber' | 'cyber')}
                   className={`px-2 py-1 min-h-[30px] font-bold cursor-pointer text-[10px] ${
                     crtTheme === theme.id ? 'bg-yellow-300 text-black' : 'text-slate-200 hover:text-white'
                   }`}
@@ -315,7 +315,7 @@ export const SystemSettings: React.FC = () => {
             </div>
             <select
               value={scheduledMaintenance}
-              onChange={(e) => setScheduledMaintenance(e.target.value as any)}
+              onChange={(e) => setScheduledMaintenance(e.target.value as 'daily' | 'weekly' | 'manual')}
               className="bg-[#000040] border border-cyan-400 px-2 py-0.5 text-xs text-cyan-300 focus:outline-none"
             >
               <option value="daily">{t('freqDaily')}</option>
