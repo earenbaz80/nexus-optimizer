@@ -74,6 +74,8 @@ interface SystemContextType {
   // Sound Beep Setting
   soundBeepEnabled: boolean;
   setSoundBeepEnabled: (enabled: boolean) => void;
+  theme: 'dark' | 'light';
+  setTheme: (theme: 'dark' | 'light') => void;
   
   // Quick / Smart Scan
   scanState: 'idle' | 'scanning' | 'scanned' | 'fixing' | 'completed';
@@ -267,6 +269,32 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Sound Beep state
   const [soundBeepEnabled, setSoundBeepEnabledState] = useState<boolean>(true);
+
+  // Theme (dark/light) state (#21)
+  const [theme, setThemeState] = useState<'dark' | 'light'>(() => {
+    try {
+      return (localStorage.getItem('nexus_theme') as 'dark' | 'light') || 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  const setTheme = useCallback((t: 'dark' | 'light') => {
+    setThemeState(t);
+    try {
+      localStorage.setItem('nexus_theme', t);
+    } catch { /* ignore */ }
+    try {
+      document.documentElement.setAttribute('data-theme', t);
+    } catch { /* ignore */ }
+  }, []);
+
+  // Apply theme on mount
+  useEffect(() => {
+    try {
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch { /* ignore */ }
+  }, [theme]);
 
   const setSoundBeepEnabled = useCallback((enabled: boolean) => {
     setSoundBeepEnabledState(enabled);
@@ -1383,6 +1411,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         t,
         soundBeepEnabled,
         setSoundBeepEnabled,
+        theme,
+        setTheme,
         scanState,
         scanProgress,
         currentScanningCategory,
