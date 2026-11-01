@@ -267,6 +267,16 @@ ipcMain.handle('system:open-system-restore', async () => {
   }
 });
 
+ipcMain.handle('system:open-external', async (event, url) => {
+  try {
+    const { shell } = require('electron');
+    await shell.openExternal(url);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
 app.whenReady().then(() => {
   createWindow();
 

@@ -28,4 +28,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
   tuneTcp: () => ipcRenderer.invoke('system:tune-tcp'),
   scanDriversNative: () => ipcRenderer.invoke('system:scan-drivers'),
   openSystemRestore: () => ipcRenderer.invoke('system:open-system-restore'),
+  openExternal: (url) => ipcRenderer.invoke('system:open-external', url),
 });

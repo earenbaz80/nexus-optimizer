@@ -1017,28 +1017,45 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const verifySingleDriver = useCallback(async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('La verificación automática de controladores no está disponible; revisá el Administrador de dispositivos de Windows.');
-  }, [soundBeepEnabled, showToast]);
+    const driver = drivers.find((d) => d.id === id);
+    if (!driver) {
+      showToast('Controlador no encontrado.');
+      return;
+    }
+    if (driver.whqlCertified) {
+      showToast(driver.name + ': certificado WHQL (firmado). Version actual ' + driver.currentVersion + '.');
+    } else {
+      showToast(driver.name + ': NO certificado WHQL. Verifica la firma en el Administrador de dispositivos.');
+    }
+    if (soundBeepEnabled) soundEffects.actionSuccess();
+  }, [soundBeepEnabled, showToast, drivers]);
 
   const verifySingleSoftware = useCallback(async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('La verificación automática de paquetes no está disponible; revisá el instalador del fabricante.');
+    showToast('La verificacion automatica de paquetes no esta disponible; revisa el instalador del fabricante.');
   }, [soundBeepEnabled, showToast]);
+
+  const openExternalUrl = async (url: string) => {
+    const electronAPI = (window as any).electronAPI;
+    if (electronAPI && typeof electronAPI.openExternal === 'function') {
+      try { await electronAPI.openExternal(url); } catch { /* ignore */ }
+    } else {
+      window.open(url, '_blank');
+    }
+  };
 
   const updateSingleDriver = async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Escaneando controladores PnP...');
-    await executeRealHardwareDriverScan().catch(() => {});
+    showToast('Las actualizaciones de controladores se gestionan desde Windows Update o el fabricante.');
+    await openExternalUrl('ms-settings:windowsupdate');
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast('Escaneo completado; la actualización real se gestiona desde el instalador del fabricante.');
   };
 
   const updateAllDrivers = async () => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Escaneando controladores y dispositivos PnP...');
-    await executeRealHardwareDriverScan().catch(() => {});
+    showToast('Abriendo Windows Update para actualizar controladores...');
+    await openExternalUrl('ms-settings:windowsupdate');
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast('Escaneo completado; las actualizaciones reales se gestionan desde los instaladores de los fabricantes.');
   };
 
   const updateSingleSoftware = (id: string) => {
