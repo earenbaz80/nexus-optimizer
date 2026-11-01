@@ -893,6 +893,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const selectedCount = scanCategories.filter((c) => c.selected).length;
 
+    // Before/after comparison: capture baseline metrics
+    const beforeRamUsedGb = telemetry.ramUsedGb;
+    const beforeRamPct = telemetry.ramPercentage;
+
     const [purgeResult, cleanResult] = await Promise.all([
       executeRealPurge(),
       executeRealSystemClean(['user-temp', 'system-temp', 'thumbnail-cache'])
@@ -912,6 +916,21 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setTotalIssuesRepaired((prev) => prev + selectedCount);
         setLastOptimizationDate('Ahora mismo');
 
+        const afterRamUsedGb = Number((beforeRamUsedGb - totalFreed / 1024).toFixed(2));
+
+        // Persist optimization history to localStorage (#22)
+        try {
+          const history = JSON.parse(localStorage.getItem('nexus_optimization_history') || '[]');
+          history.unshift({
+            date: new Date().toISOString(),
+            freedMb: totalFreed,
+            issuesRepaired: selectedCount,
+            beforeRamUsedGb,
+            afterRamUsedGb
+          });
+          localStorage.setItem('nexus_optimization_history', JSON.stringify(history.slice(0, 20)));
+        } catch { /* ignore */ }
+
         setScanCategories((prev) =>
           prev.map((c) => (c.selected ? { ...c, status: 'clean', count: 0, sizeMb: 0 } : c))
         );
@@ -919,6 +938,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (soundBeepEnabled) soundEffects.actionSuccess();
 
         const allDetails = [...purgeResult.details, ...cleanResult.details];
+        allDetails.push(`Comparativa: RAM ${beforeRamUsedGb}GB (${beforeRamPct}%) -> ${afterRamUsedGb}GB.`);
 
         const newLog: AuditLog = {
           id: `log-${Date.now()}`,
