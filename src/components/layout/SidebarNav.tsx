@@ -16,7 +16,8 @@ import {
   Wrench, 
   Settings, 
   Sparkles,
-  Download, 
+  Download,
+  RefreshCw, 
   Flame,
   ChevronLeft,
   ChevronRight
@@ -65,6 +66,7 @@ export const SidebarNav: React.FC = () => {
     { id: 'appinstaller', labelKey: 'navAppInstaller', hotkey: '', icon: Download },
     { id: 'presets', labelKey: 'navPresets', hotkey: '', icon: Sparkles },
     { id: 'services', labelKey: 'navServices', hotkey: '', icon: Settings },
+    { id: 'winupdate', labelKey: 'navWinUpdate', hotkey: '', icon: RefreshCw },
     { id: 'settings', labelKey: 'navSettings', hotkey: 'F8', icon: Settings },
     { 
       id: 'scan', 
