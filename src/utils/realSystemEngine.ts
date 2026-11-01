@@ -441,7 +441,7 @@ export async function fetchRealHostConfiguration(): Promise<any[]> {
 /**
  * Trigger real software uninstaller
  */
-export async function executeRealUninstallApp(appData: any): Promise<{ success: boolean; message: string }> {
+export async function executeRealUninstallApp(appData: unknown): Promise<{ success: boolean; message: string }> {
   if (typeof window !== 'undefined' && window.electronAPI?.uninstallApp) {
     try {
       return await window.electronAPI.uninstallApp(appData);
@@ -465,7 +465,7 @@ export async function executeRealUninstallApp(appData: any): Promise<{ success: 
 /**
  * Trigger real registry item fix
  */
-export async function executeRealFixRegistry(registryData: any): Promise<{ success: boolean; message: string }> {
+export async function executeRealFixRegistry(registryData: unknown): Promise<{ success: boolean; message: string }> {
   if (typeof window !== 'undefined' && window.electronAPI?.fixRegistryItem) {
     try {
       return await window.electronAPI.fixRegistryItem(registryData);
@@ -489,7 +489,7 @@ export async function executeRealFixRegistry(registryData: any): Promise<{ succe
 /**
  * Trigger real startup item toggle
  */
-export async function executeRealToggleStartup(startupData: any): Promise<{ success: boolean; message: string }> {
+export async function executeRealToggleStartup(startupData: unknown): Promise<{ success: boolean; message: string }> {
   if (typeof window !== 'undefined' && window.electronAPI?.toggleStartupItem) {
     try {
       return await window.electronAPI.toggleStartupItem(startupData);

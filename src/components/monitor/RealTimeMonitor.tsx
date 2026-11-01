@@ -156,7 +156,9 @@ export const RealTimeMonitor: React.FC = () => {
     return {
       time: timeLabel,
       cpu: cpuVal,
-      ram: telemetry.history.ram[idx] ?? telemetry.ramPercentage
+      ram: telemetry.history.ram[idx] ?? telemetry.ramPercentage,
+      disk: telemetry.history.disk[idx] ?? 0,
+      net: telemetry.history.net[idx] ?? 0
     };
   });
 
@@ -585,6 +587,34 @@ export const RealTimeMonitor: React.FC = () => {
               </AreaChart>
             </ResponsiveContainer>
           </div>
+        </div>
+      </LiquidGlassCard>
+
+      {/* Disk & Network Telemetry Chart */}
+      <LiquidGlassCard className="p-3 space-y-2">
+        <div className="flex items-center justify-between text-xs font-bold">
+          <span className="flex items-center gap-1 shrink-0"><HardDrive className="w-3.5 h-3.5 text-cyan-300" /> DISK I/O & NETWORK LATENCY</span>
+        </div>
+        <div className="w-full h-32 pt-1 bg-[#000040] border border-cyan-500/40 p-1">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={sparklineData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+              <defs>
+                <linearGradient id="colorDisk" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#ff55ff" stopOpacity={0.6} />
+                  <stop offset="95%" stopColor="#ff55ff" stopOpacity={0.05} />
+                </linearGradient>
+                <linearGradient id="colorNet" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#55ff55" stopOpacity={0.6} />
+                  <stop offset="95%" stopColor="#55ff55" stopOpacity={0.05} />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="time" stroke="#00ffff" tick={{ fill: '#00ffff', fontSize: 9, fontFamily: 'monospace' }} axisLine={{ stroke: '#00ffff' }} tickLine={false} />
+              <YAxis domain={[0, 100]} stroke="#00ffff" tick={{ fill: '#00ffff', fontSize: 9, fontFamily: 'monospace' }} axisLine={{ stroke: '#00ffff' }} tickLine={false} unit="%" />
+              <Tooltip contentStyle={{ backgroundColor: '#000080', borderColor: '#00ffff', borderRadius: '0px', color: '#ffffff', fontSize: '10px', fontFamily: 'monospace' }} formatter={(val: any, name: any) => [`${val}`, name === 'disk' ? 'Disk I/O' : 'Net Latency']} labelFormatter={(label) => `T: ${label}`} />
+              <Area type="monotone" dataKey="disk" stroke="#ff55ff" strokeWidth={2} fillOpacity={1} fill="url(#colorDisk)" />
+              <Area type="monotone" dataKey="net" stroke="#55ff55" strokeWidth={2} fillOpacity={1} fill="url(#colorNet)" />
+            </AreaChart>
+          </ResponsiveContainer>
         </div>
       </LiquidGlassCard>
 

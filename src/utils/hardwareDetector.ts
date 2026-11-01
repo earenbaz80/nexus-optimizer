@@ -188,7 +188,7 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
 
   // 6. Network Telemetry
   const networkOnline = navigator.onLine;
-  const nav = navigator as { connection?: any; mozConnection?: any; webkitConnection?: any };
+  const nav = navigator as { connection?: { effectiveType?: string; type?: string; downlink?: number; rtt?: number }; mozConnection?: { effectiveType?: string; type?: string; downlink?: number; rtt?: number }; webkitConnection?: { effectiveType?: string; type?: string; downlink?: number; rtt?: number } };
   const conn = nav.connection || nav.mozConnection || nav.webkitConnection;
   const connectionType = conn ? (conn.effectiveType || conn.type || 'ethernet').toUpperCase() : 'Ethernet / LAN';
   const downlinkSpeedMbps = conn ? (conn.downlink || 50) : 50;

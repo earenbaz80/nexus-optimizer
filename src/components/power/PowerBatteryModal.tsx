@@ -35,7 +35,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
 
   useEffect(() => {
     let cancelled = false;
-    let batteryObj: any = null;
+    let batteryObj: { level: number; charging: boolean; chargingTime: number; dischargingTime: number; addEventListener: (e: string, cb: () => void) => void; removeEventListener: (e: string, cb: () => void) => void } | null = null;
     let updateAll: (() => void) | null = null;
 
     const setupBattery = async () => {
