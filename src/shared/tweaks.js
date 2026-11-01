@@ -1,5 +1,5 @@
 /**
- * Shared Windows tweaks inspired by ChrisTitusTech/winutil.
+ * Shared Windows tweaks for system optimization.
  * Each tweak has: id, name, description, category, type (registry|service|script),
  * and apply/undo actions.
  *

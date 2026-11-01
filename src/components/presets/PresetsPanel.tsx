@@ -41,9 +41,9 @@ export const PresetsPanel: React.FC = () => {
 
   return (
     <div className="space-y-3 font-mono">
-      <LiquidGlassCard variant="elevated" title="Presets (winutil-style)">
+      <LiquidGlassCard variant="elevated" title="Presets">
         <p className="text-xs text-slate-300 mb-3">
-          Aplica configuraciones predefinidas sin seleccion manual. Inspirado en ChrisTitusTech/winutil.
+          Aplica configuraciones predefinidas sin seleccion manual.
         </p>
         <div className="space-y-2">
           {presets.map((preset) => (

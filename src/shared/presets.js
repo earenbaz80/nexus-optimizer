@@ -1,5 +1,5 @@
 /**
- * Presets inspired by ChrisTitusTech/winutil.
+ * Presets for applying tweaks in batch.
  * Each preset references tweak IDs from tweaks.js.
  */
 

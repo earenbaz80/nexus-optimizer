@@ -61,9 +61,9 @@ export const TweaksPanel: React.FC = () => {
 
   return (
     <div className="space-y-3 font-mono">
-      <LiquidGlassCard variant="elevated" title="Windows Tweaks (winutil-style)">
+      <LiquidGlassCard variant="elevated" title="Windows Tweaks">
         <p className="text-xs text-slate-300 mb-3">
-          Optimizaciones de registro, servicios y scripts para Windows. Inspirado en ChrisTitusTech/winutil.
+          Optimizaciones de registro, servicios y scripts para Windows.
         </p>
         {categories.map((cat) => (
           <div key={cat} className="mb-4">

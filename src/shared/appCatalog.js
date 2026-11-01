@@ -1,5 +1,5 @@
 /**
- * Application catalog inspired by ChrisTitusTech/winutil.
+ * Application catalog for Windows package management.
  * Each app has: id, name, description, category, wingetId (for winget install).
  */
 
