@@ -11,6 +11,17 @@
     --gray-commander: #aaaaaa;
   }
 
+  /* Light theme overrides */
+  :root[data-theme="light"] {
+    --navy-commander: #003366;
+    --navy-commander-dark: #e8e8f0;
+    --navy-commander-panel: #d0d0e8;
+    --cyan-commander: #003366;
+    --yellow-commander: #cc6600;
+    --white-commander: #1a1a2e;
+    --gray-commander: #555555;
+  }
+
   body {
     font-family: 'Rajdhani', 'Chakra Petch', 'Orbitron', 'Share Tech Mono', sans-serif;
     letter-spacing: 0.03em;
@@ -23,6 +34,68 @@
     color: #ffffff;
     overflow-x: hidden;
   }
+
+  /* Light theme body */
+  :root[data-theme="light"] body {
+    background-color: #e8e8f0;
+    background-image: 
+      radial-gradient(ellipse 90% 60% at 50% 0%, rgba(180, 180, 220, 0.4), transparent 80%),
+      linear-gradient(to bottom, #f0f0f8, #e0e0f0);
+    color: #1a1a2e;
+  }
+}
+
+/* Light theme global overrides for retro terminal aesthetic */
+:root[data-theme="light"] {
+  /* Override common Tailwind color classes via CSS */
+}
+
+/* Light theme: override hardcoded dark backgrounds */
+:root[data-theme="light"] .bg-\[\#000033\],
+:root[data-theme="light"] .bg-\[\#000040\],
+:root[data-theme="light"] .bg-\[\#000022\],
+:root[data-theme="light"] .bg-\[\#000055\],
+:root[data-theme="light"] .bg-\[\#000066\] {
+  background-color: #ffffff !important;
+  border-color: #003366 !important;
+}
+
+:root[data-theme="light"] .text-cyan-300,
+:root[data-theme="light"] .text-cyan-400,
+:root[data-theme="light"] .text-cyan-200 {
+  color: #003366 !important;
+}
+
+:root[data-theme="light"] .text-yellow-300,
+:root[data-theme="light"] .text-yellow-400 {
+  color: #cc6600 !important;
+}
+
+:root[data-theme="light"] .text-white {
+  color: #1a1a2e !important;
+}
+
+:root[data-theme="light"] .text-slate-300,
+:root[data-theme="light"] .text-slate-400,
+:root[data-theme="light"] .text-slate-200 {
+  color: #444466 !important;
+}
+
+:root[data-theme="light"] .border-cyan-400,
+:root[data-theme="light"] .border-cyan-500,
+:root[data-theme="light"] .border-cyan-300 {
+  border-color: #003366 !important;
+}
+
+:root[data-theme="light"] .bg-cyan-500\/20,
+:root[data-theme="light"] .bg-cyan-900 {
+  background-color: rgba(0, 51, 102, 0.1) !important;
+}
+
+:root[data-theme="light"] .bg-yellow-400,
+:root[data-theme="light"] .bg-yellow-300 {
+  background-color: #cc6600 !important;
+  color: #ffffff !important;
 }
 
 /* Electron & Window Dragging / Non-dragging utility classes */
