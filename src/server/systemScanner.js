@@ -157,13 +157,16 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                 const [pkg, ver, sizeKbStr, section] = line.split('@@@');
                 if (!pkg || !ver)
                     return;
+                // Validate package name: Linux package names are [a-z0-9][a-z0-9+.-]+
+                if (!/^[a-z0-9][a-z0-9+.\-]+$/.test(pkg))
+                    return;
                 const sizeKb = parseInt(sizeKbStr, 10) || 1024;
                 apps.push({
                     id: `pkg-${pkg}`,
                     name: pkg,
                     publisher: `Linux Package (${section || 'main'})`,
                     version: ver,
-                    uninstallString: `sudo apt-get remove -y ${pkg}`,
+                    uninstallString: `sudo apt-get remove -y ${pkg}  (ejecutar manualmente en terminal)`,
                     installDate: 'Sistema Linux',
                     sizeMb: Number((sizeKb / 1024).toFixed(1)) || 1.0,
                     isUwp: false,
@@ -577,19 +580,32 @@ export async function executeFixRegistryItem(data) {
         return { success: false, message: 'La limpieza del Registro solo aplica a Windows.' };
     }
     if (!data.key || !isValidRegistryKey(data.key)) {
-        return { success: false, message: 'Clave de Registro inválida o fuera de los hive permitidos.' };
+        return { success: false, message: 'Clave de Registro invalida o fuera de los hive permitidos.' };
     }
     try {
+        // Backup: read current value before deleting
+        let backupInfo = '';
+        try {
+            const { stdout } = await execFileAsync('reg.exe', ['query', data.key, '/v', data.valueName || ''], { timeout: 5000, windowsHide: true });
+            backupInfo = stdout.trim();
+        } catch {
+            // value may not exist or is default; continue
+        }
+        if (backupInfo) {
+            const backupFile = path.join(os.tmpdir(), 'nexus-reg-backup-' + Date.now() + '.txt');
+            fs.writeFileSync(backupFile, 'Key: ' + data.key + '\nValue: ' + (data.valueName || '(Default)') + '\n\n' + backupInfo + '\n', 'utf8');
+        }
+
         if (data.valueName && data.valueName !== '(Default)') {
             if (!isValidRegistryValue(data.valueName)) {
-                return { success: false, message: 'Nombre de valor del Registro inválido.' };
+                return { success: false, message: 'Nombre de valor del Registro invalido.' };
             }
             await execFileAsync('reg.exe', ['delete', data.key, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
         }
         else {
             await execFileAsync('reg.exe', ['delete', data.key, '/f'], { timeout: 10000, windowsHide: true });
         }
-        return { success: true, message: 'Entrada obsoleta del Registro de Windows eliminada.' };
+        return { success: true, message: 'Entrada obsoleta del Registro de Windows eliminada.' + (backupInfo ? ' (backup guardado en %TEMP%)' : '') };
     }
     catch (err) {
         return { success: false, message: `Error al modificar Registro: ${err.message}` };
