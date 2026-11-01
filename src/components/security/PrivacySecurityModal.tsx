@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { 
   ShieldCheck, 
@@ -28,6 +29,8 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
   const [scanning, setScanning] = useState(false);
   const [clipboardWiped, setClipboardWiped] = useState(false);
   const [storagePurged, setStoragePurged] = useState(false);
+
+  const modalRef = useModalA11y(isOpen, onClose);
 
   const securityChecks = [
     { id: 'https', title: 'Cifrado de Protocolo HTTPS', status: window.location.protocol === 'https:' ? 'SECURE' : 'WARNING', detail: 'Conexión SSL/TLS protegida y canales seguros' },
@@ -125,7 +128,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/80 backdrop-blur-sm animate-fadeIn font-mono">
-      <div className="w-full max-w-xl bg-[#000055] border-2 border-emerald-400 text-emerald-300 shadow-[0_0_25px_rgba(0,255,150,0.4)] flex flex-col max-h-[90vh]">
+      <div ref={modalRef} className="w-full max-w-xl bg-[#000055] border-2 border-emerald-400 text-emerald-300 shadow-[0_0_25px_rgba(0,255,150,0.4)] flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="bg-emerald-500 text-black px-3 py-1.5 flex items-center justify-between font-bold text-xs border-b border-emerald-300 shrink-0">
           <div className="flex items-center gap-2">

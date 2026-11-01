@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSystem } from '../../context/SystemContext';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { DosProgressBar } from '../common/DosProgressBar';
 import { Flame, Zap, Cpu, RefreshCw, X, Award, Play, Download } from 'lucide-react';
@@ -13,6 +14,7 @@ interface HardwareBenchmarkModalProps {
 export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ isOpen, onClose }) => {
   const { realReport, t } = useSystem();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const modalRef = useModalA11y(isOpen, onClose);
 
   const [isRunning, setIsRunning] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -179,7 +181,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/80 backdrop-blur-sm font-mono select-none">
-      <div className="w-full max-w-2xl bg-[#000040] border-2 border-yellow-400 p-2 shadow-[0_0_30px_rgba(255,255,85,0.4)] flex flex-col max-h-[88vh]">
+      <div ref={modalRef} className="w-full max-w-2xl bg-[#000040] border-2 border-yellow-400 p-2 shadow-[0_0_30px_rgba(255,255,85,0.4)] flex flex-col max-h-[88vh]">
         {/* Header Ribbon */}
         <div className="bg-yellow-300 text-black px-2 py-1 font-bold text-xs flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">

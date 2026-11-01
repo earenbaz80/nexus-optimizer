@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSystem } from '../../context/SystemContext';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { DosProgressBar } from '../common/DosProgressBar';
 import { 
@@ -25,6 +26,7 @@ interface NetworkSpeedModalProps {
 
 export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, onClose }) => {
   const { realReport, t, soundBeepEnabled } = useSystem();
+  const modalRef = useModalA11y(isOpen, onClose);
   const [testing, setTesting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState<'idle' | 'pingIdle' | 'loadBurst' | 'completed'>('idle');
@@ -194,7 +196,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-2xl bg-[#000040] border-2 border-cyan-400 text-cyan-300 font-mono shadow-[0_0_25px_rgba(0,255,255,0.4)]">
+      <div ref={modalRef} className="w-full max-w-2xl bg-[#000040] border-2 border-cyan-400 text-cyan-300 font-mono shadow-[0_0_25px_rgba(0,255,255,0.4)]">
         {/* Header */}
         <div className="bg-[#00aaaa] text-black px-3 py-1.5 flex items-center justify-between font-bold text-xs border-b border-cyan-300">
           <div className="flex items-center gap-2">

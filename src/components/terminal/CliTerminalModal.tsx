@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { downloadAsciiReport } from '../../utils/reportExporter';
 import { executeRealCommand } from '../../utils/realSystemEngine';
 import { COMMAND_IDS, resolveCommandId } from '../../shared/commandCatalog.js';
@@ -30,6 +31,8 @@ export const CliTerminalModal: React.FC<CliTerminalModalProps> = ({ isOpen, onCl
     flushDnsCache,
     t
   } = useSystem();
+
+  const modalRef = useModalA11y(isOpen, onClose);
 
   const [inputVal, setInputVal] = useState('');
   const [history, setHistory] = useState<CommandLog[]>([
@@ -176,7 +179,7 @@ ESTADO SALUD : ${healthScore}% [${t('cliTermOptimal')}]
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/80 backdrop-blur-sm font-mono select-none">
-      <div className="w-full max-w-3xl bg-[#000040] border-2 border-cyan-400 p-2 shadow-[0_0_30px_rgba(0,255,255,0.4)] flex flex-col max-h-[85vh]">
+      <div ref={modalRef} className="w-full max-w-3xl bg-[#000040] border-2 border-cyan-400 p-2 shadow-[0_0_30px_rgba(0,255,255,0.4)] flex flex-col max-h-[85vh]">
         {/* Header Ribbon */}
         <div className="bg-[#00aaaa] text-black px-2 py-1 font-bold text-xs flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
