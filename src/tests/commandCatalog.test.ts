@@ -29,6 +29,6 @@ describe('commandCatalog', () => {
   it('getCommandById returns command spec', () => {
     const cmd = getCommandById('hostname');
     expect(cmd).not.toBeNull();
-    expect(cmd.id).toBe('hostname');
+    expect(cmd!.id).toBe('hostname');
   });
 });
