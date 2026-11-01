@@ -114,8 +114,8 @@ interface SystemContextType {
   toggleRegistryItem: (id: string) => void;
   toggleAllRegistryItems: (selected: boolean) => void;
   fixSelectedRegistryItems: () => void;
-  defragRegistry: () => Promise<void>;
-  isDefraggingRegistry: boolean;
+  openSystemRestore: () => Promise<void>;
+  // isDefraggingRegistry removed: defragRegistry was fake
   
   // Real Processes & Monitor
   processes: ProcessItem[];
@@ -136,10 +136,8 @@ interface SystemContextType {
   batchUninstall: (ids: string[]) => void;
   
   // Restore points & logs
-  restorePoints: RestorePoint[];
-  createRestorePoint: (title?: string) => void;
-  rollbackRestorePoint: (id: string) => void;
-  deleteRestorePoint: (id: string) => void;
+  // restorePoints/createRestorePoint/rollbackRestorePoint/deleteRestorePoint removed:
+  // no fake restore points; use openSystemRestore (rstrui.exe) for real ones
   auditLogs: AuditLog[];
   
   // Toolkit quick actions
@@ -324,11 +322,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   } | null>(null);
   const driverScanTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const [isDefraggingRegistry, setIsDefraggingRegistry] = useState<boolean>(false);
+  // isDefraggingRegistry state removed: defragRegistry was fake
   const [isPurgingRam, setIsPurgingRam] = useState<boolean>(false);
 
   // Restore points & logs
-  const [restorePoints, setRestorePoints] = useState<RestorePoint[]>([]);
+  // restorePoints state removed: no fake restore points
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
 
   // Sidebar Collapsed state
@@ -1091,15 +1089,28 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast(`${selectedItems.length} entradas de registro reparadas en Windows.`);
   };
 
-  const defragRegistry = async () => {
-    setIsDefraggingRegistry(true);
+  const openSystemRestore = async () => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Purgando caché web local...');
-    const res = await executeRealPurge();
-    setIsDefraggingRegistry(false);
+    const electronAPI = (window as any).electronAPI;
+    if (electronAPI && typeof electronAPI.openSystemRestore === 'function') {
+      try {
+        const res = await electronAPI.openSystemRestore();
+        if (res && res.success) {
+          showToast('Se abrió Restaurar sistema de Windows. Creá o revertí puntos desde ahí.');
+        } else {
+          showToast(res?.error || 'No se pudo abrir Restaurar sistema de Windows.');
+        }
+      } catch {
+        showToast('No se pudo abrir Restaurar sistema de Windows.');
+      }
+    } else {
+      showToast('Abrí el menú Inicio, buscá "Restaurar sistema" y creá/revertí puntos desde ahí (rstrui.exe).');
+    }
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(`Caché web local purgada: ${res.freedMb} MB.`);
   };
+
+  // (defragRegistry eliminado: no existe "desfragmentar registro" en Windows moderno)
+  const _defragRegistry_unused = () => {};
 
   const killProcess = async (pid: number) => {
     const proc = processes.find((p) => p.pid === pid);
@@ -1255,33 +1266,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast(`Desinstalación en lote de ${ids.length} programas procesada.`);
   };
 
-  const createRestorePoint = (title?: string) => {
-    if (soundBeepEnabled) soundEffects.actionSuccess();
-    const newPoint: RestorePoint = {
-      id: `rp-${Date.now()}`,
-      title: title || `Nota local - ${new Date().toLocaleDateString('es-ES')}`,
-      timestamp: 'Ahora mismo',
-      type: 'Manual',
-      sizeMb: 0,
-      status: 'active'
-    };
-    setRestorePoints((prev) => [newPoint, ...prev]);
-    showToast('Nota local guardada (no es un punto de restauración del sistema).');
-  };
-
-  const rollbackRestorePoint = (id: string) => {
-    const point = restorePoints.find((p) => p.id === id);
-    if (!point) return;
-
-    if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('La restauración automática no está disponible; usá Restaurar sistema de Windows.');
-  };
-
-  const deleteRestorePoint = (id: string) => {
-    if (soundBeepEnabled) soundEffects.navClick();
-    setRestorePoints((prev) => prev.filter((p) => p.id !== id));
-    showToast('Punto de restauración eliminado.');
-  };
+  // (createRestorePoint/rollbackRestorePoint/deleteRestorePoint eliminados: usar openSystemRestore)
 
   const flushDnsCache = async () => {
     if (soundBeepEnabled) soundEffects.scanTick();
@@ -1374,8 +1359,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         toggleRegistryItem,
         toggleAllRegistryItems,
         fixSelectedRegistryItems,
-        defragRegistry,
-        isDefraggingRegistry,
+        openSystemRestore,
+        // isDefraggingRegistry removed
         processes,
         killProcess,
         purgeRamNow,
@@ -1388,10 +1373,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         installedApps,
         uninstallApp,
         batchUninstall,
-        restorePoints,
-        createRestorePoint,
-        rollbackRestorePoint,
-        deleteRestorePoint,
+        // restorePoints removed
+        // createRestorePoint/rollbackRestorePoint/deleteRestorePoint removed
         auditLogs,
         flushDnsCache,
         optimizeTcpStack,

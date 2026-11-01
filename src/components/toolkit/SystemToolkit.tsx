@@ -9,9 +9,6 @@ import {
   Wrench, 
   Wifi, 
   ShieldCheck, 
-  RotateCcw, 
-  Plus, 
-  Trash2, 
   FileText, 
   Sparkles,
   Search,
@@ -24,17 +21,13 @@ export const SystemToolkit: React.FC = () => {
     flushDnsCache,
     optimizeTcpStack,
     toolkitStatusMessage,
-    restorePoints,
-    createRestorePoint,
-    rollbackRestorePoint,
-    deleteRestorePoint,
+    openSystemRestore,
     auditLogs,
     showToast,
     t
   } = useSystem();
 
-  const [restorePointTitle, setRestorePointTitle] = useState('');
-  const [showNewRestoreModal, setShowNewRestoreModal] = useState(false);
+  // restore point state removed (no fake restore points)
   const [isBatteryModalOpen, setIsBatteryModalOpen] = useState(false);
   const [logFilter, setLogFilter] = useState<string>('all');
   const [logSearch, setLogSearch] = useState('');
@@ -47,12 +40,7 @@ export const SystemToolkit: React.FC = () => {
     return matchesCategory && matchesSearch;
   });
 
-  const handleCreateRestore = (e: React.FormEvent) => {
-    e.preventDefault();
-    createRestorePoint(restorePointTitle.trim() || undefined);
-    setRestorePointTitle('');
-    setShowNewRestoreModal(false);
-  };
+  // handleCreateRestore removed: no fake restore points
 
   return (
     <div className="space-y-2.5 font-mono">
@@ -167,7 +155,7 @@ export const SystemToolkit: React.FC = () => {
       {/* OS Native Script Generator (.ps1, .bat, .sh) */}
       <NativeScriptGenerator />
 
-      {/* System Restore Points Manager */}
+      {/* System Restore (honest: opens Windows System Restore UI) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
@@ -176,90 +164,21 @@ export const SystemToolkit: React.FC = () => {
               {t('restore_points_title')}
             </h3>
           </div>
+        </div>
 
+        <LiquidGlassCard className="p-4 space-y-2">
+          <p className="text-xs text-slate-300">
+            Los puntos de restauracion reales se gestionan desde Restaurar sistema de Windows.
+            Nexus Optimizer no crea puntos fake; usa el boton para abrir la herramienta oficial.
+          </p>
           <button
-            onClick={() => setShowNewRestoreModal(true)}
-            className="px-3 py-1.5 rounded bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-all"
+            onClick={openSystemRestore}
+            className="px-3 py-1.5 rounded bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-all"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t('create_restore_btn')}</span>
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Abrir Restaurar sistema de Windows</span>
           </button>
-        </div>
-
-        {/* Modal if open */}
-        {showNewRestoreModal && (
-          <LiquidGlassCard variant="elevated" className="p-4 border-cyan-400/50">
-            <form onSubmit={handleCreateRestore} className="space-y-3">
-              <h4 className="text-xs font-bold text-white">{t('create_restore_btn')}</h4>
-              <input
-                type="text"
-                placeholder="Snapshot title / description..."
-                value={restorePointTitle}
-                onChange={(e) => setRestorePointTitle(e.target.value)}
-                className="w-full bg-[#071330] border border-cyan-500/30 rounded px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
-                autoFocus
-              />
-              <div className="flex justify-end gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setShowNewRestoreModal(false)}
-                  className="px-3 py-1.5 rounded bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
-                >
-                  {t('btn_cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded bg-cyan-500 text-slate-950 font-bold hover:bg-cyan-400 cursor-pointer"
-                >
-                  {t('btn_save_snapshot')}
-                </button>
-              </div>
-            </form>
-          </LiquidGlassCard>
-        )}
-
-        <div className="space-y-2.5">
-          {restorePoints.map((point) => {
-            const isRestoring = point.status === 'restoring';
-            return (
-              <LiquidGlassCard key={point.id} className="p-3.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-white">{point.title}</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-cyan-500/20">
-                        {point.type}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3 text-[11px] text-slate-400 font-mono">
-                      <span>{point.timestamp}</span>
-                      <span>·</span>
-                      <span>{point.sizeMb} MB</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    <button
-                      onClick={() => rollbackRestorePoint(point.id)}
-                      disabled={isRestoring}
-                      className="px-3 py-1.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500 hover:text-slate-950 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                    >
-                      <RotateCcw className={`w-3.5 h-3.5 ${isRestoring ? 'animate-spin' : ''}`} />
-                      <span>{isRestoring ? t('btn_restoring') : t('btn_rollback')}</span>
-                    </button>
-                    <button
-                      onClick={() => deleteRestorePoint(point.id)}
-                      className="p-1.5 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                      title={t('title_delete_snapshot')}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </LiquidGlassCard>
-            );
-          })}
-        </div>
+        </LiquidGlassCard>
       </div>
 
       {/* Audit Logs & Action History */}

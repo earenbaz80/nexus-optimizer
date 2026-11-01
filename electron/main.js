@@ -254,6 +254,19 @@ ipcMain.handle('system:scan-drivers', async () => {
   return await executeScanDrivers();
 });
 
+ipcMain.handle('system:open-system-restore', async () => {
+  try {
+    if (process.platform === 'win32') {
+      const { execFile } = require('child_process');
+      execFile('rstrui.exe', [], { windowsHide: false });
+      return { success: true };
+    }
+    return { success: false, error: 'Solo disponible en Windows.' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
 app.whenReady().then(() => {
   createWindow();
 

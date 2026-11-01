@@ -27,4 +27,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
   flushDns: () => ipcRenderer.invoke('system:flush-dns'),
   tuneTcp: () => ipcRenderer.invoke('system:tune-tcp'),
   scanDriversNative: () => ipcRenderer.invoke('system:scan-drivers'),
+  openSystemRestore: () => ipcRenderer.invoke('system:open-system-restore'),
 });

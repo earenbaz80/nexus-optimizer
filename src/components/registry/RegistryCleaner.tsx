@@ -6,7 +6,6 @@ import {
   Database, 
   CheckCircle2, 
   Sparkles, 
-  RefreshCw, 
   Search
 } from 'lucide-react';
 
@@ -16,8 +15,6 @@ export const RegistryCleaner: React.FC = () => {
     toggleRegistryItem,
     toggleAllRegistryItems,
     fixSelectedRegistryItems,
-    defragRegistry,
-    isDefraggingRegistry,
     t
   } = useSystem();
 
@@ -62,15 +59,6 @@ export const RegistryCleaner: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              onClick={defragRegistry}
-              disabled={isDefraggingRegistry}
-              className="px-2.5 py-1 min-h-[34px] bg-[#000080] border border-cyan-400 text-cyan-300 hover:bg-cyan-900 font-bold text-xs flex items-center gap-1 cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isDefraggingRegistry ? 'animate-spin' : ''}`} />
-              <span>{t('defrag_registry_btn')}</span>
-            </button>
-
             <button
               onClick={fixSelectedRegistryItems}
               disabled={selectedUnfixedCount === 0}
