@@ -159,7 +159,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
         loadedPings.push(Math.max(avgIdle, Math.min(300, latency + Math.round(calculatedJitter * 0.8))));
       } catch {
         const fallback = await measureRealPing();
-        loadedPings.push(Math.max(avgIdle, fallback.latencyMs));
+        loadedPings.push(Math.max(avgIdle, fallback.latencyMs ?? 0));
       }
       setLatencyHistory([...idlePings, ...loadedPings]);
       setProgress(50 + i * 8);

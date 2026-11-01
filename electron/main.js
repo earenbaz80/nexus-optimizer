@@ -278,6 +278,19 @@ ipcMain.handle('system:open-external', async (event, url) => {
 });
 
 app.whenReady().then(() => {
+  // CSP for Electron (defense in depth)
+  const { session } = require('electron');
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [
+          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:*"
+        ]
+      }
+    });
+  });
+
   createWindow();
 
   app.on('activate', () => {

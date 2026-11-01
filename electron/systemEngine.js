@@ -19,21 +19,6 @@ const platform = os.platform();
 const isWindows = platform === 'win32';
 const isLinux = platform === 'linux';
 
-async function runPowerShell(command) {
-  if (!isWindows) return '';
-  try {
-    const encodedCommand = Buffer.from(command, 'utf16le').toString('base64');
-    const { stdout } = await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encodedCommand}`, {
-      maxBuffer: 1024 * 1024 * 10,
-      timeout: 15000
-    });
-    return stdout.trim();
-  } catch (err) {
-    console.warn('PowerShell execution warning:', err.message || err);
-    return err.stdout || '';
-  }
-}
-
 /* Hardware details — re-exported from shared hardwareEngine module.
    No fabricated fallbacks (Intel HD 620 / 1GB / DDR4 / allFlagsCount:64). */
 

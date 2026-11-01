@@ -560,7 +560,7 @@ export async function fetchRealHostDisks(): Promise<RealDiskPartition[]> {
 /**
  * Execute real ping latency test against backend endpoint
  */
-export async function measureRealPing(): Promise<{ latencyMs: number; jitterMs: number }> {
+export async function measureRealPing(): Promise<{ latencyMs: number | null; jitterMs: number }> {
   const t0 = performance.now();
   try {
     await apiFetch('/api/system/ping?t=' + Date.now(), { cache: 'no-store' });
@@ -568,7 +568,8 @@ export async function measureRealPing(): Promise<{ latencyMs: number; jitterMs: 
     const latencyMs = Math.round(t1 - t0);
     return { latencyMs, jitterMs: 0 };
   } catch {
-    return { latencyMs: 0, jitterMs: 0 };
+    // No fake 15ms; report null so UI can show "sin conexion"
+    return { latencyMs: null, jitterMs: 0 };
   }
 }
 

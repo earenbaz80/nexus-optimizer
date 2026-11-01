@@ -283,6 +283,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [soundBeepEnabled]);
 
   const [healthScore, setHealthScore] = useState<number>(85);
+
   const [lastOptimizationDate, setLastOptimizationDate] = useState<string>('Hoy (En tiempo real)');
   const [totalSpaceFreedMb, setTotalSpaceFreedMb] = useState<number>(0);
   const [totalIssuesRepaired, setTotalIssuesRepaired] = useState<number>(0);
@@ -399,6 +400,20 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [realReport, setRealReport] = useState<FullSystemReport | null>(null);
   const [hostInfo, setHostInfo] = useState<RealHostInfo | null>(null);
+
+  // Recompute health score from real data (no hardcoded 98)
+  useEffect(() => {
+    const unfixedRegistry = registryItems.filter((i) => !i.isFixed).length;
+    const enabledStartup = startupItems.filter((i) => i.enabled).length;
+    let score = 100;
+    score -= unfixedRegistry * 2;
+    score -= enabledStartup * 1;
+    if (hostInfo && typeof hostInfo.cpuTemp === 'number' && hostInfo.cpuTemp > 80) {
+      score -= 5;
+    }
+    score = Math.max(0, Math.min(100, score));
+    setHealthScore(score);
+  }, [registryItems, startupItems, hostInfo]);
   const [isInspectingHardware, setIsInspectingHardware] = useState<boolean>(true);
 
   // Telemetry state
@@ -507,7 +522,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       // Update scan categories with actual live measurements
-      setScanCategories(buildRealCategories(audit, pingResult.latencyMs, report, host));
+      setScanCategories(buildRealCategories(audit, pingResult.latencyMs ?? 0, report, host));
 
       // Build 100% Real Drivers list
       const combinedDrivers: DriverItem[] = [...hostDrivers];
@@ -744,7 +759,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               cpu: cpuLoad,
               ram: ramPct,
               disk: Math.round(diskTotalMbps),
-              net: pingRes?.latencyMs || 15
+              net: pingRes?.latencyMs ?? null
             }
           ].map((pt, idx) => {
             const secondsAgo = Math.round((29 - idx) * 2);
@@ -780,7 +795,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const nextCpuHistory = [...prev.history.cpu.slice(1), cpuLoad];
           const nextRamHistory = [...prev.history.ram.slice(1), ramPct];
           const nextDiskHistory = [...prev.history.disk.slice(1), Math.round(diskTotalMbps)];
-          const nextNetHistory = [...prev.history.net.slice(1), pingRes?.latencyMs || 15];
+          const nextNetHistory = [...prev.history.net.slice(1), pingRes?.latencyMs ?? 0];
 
           return {
             ...prev,
@@ -809,7 +824,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       } catch (err) {
         console.warn('Telemetry poll error:', err);
       }
-    }, 1000);
+    }, 5000);
 
     return () => {
       isCancelled = true;

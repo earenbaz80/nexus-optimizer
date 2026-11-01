@@ -132,7 +132,7 @@ export interface TelemetryPoint {
   cpu: number;
   ram: number;
   disk: number;
-  net: number;
+  net: number | null;
 }
 
 export interface RealCpuDetailed {

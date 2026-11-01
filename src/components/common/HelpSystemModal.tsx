@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { 
   HelpCircle, 
   X, 
@@ -35,6 +36,8 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
   const { t } = useSystem();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTopicId, setSelectedTopicId] = useState<string>('shortcuts');
+
+  const modalRef = useModalA11y(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -148,7 +151,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-5 font-mono select-none">
-      <div className="w-full max-w-4xl bg-[#000080] border-2 border-cyan-400 text-white shadow-[0_0_30px_rgba(0,255,255,0.4)] flex flex-col max-h-[90vh]">
+      <div ref={modalRef} className="w-full max-w-4xl bg-[#000080] border-2 border-cyan-400 text-white shadow-[0_0_30px_rgba(0,255,255,0.4)] flex flex-col max-h-[90vh]">
         
         {/* Header Ribbon */}
         <div className="bg-[#00aaaa] text-black px-3 py-1.5 font-bold text-xs flex items-center justify-between border-b-2 border-cyan-300">
