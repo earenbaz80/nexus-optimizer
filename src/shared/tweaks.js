@@ -162,27 +162,6 @@ export const TWEAKS = [
     ],
   },
   {
-    id: 'wu-disable-auto-update',
-    name: 'Windows Update - Disable Auto Update',
-    description: 'Disables automatic Windows updates (requires manual check).',
-    category: TWEAK_CATEGORIES.ADVANCED,
-    type: 'registry',
-    entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU', name: 'AUOptions', value: '1', type: 'DWord' },
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU', name: 'NoAutoUpdate', value: '1', type: 'DWord' },
-    ],
-  },
-  {
-    id: 'wu-disable-driver-updates',
-    name: 'Windows Update - Disable Driver Updates',
-    description: 'Prevents Windows Update from installing driver updates.',
-    category: TWEAK_CATEGORIES.ADVANCED,
-    type: 'registry',
-    entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate', name: 'ExcludeWUDriversInQualityUpdate', value: '1', type: 'DWord' },
-    ],
-  },
-  {
     id: 'file-extensions-show',
     name: 'File Extensions - Show in Explorer',
     description: 'Shows .file extensions in Explorer (.exe, .png, etc.).',
@@ -267,87 +246,6 @@ export const TWEAKS = [
       { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', name: 'PublishUserActivities', value: '0', type: 'DWord' },
       { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', name: 'UploadUserActivities', value: '0', type: 'DWord' },
     ],
-  },
-  {
-    id: 'consumer-features-disable',
-    name: 'Consumer Features - Disable',
-    description: 'Stops promoted app installs and reduces app suggestions from Microsoft Store.',
-    category: TWEAK_CATEGORIES.ESSENTIAL,
-    type: 'registry',
-    entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent', name: 'DisableWindowsConsumerFeatures', value: '1', type: 'DWord' },
-    ],
-  },
-  {
-    id: 'delivery-optimization-disable',
-    name: 'Delivery Optimization - Disable',
-    description: 'Stops Windows from using your bandwidth to upload updates to other PCs.',
-    category: TWEAK_CATEGORIES.ESSENTIAL,
-    type: 'registry',
-    entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization', name: 'DODownloadMode', value: '0', type: 'DWord' },
-    ],
-  },
-  {
-    id: 'background-apps-disable',
-    name: 'Background Apps - Disable',
-    description: 'Disables Microsoft Store apps from running in the background.',
-    category: TWEAK_CATEGORIES.ADVANCED,
-    type: 'registry',
-    entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications', name: 'GlobalUserDisabled', value: '1', type: 'DWord' },
-    ],
-  },
-  {
-    id: 'storage-sense-disable',
-    name: 'Storage Sense - Disable',
-    description: 'Disables automatic deletion of temp files by Storage Sense.',
-    category: TWEAK_CATEGORIES.ADVANCED,
-    type: 'registry',
-    entries: [
-      { path: 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy', name: '01', value: '0', type: 'DWord' },
-    ],
-  },
-  {
-    id: 'right-click-menu-classic',
-    name: 'Right-Click Menu - Classic (Windows 11)',
-    description: 'Restores the classic context menu when right-clicking in File Explorer.',
-    category: TWEAK_CATEGORIES.CUSTOMIZE,
-    type: 'script',
-    applyScript: 'New-Item -Path "HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}" -Name InprocServer32 -Value "" -Force; Stop-Process -Name explorer -Force',
-    undoScript: 'Remove-Item -Path "HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}" -Recurse -Force',
-  },
-  {
-    id: 'file-extensions-show',
-    name: 'File Extensions - Show in Explorer',
-    description: 'Shows .file extensions in Explorer (.exe, .png, etc.).',
-    category: TWEAK_CATEGORIES.CUSTOMIZE,
-    type: 'registry',
-    entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', name: 'HideFileExt', value: '0', type: 'DWord' },
-    ],
-  },
-  {
-    id: 'end-task-taskbar',
-    name: 'End Task With Right Click - Enable',
-    description: 'Enables option to end task when right-clicking a program in the taskbar.',
-    category: TWEAK_CATEGORIES.CUSTOMIZE,
-    type: 'registry',
-    entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings', name: 'TaskbarEndTask', value: '1', type: 'DWord' },
-    ],
-  },
-  {
-    id: 'dark-mode-windows',
-    name: 'Dark Theme for Windows',
-    description: 'Enables dark mode for system and applications.',
-    category: TWEAK_CATEGORIES.CUSTOMIZE,
-    type: 'registry',
-    entries: [
-      { path: 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', name: 'AppsUseLightTheme', value: '0', type: 'DWord' },
-      { path: 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', name: 'SystemUsesLightTheme', value: '0', type: 'DWord' },
-    ],
-    invokeScript: 'Invoke-WinUtilExplorerUpdate',
   },
   {
     id: 'disk-cleanup',

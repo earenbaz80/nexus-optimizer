@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 const PKG_RE = /^[a-z0-9][a-z0-9+.\-]+$/;
-const UWP_RE = /^[A-Za-z0-9._-]{1,128}$/;
+const UWP_RE = /^[A-Za-z0-9._+-]{1,128}$/;
 const REG_KEY_RE = /^(HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE|HKCU|HKLM)\\[A-Za-z0-9 _\-.\\{}(),+%#@]{1,512}$/;
 
 describe('Linux package name validation', () => {

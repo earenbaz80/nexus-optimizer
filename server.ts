@@ -792,7 +792,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
   // Apps: install via winget
   app.post('/api/system/apps/install', async (req, res) => {
     const { wingetId } = req.body || {};
-    if (!wingetId || typeof wingetId !== 'string' || !/^[A-Za-z0-9._-]+$/.test(wingetId)) {
+    if (!wingetId || typeof wingetId !== 'string' || !/^[A-Za-z0-9._+-]+$/.test(wingetId)) {
       return res.status(400).json({ success: false, message: 'WingetId inválido.' });
     }
     if (process.platform !== 'win32') {
