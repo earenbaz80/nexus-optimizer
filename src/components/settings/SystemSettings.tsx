@@ -17,6 +17,8 @@ export const SystemSettings: React.FC = () => {
     showToast,
     soundBeepEnabled,
     setSoundBeepEnabled,
+    theme,
+    setTheme,
     language,
     setLanguage,
     t,
@@ -146,6 +148,25 @@ export const SystemSettings: React.FC = () => {
               onChange={(e) => setSoundBeepEnabled(e.target.checked)}
               className="w-4 h-4 accent-cyan-400 cursor-pointer"
             />
+          </div>
+
+          {/* Theme Toggle */}
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+                <Monitor className="w-3.5 h-3.5 text-cyan-300" />
+                <span>Tema (Oscuro/Claro)</span>
+              </h4>
+              <p className="text-[10px] text-slate-300">
+                Alternar entre tema oscuro y claro.
+              </p>
+            </div>
+            <button
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              className="px-3 py-1.5 rounded bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 text-xs font-semibold cursor-pointer"
+            >
+              {theme === 'dark' ? 'Oscuro' : 'Claro'}
+            </button>
           </div>
 
           {/* CRT Screen Filter Toggle */}
