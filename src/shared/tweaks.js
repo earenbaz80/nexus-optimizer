@@ -201,6 +201,151 @@ export const TWEAKS = [
       { path: 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', name: 'SystemUsesLightTheme', value: '0', type: 'DWord' },
     ],
   },
+  // === PRIVACY & TELEMETRY (additional) ===
+  {
+    id: 'recall-disable',
+    name: 'Windows Recall - Disable',
+    description: 'Disables Windows Recall (AI screenshot feature).',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI', name: 'DisableAIFeatures', value: '1', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'copilot-disable',
+    name: 'Copilot - Disable',
+    description: 'Disables Windows Copilot AI assistant.',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot', name: 'TurnOffWindowsCopilot', value: '1', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'gamebar-disable',
+    name: 'Xbox Game Bar - Disable',
+    description: 'Disables Xbox Game Bar overlay.',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', name: 'AppCaptureEnabled', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\GameBar', name: 'UseNexusForGameBarEnabled', value: '0', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'spotlight-disable',
+    name: 'Windows Spotlight - Disable',
+    description: 'Disables Windows Spotlight on lock screen.',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\CloudContent', name: 'DisableWindowsSpotlightFeatures', value: '1', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'lockscreen-ads-disable',
+    name: 'Lock Screen Ads - Disable',
+    description: 'Disables ads and tips on lock screen.',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'RotatingLockScreenEnabled', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'SubscribedContent-338387Enabled', value: '0', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'suggested-apps-disable',
+    name: 'Suggested Apps - Disable',
+    description: 'Disables suggested apps in Start menu.',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'SystemPaneSuggestionsEnabled', value: '0', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'bing-search-disable',
+    name: 'Bing Search - Disable',
+    description: 'Disables Bing search in Start menu.',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search', name: 'BingSearchEnabled', value: '0', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'inking-typing-disable',
+    name: 'Inking & Typing - Disable',
+    description: 'Disables inking and typing personalization.',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKCU:\\Software\\Microsoft\\InputPersonalization', name: 'RestrictImplicitInkCollection', value: '1', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\InputPersonalization', name: 'RestrictImplicitTextCollection', value: '1', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'tailored-experiences-disable',
+    name: 'Tailored Experiences - Disable',
+    description: 'Disables tailored experiences with diagnostic data.',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy', name: 'TailoredExperiencesWithDiagnosticDataEnabled', value: '0', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'error-reporting-disable',
+    name: 'Error Reporting - Disable',
+    description: 'Disables Windows Error Reporting.',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting', name: 'Disabled', value: '1', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'ceip-disable',
+    name: 'Customer Experience Improvement Program - Disable',
+    description: 'Disables CEIP (Customer Experience Improvement Program).',
+    category: TWEAK_CATEGORIES.ESSENTIAL,
+    type: 'registry',
+    entries: [
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\SQMClient\\Windows', name: 'CEIPEnable', value: '0', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'sync-settings-disable',
+    name: 'Settings Sync - Disable',
+    description: 'Disables sync of settings across devices.',
+    category: TWEAK_CATEGORIES.ADVANCED,
+    type: 'registry',
+    entries: [
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\SettingSync', name: 'SyncPolicy', value: '5', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'edge-telemetry-disable',
+    name: 'Edge Telemetry - Disable',
+    description: 'Disables telemetry and data collection in Microsoft Edge.',
+    category: TWEAK_CATEGORIES.ADVANCED,
+    type: 'registry',
+    entries: [
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge', name: 'MetricsReportingEnabled', value: '0', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge', name: 'SendSiteInfoToImproveServices', value: '0', type: 'DWord' },
+    ],
+  },
+  {
+    id: 'chrome-telemetry-disable',
+    name: 'Chrome Telemetry - Disable',
+    description: 'Disables telemetry and data collection in Google Chrome.',
+    category: TWEAK_CATEGORIES.ADVANCED,
+    type: 'registry',
+    entries: [
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Google\\Chrome', name: 'MetricsReportingEnabled', value: '0', type: 'DWord' },
+    ],
+  },
   {
     id: 'telemetry-disable',
     name: 'Telemetry - Disable',

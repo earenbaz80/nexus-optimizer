@@ -299,39 +299,15 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch { /* ignore */ }
   }, [theme]);
 
-  // Backup/restore of configuration (#backup)
-  const exportConfig = useCallback(() => {
-    try {
-      const config = {
-        theme,
-        soundBeepEnabled,
-        optimizationHistory: JSON.parse(localStorage.getItem('nexus_optimization_history') || '[]'),
-        exportedAt: new Date().toISOString(),
-      };
-      const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'nexus-optimizer-config.json';
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Configuración exportada.');
-    } catch {
-      showToast('Error exportando configuración.');
-    }
-  }, [theme, soundBeepEnabled, showToast]);
 
-  const importConfig = useCallback(async (file: File) => {
-    try {
-      const text = await file.text();
-      const config = JSON.parse(text);
-      if (config.theme) setTheme(config.theme);
-      if (typeof config.soundBeepEnabled === 'boolean') setSoundBeepEnabled(config.soundBeepEnabled);
-      showToast('Configuración importada.');
-    } catch {
-      showToast('Error importando configuración.');
-    }
-  }, [setTheme, setSoundBeepEnabled, showToast]);
+
+  // (exportConfig/importConfig moved below)
+
+
+
+
+
+
 
 
   const setSoundBeepEnabled = useCallback((enabled: boolean) => {
@@ -456,6 +432,40 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 4000);
   }, []);
+
+  // Backup/restore of configuration (#backup)
+  const exportConfig = useCallback(() => {
+    try {
+      const config = {
+        theme,
+        soundBeepEnabled,
+        optimizationHistory: JSON.parse(localStorage.getItem('nexus_optimization_history') || '[]'),
+        exportedAt: new Date().toISOString(),
+      };
+      const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'nexus-optimizer-config.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Configuración exportada.');
+    } catch {
+      showToast('Error exportando configuración.');
+    }
+  }, [theme, soundBeepEnabled, showToast]);
+
+  const importConfig = useCallback(async (file: File) => {
+    try {
+      const text = await file.text();
+      const config = JSON.parse(text);
+      if (config.theme) setTheme(config.theme);
+      if (typeof config.soundBeepEnabled === 'boolean') setSoundBeepEnabled(config.soundBeepEnabled);
+      showToast('Configuración importada.');
+    } catch {
+      showToast('Error importando configuración.');
+    }
+  }, [setTheme, setSoundBeepEnabled, showToast]);
 
   // CRT Theme Switcher
   const [crtTheme, setCrtTheme] = useState<'commander' | 'green' | 'amber' | 'cyber'>('commander');
