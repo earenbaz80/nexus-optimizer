@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { useModalA11y } from '../../hooks/useModalA11y';
+
+interface BatteryManager {
+  level: number;
+  charging: boolean;
+  chargingTime: number;
+  dischargingTime: number;
+  addEventListener: (type: string, listener: () => void) => void;
+  removeEventListener: (type: string, listener: () => void) => void;
+}
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { 
   Battery, 
@@ -41,7 +50,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
     const setupBattery = async () => {
       try {
         if ('getBattery' in navigator) {
-          const getBattery = (navigator as { getBattery?: () => Promise<any> }).getBattery;
+          const getBattery = (navigator as { getBattery?: () => Promise<BatteryManager> }).getBattery;
           if (!getBattery) return;
           const battery = await getBattery();
           if (cancelled) return;
