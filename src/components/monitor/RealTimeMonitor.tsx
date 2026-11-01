@@ -158,7 +158,11 @@ export const RealTimeMonitor: React.FC = () => {
       cpu: cpuVal,
       ram: telemetry.history.ram[idx] ?? telemetry.ramPercentage,
       disk: telemetry.history.disk[idx] ?? 0,
-      net: telemetry.history.net[idx] ?? 0
+      net: telemetry.history.net[idx] ?? 0,
+      diskRead: telemetry.diskReadMbps ?? 0,
+      diskWrite: telemetry.diskWriteMbps ?? 0,
+      netDown: telemetry.netDownMbps ?? 0,
+      netUp: telemetry.netUpMbps ?? 0
     };
   });
 

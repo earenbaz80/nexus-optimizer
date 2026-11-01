@@ -173,6 +173,10 @@ export interface TelemetryPoint {
   ram: number;
   disk: number;
   net: number | null;
+  diskRead?: number;
+  diskWrite?: number;
+  netDown?: number;
+  netUp?: number;
 }
 
 export interface RealCpuDetailed {
