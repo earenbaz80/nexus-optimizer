@@ -201,7 +201,7 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: st
         }
       }
       details.push(`Cachés de almacenamiento web purgadas: ${deletedCachesCount} contenedores.`);
-    } catch (err: any) {
+    } catch (err) {
       console.warn('Error clearing caches:', err);
     }
   }
@@ -445,8 +445,8 @@ export async function executeRealUninstallApp(appData: any): Promise<{ success: 
   if (typeof window !== 'undefined' && window.electronAPI?.uninstallApp) {
     try {
       return await window.electronAPI.uninstallApp(appData);
-    } catch (err: any) {
-      return { success: false, message: err.message };
+    } catch (err) {
+      return { success: false, message: (err as Error).message };
     }
   }
 
@@ -457,8 +457,8 @@ export async function executeRealUninstallApp(appData: any): Promise<{ success: 
       body: JSON.stringify(appData)
     });
     return await res.json();
-  } catch (err: any) {
-    return { success: false, message: `Error de conexión: ${err.message}` };
+  } catch (err) {
+    return { success: false, message: `Error de conexión: ${(err as Error).message}` };
   }
 }
 
@@ -469,8 +469,8 @@ export async function executeRealFixRegistry(registryData: any): Promise<{ succe
   if (typeof window !== 'undefined' && window.electronAPI?.fixRegistryItem) {
     try {
       return await window.electronAPI.fixRegistryItem(registryData);
-    } catch (err: any) {
-      return { success: false, message: err.message };
+    } catch (err) {
+      return { success: false, message: (err as Error).message };
     }
   }
 
@@ -481,8 +481,8 @@ export async function executeRealFixRegistry(registryData: any): Promise<{ succe
       body: JSON.stringify(registryData)
     });
     return await res.json();
-  } catch (err: any) {
-    return { success: false, message: `Error de conexión: ${err.message}` };
+  } catch (err) {
+    return { success: false, message: `Error de conexión: ${(err as Error).message}` };
   }
 }
 
@@ -493,8 +493,8 @@ export async function executeRealToggleStartup(startupData: any): Promise<{ succ
   if (typeof window !== 'undefined' && window.electronAPI?.toggleStartupItem) {
     try {
       return await window.electronAPI.toggleStartupItem(startupData);
-    } catch (err: any) {
-      return { success: false, message: err.message };
+    } catch (err) {
+      return { success: false, message: (err as Error).message };
     }
   }
 
@@ -505,8 +505,8 @@ export async function executeRealToggleStartup(startupData: any): Promise<{ succ
       body: JSON.stringify(startupData)
     });
     return await res.json();
-  } catch (err: any) {
-    return { success: false, message: `Error de conexión: ${err.message}` };
+  } catch (err) {
+    return { success: false, message: `Error de conexión: ${(err as Error).message}` };
   }
 }
 
@@ -517,8 +517,8 @@ export async function executeRealSystemClean(targets: string[] = []): Promise<{ 
   if (typeof window !== 'undefined' && window.electronAPI?.runSystemClean) {
     try {
       return await window.electronAPI.runSystemClean(targets);
-    } catch (err: any) {
-      return { success: false, freedMb: 0, details: [err.message] };
+    } catch (err) {
+      return { success: false, freedMb: 0, details: [(err as Error).message] };
     }
   }
 
@@ -529,8 +529,8 @@ export async function executeRealSystemClean(targets: string[] = []): Promise<{ 
       body: JSON.stringify({ targets })
     });
     return await res.json();
-  } catch (err: any) {
-    return { success: false, freedMb: 0, details: [`Error: ${err.message}`] };
+  } catch (err) {
+    return { success: false, freedMb: 0, details: [`Error: ${(err as Error).message}`] };
   }
 }
 
@@ -601,8 +601,8 @@ export async function executeRealCommand(commandId: string): Promise<string> {
     try {
       const output = await window.electronAPI.runCommand(commandId);
       return output || '[Comando ejecutado sin salida]';
-    } catch (err: any) {
-      return `Error: ${err.message}`;
+    } catch (err) {
+      return `Error: ${(err as Error).message}`;
     }
   }
 
@@ -614,8 +614,8 @@ export async function executeRealCommand(commandId: string): Promise<string> {
     });
     const data = await res.json();
     return data.output || data.error || 'Sin respuesta.';
-  } catch (err: any) {
-    return `Error de conexión: ${err.message}`;
+  } catch (err) {
+    return `Error de conexión: ${(err as Error).message}`;
   }
 }
 
@@ -627,8 +627,8 @@ export async function executeRealKillProcess(pid: number): Promise<{ success: bo
     try {
       const res = await window.electronAPI.killProcess(pid);
       if (res) return res;
-    } catch (err: any) {
-      console.warn('Electron killProcess error:', err);
+    } catch (err) {
+      console.warn('Electron killProcess error:', err as Error);
     }
   }
 
@@ -641,7 +641,7 @@ export async function executeRealKillProcess(pid: number): Promise<{ success: bo
     if (res.ok) {
       return await res.json();
     }
-  } catch (err: any) {
+  } catch (err) {
     console.warn('Backend process kill failed:', err);
   }
 
@@ -656,7 +656,7 @@ export async function executeRealFlushDns(): Promise<{ success: boolean; message
     try {
       const res = await window.electronAPI.flushDns();
       if (res) return res;
-    } catch (err: any) {
+    } catch (err) {
       console.warn('Electron flushDns error:', err);
     }
   }
@@ -666,7 +666,7 @@ export async function executeRealFlushDns(): Promise<{ success: boolean; message
     if (res.ok) {
       return await res.json();
     }
-  } catch (err: any) {
+  } catch (err) {
     console.warn('Backend DNS flush failed:', err);
   }
 
@@ -681,7 +681,7 @@ export async function executeRealOptimizeTcp(): Promise<{ success: boolean; mess
     try {
       const res = await window.electronAPI.tuneTcp();
       if (res) return res;
-    } catch (err: any) {
+    } catch (err) {
       console.warn('Electron tuneTcp error:', err);
     }
   }
@@ -691,7 +691,7 @@ export async function executeRealOptimizeTcp(): Promise<{ success: boolean; mess
     if (res.ok) {
       return await res.json();
     }
-  } catch (err: any) {
+  } catch (err) {
     console.warn('Backend TCP tune failed:', err);
   }
 
@@ -706,7 +706,7 @@ export async function executeRealHardwareDriverScan(): Promise<{ success: boolea
     try {
       const res = await window.electronAPI.scanDriversNative();
       if (res) return res;
-    } catch (err: any) {
+    } catch (err) {
       console.warn('Electron scanDrivers error:', err);
     }
   }
@@ -716,7 +716,7 @@ export async function executeRealHardwareDriverScan(): Promise<{ success: boolea
     if (res.ok) {
       return await res.json();
     }
-  } catch (err: any) {
+  } catch (err) {
     console.warn('Backend driver scan failed:', err);
   }
 
@@ -731,7 +731,7 @@ export async function executeRealHostMemoryPurge(): Promise<{ success: boolean; 
     try {
       const res = await window.electronAPI.purgeRam();
       if (res) return res;
-    } catch (err: any) {
+    } catch (err) {
       console.warn('Electron purgeRam error:', err);
     }
   }

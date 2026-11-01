@@ -160,11 +160,11 @@ ESTADO SALUD : ${healthScore}% [${t('cliTermOptimal')}]
             type: 'output',
             text: output
           });
-        } catch (err: any) {
+        } catch (err) {
           newLogs.push({
             id: (Date.now() + 1).toString(),
             type: 'error',
-            text: `${t('cliTermExecError')} "${commandId}": ${err.message}`
+            text: `${t('cliTermExecError')} "${commandId}": ${(err as Error).message}`
           });
         }
       }
