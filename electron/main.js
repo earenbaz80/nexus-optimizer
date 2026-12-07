@@ -48,6 +48,9 @@ function createWindow() {
       contextIsolation: true,
       sandbox: true,
       webSecurity: true,
+      // No DevTools in a packaged build: nothing can open the inspector there,
+      // shortcuts included. `npm run electron:dev` keeps them.
+      devTools: isDev,
     },
     frame: false, // Frameless window to allow dragging via custom header
     resizable: true, // Allow resizing the application window with pointer
@@ -69,8 +72,13 @@ function createWindow() {
     {
       label: 'Herramientas',
       submenu: [
-        { label: 'Herramientas de Desarrollador', accelerator: 'F12', click: () => mainWindow?.webContents.toggleDevTools() },
-        { type: 'separator' },
+        // F12 only exists while developing; the packaged app ships without it.
+        ...(isDev
+          ? [
+              { label: 'Herramientas de Desarrollador', accelerator: 'F12', click: () => mainWindow?.webContents.toggleDevTools() },
+              { type: 'separator' }
+            ]
+          : []),
         { label: 'Zoom +', accelerator: 'CmdOrCtrl+Plus', role: 'zoomIn' },
         { label: 'Zoom -', accelerator: 'CmdOrCtrl+-', role: 'zoomOut' },
         { label: 'Restablecer Zoom', accelerator: 'CmdOrCtrl+0', role: 'resetZoom' }
