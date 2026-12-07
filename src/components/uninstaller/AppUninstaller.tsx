@@ -14,6 +14,7 @@ export const AppUninstaller: React.FC = () => {
     installedApps,
     uninstallApp,
     batchUninstall,
+    refreshInstalledApps,
     refreshRealHardwareReport,
     isInspectingHardware,
     t
@@ -22,6 +23,7 @@ export const AppUninstaller: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'bloatware' | 'large' | 'rarely'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAppIds, setSelectedAppIds] = useState<string[]>([]);
+  const [isRefreshingInventory, setIsRefreshingInventory] = useState(false);
 
   useEffect(() => {
     refreshRealHardwareReport();
@@ -54,6 +56,15 @@ export const AppUninstaller: React.FC = () => {
     setSelectedAppIds([]);
   };
 
+  const handleRefreshInventory = async () => {
+    setIsRefreshingInventory(true);
+    try {
+      await refreshInstalledApps();
+    } finally {
+      setIsRefreshingInventory(false);
+    }
+  };
+
   return (
     <div className="space-y-2 font-mono">
       <LiquidGlassCard variant="elevated" title={t('uninstaller_module_title')}>
@@ -73,6 +84,16 @@ export const AppUninstaller: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={handleRefreshInventory}
+              disabled={isRefreshingInventory}
+              className="px-3 py-1.5 min-h-[36px] bg-[#000080] hover:bg-[#0000a0] text-cyan-200 font-extrabold text-xs flex items-center gap-1.5 border border-cyan-400 cursor-pointer active:scale-95 disabled:opacity-50"
+              title="Releer la lista de programas instalados sin re-escanear el hardware"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingInventory ? 'animate-spin' : ''}`} />
+              <span>{isRefreshingInventory ? 'Actualizando...' : 'Actualizar inventario'}</span>
+            </button>
+
             <button
               onClick={() => refreshRealHardwareReport()}
               disabled={isInspectingHardware}

@@ -142,6 +142,8 @@ interface SystemContextType {
   installedApps: InstalledAppItem[];
   uninstallApp: (id: string) => void;
   batchUninstall: (ids: string[]) => void;
+  /** Re-reads the host inventory only, as an explicit retry. Resolves true when it could read it. */
+  refreshInstalledApps: () => Promise<boolean>;
   
   // Restore points & logs
   // restorePoints/createRestorePoint/rollbackRestorePoint/deleteRestorePoint removed:
@@ -566,6 +568,25 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const apps = hostSoftware.map(toInstalledApp);
     setInstalledApps(apps);
     return apps.map((app) => app.id);
+  };
+
+  /**
+   * Explicit retry for the user when the host inventory could not be read. Only
+   * re-reads the software list, so it is cheap compared to a full rescan.
+   */
+  const refreshInstalledApps = async (): Promise<boolean> => {
+    if (soundBeepEnabled) soundEffects.scanTick();
+    showToast('Releyendo el inventario del host...');
+
+    const hostIds = await refreshInstalledAppsFromHost();
+    if (hostIds === null) {
+      showToast('No se pudo leer el inventario del host. Reintentá en unos segundos.');
+      return false;
+    }
+
+    if (soundBeepEnabled) soundEffects.actionSuccess();
+    showToast(`Inventario actualizado: ${hostIds.length} aplicaciones instaladas.`);
+    return true;
   };
 
   // Refresh Hardware, Storage and Processes with 100% REAL data
@@ -1424,7 +1445,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     if (stillInstalled === null) {
       showToast(
-        `${result.message} No se pudo releer el inventario del host: ${app.name} queda en la lista hasta confirmarlo.`
+        `${result.message} No se pudo releer el inventario del host: ${app.name} queda en la lista. Usá «Actualizar inventario» para reintentar.`
       );
     } else if (stillInstalled.length > 0) {
       showToast(`${app.name} sigue instalada: el desinstalador terminó sin quitarla.`);
@@ -1473,7 +1494,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     if (failed.length > 0) summary.push(`${failed.length} fallaron: ${failed[0].message}`);
     if (stillInstalled === null && succeeded.length > 0) {
-      summary.push('no se pudo releer el inventario del host para confirmar');
+      summary.push('no se pudo releer el inventario: usá «Actualizar inventario» para reintentar');
     }
 
     if (confirmedRemoved.length > 0 && soundBeepEnabled) soundEffects.actionSuccess();
@@ -1599,6 +1620,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         installedApps,
         uninstallApp,
         batchUninstall,
+        refreshInstalledApps,
         // restorePoints removed
         // createRestorePoint/rollbackRestorePoint/deleteRestorePoint removed
         auditLogs,
