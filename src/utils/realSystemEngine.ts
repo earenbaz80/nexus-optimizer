@@ -835,25 +835,58 @@ export async function executeRealHardwareDriverScan(): Promise<ActionResult> {
   }
 }
 
+export interface HostMemoryPurgeResult {
+  success: boolean;
+  freedMb: number;
+  message: string;
+}
+
 /**
- * Purge host OS memory via Electron or backend
+ * Purge host OS memory via Electron or backend.
+ *
+ * A purge the host never confirmed is a failure: it used to return
+ * `success: true, freedMb: 0` when both transports broke, so the UI reported a
+ * successful purge that nobody measured.
  */
-export async function executeRealHostMemoryPurge(): Promise<{ success: boolean; freedMb: number; message: string }> {
+export async function executeRealHostMemoryPurge(): Promise<HostMemoryPurgeResult> {
+  const problems: string[] = [];
+
+  const normalize = (raw: unknown): HostMemoryPurgeResult | null => {
+    if (!raw || typeof raw !== 'object') return null;
+    const value = raw as { success?: unknown; freedMb?: unknown; message?: unknown };
+    return {
+      success: value.success === true,
+      freedMb: typeof value.freedMb === 'number' && Number.isFinite(value.freedMb) ? value.freedMb : 0,
+      message: typeof value.message === 'string' ? value.message : ''
+    };
+  };
+
   if (typeof window !== 'undefined' && window.electronAPI?.purgeRam) {
     try {
-      const res = await window.electronAPI.purgeRam();
+      const res = normalize(await window.electronAPI.purgeRam());
       if (res) return res;
+      problems.push('el puente de Electron devolvió una respuesta vacía');
     } catch (err) {
-      console.warn('Electron purgeRam error:', err);
+      problems.push(`IPC de Electron: ${(err as Error).message}`);
     }
   }
+
   try {
     const res = await apiFetch('/api/system/ram/purge', { method: 'POST' });
     if (res.ok) {
-      return await res.json();
+      const normalized = normalize(await res.json());
+      if (normalized) return normalized;
+      problems.push('el backend devolvió una respuesta vacía');
+    } else {
+      problems.push(`el backend respondió ${res.status}`);
     }
   } catch (err) {
-    // fallback
+    problems.push(`backend local: ${(err as Error).message}`);
   }
-  return { success: true, freedMb: 0, message: 'No se midió memoria liberada.' };
+
+  return {
+    success: false,
+    freedMb: 0,
+    message: `No se pudo medir memoria del host${problems.length > 0 ? `: ${problems.join('; ')}` : '.'}`
+  };
 }

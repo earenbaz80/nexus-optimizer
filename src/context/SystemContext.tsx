@@ -45,6 +45,7 @@ import {
   RealHostInfo
 } from '../utils/realSystemEngine';
 import { buildScanCategories, summarizeScan, summarizeOptimization } from '../shared/smartCare';
+import { summarizeRamPurge } from '../shared/ramPurge';
 
 interface SystemContextType {
   activeTab: NavigationTab;
@@ -1316,37 +1317,60 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setIsPurgingRam(true);
     if (soundBeepEnabled) soundEffects.scanTick();
 
+    const beforeHost = await fetchRealHostInfo();
     const [res, hostPurge] = await Promise.all([
       executeRealPurge(),
       executeRealHostMemoryPurge()
     ]);
+    // La RAM de después se relee del host: restarle los MB purgados al número
+    // que mostraba la UI era una cuenta que nadie midió.
+    const afterHost = await fetchRealHostInfo();
 
     setIsPurgingRam(false);
-    const totalFreed = Math.round(res.freedMb + (hostPurge?.freedMb || 0));
 
-    setTelemetry((prev) => {
-      const purgedGb = Number((totalFreed / 1024).toFixed(2));
-      const newUsed = Math.max(1.0, Number((prev.ramUsedGb - purgedGb).toFixed(1)));
-      const newPct = Math.round((newUsed / prev.ramTotalGb) * 100);
-      return {
+    const summary = summarizeRamPurge({ purge: res, hostPurge, beforeHost, afterHost });
+    const afterGb = summary.afterRamUsedGb;
+
+    if (afterGb !== null) {
+      setTelemetry((prev) => ({
         ...prev,
-        ramUsedGb: newUsed,
-        ramPercentage: newPct
-      };
-    });
+        ramUsedGb: afterGb,
+        ramPercentage: summary.afterRamPct ?? prev.ramPercentage
+      }));
+    }
 
-    if (soundBeepEnabled) soundEffects.actionSuccess();
+    const ramLine =
+      afterGb === null
+        ? 'RAM después: el host no respondió a la relectura.'
+        : `RAM: ${summary.beforeRamUsedGb ?? '?'} GB (${summary.beforeRamPct ?? '?'}%) -> ${afterGb} GB (${summary.afterRamPct ?? '?'}%).`;
 
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: 'Purga de memoria RAM en tiempo real ejecutada',
-      details: `${res.details.join(' ')} ${hostPurge.message || ''}`,
-      freedSpaceMb: totalFreed
+      action: summary.success
+        ? 'Purga de memoria RAM ejecutada'
+        : 'Purga de memoria RAM incompleta',
+      details: [
+        ...summary.details,
+        ramLine,
+        summary.applied.length > 0
+          ? `Acciones completadas: ${summary.applied.join('; ')}.`
+          : 'No se completó ninguna acción.',
+        ...(summary.failed.length > 0 ? [`Fallos: ${summary.failed.join(' ')}`] : [])
+      ].join(' '),
+      freedSpaceMb: summary.freedMb
     };
     setAuditLogs((prev) => [newLog, ...prev]);
-    showToast(`Memoria purgada: ~${totalFreed} MB liberados en tiempo real.`);
+
+    if (summary.success) {
+      if (soundBeepEnabled) soundEffects.actionSuccess();
+      showToast(`Purga de RAM: ${summary.freedMb} MB medidos. ${ramLine}`);
+    } else {
+      showToast(
+        `Purga de RAM incompleta: ${summary.applied.length} acciones completadas. ${summary.failed.join(' ')}`
+      );
+    }
   };
 
   const toggleStartupItem = async (id: string) => {
