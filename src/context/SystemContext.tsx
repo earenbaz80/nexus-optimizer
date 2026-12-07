@@ -1068,8 +1068,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setDriverScanResults(null);
     if (soundBeepEnabled) soundEffects.scanTick();
 
-    // Trigger real hardware bus scan on host
-    executeRealHardwareDriverScan().catch(() => {});
+    // Trigger real hardware bus scan on host; report a real failure instead of
+    // swallowing it (the inventory below is refreshed from its own fetch).
+    void executeRealHardwareDriverScan().then((res) => {
+      if (!res.success) showToast(res.message || 'No se pudo escanear el hardware del host.');
+    });
 
     const scanSteps = [
       { progress: 20, label: 'Inspeccionando bus PCI Express y controladores host...' },
@@ -1247,6 +1250,12 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const result = await executeRealKillProcess(pid);
 
+    // Only mutate the list when the process really died.
+    if (!result.success) {
+      showToast(result.message || `No se pudo finalizar el proceso ${proc?.name || 'PID ' + pid}.`);
+      return;
+    }
+
     setProcesses((prev) => prev.filter((p) => p.pid !== pid));
 
     const newLog: AuditLog = {
@@ -1400,6 +1409,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (soundBeepEnabled) soundEffects.scanTick();
     showToast('Purgando caché de resolución DNS del sistema...');
     const res = await executeRealFlushDns();
+    if (!res.success) {
+      showToast(res.message || 'No se pudo purgar la caché DNS del sistema.');
+      return;
+    }
     if (soundBeepEnabled) soundEffects.actionSuccess();
     showToast(res.message || 'Caché DNS del sistema purgada.');
 
@@ -1417,6 +1430,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (soundBeepEnabled) soundEffects.scanTick();
     showToast('Sintonizando pila de red TCP/IP...');
     const res = await executeRealOptimizeTcp();
+    if (!res.success) {
+      showToast(res.message || 'No se pudo optimizar la pila TCP/IP.');
+      return;
+    }
     if (soundBeepEnabled) soundEffects.actionSuccess();
     showToast(res.message || 'Pila TCP/IP optimizada.');
 

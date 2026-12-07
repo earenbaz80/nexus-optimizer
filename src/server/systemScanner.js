@@ -299,11 +299,47 @@ export async function getRealRegistryIssues() {
 $ErrorActionPreference = 'SilentlyContinue'
 $issues = [System.Collections.Generic.List[PSCustomObject]]::new()
 
+# Resolves a registry path before deciding it is orphaned. Registry values are
+# stored the way the shell consumes them, not as clean paths: they may be
+# quoted, carry arguments, use %VARS% or end with a backslash. Returns the
+# resolved path when it exists on disk, $null when it really does not.
+function Get-ExistingPath([string]$raw) {
+    if (-not $raw) { return $null }
+    $text = $raw.Trim()
+    if (-not $text) { return $null }
+
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if ($text.StartsWith('"')) {
+        $closing = $text.IndexOf('"', 1)
+        if ($closing -gt 1) { $candidates.Add($text.Substring(1, $closing - 1)) }
+    }
+    else {
+        # An unquoted path may contain spaces, so try the whole string first and
+        # only then cut at the first argument separator.
+        $candidates.Add($text)
+        foreach ($marker in @(' -', ' /')) {
+            $idx = $text.IndexOf($marker)
+            if ($idx -gt 0) { $candidates.Add($text.Substring(0, $idx)) }
+        }
+    }
+
+    foreach ($candidate in $candidates) {
+        $expanded = [Environment]::ExpandEnvironmentVariables($candidate.Trim().Trim([char]'"'))
+        if (-not $expanded) { continue }
+        if (Test-Path -LiteralPath $expanded) { return $expanded }
+        $withoutTrailingSlash = $expanded.TrimEnd('\\')
+        if ($withoutTrailingSlash -and $withoutTrailingSlash -ne $expanded -and (Test-Path -LiteralPath $withoutTrailingSlash)) {
+            return $withoutTrailingSlash
+        }
+    }
+    return $null
+}
+
 # 1. Invalid App Paths
 $appPaths = Get-ChildItem "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths"
 foreach ($item in $appPaths) {
     $val = (Get-ItemProperty $item.PSPath).'(default)'
-    if ($val -and -not (Test-Path $val)) {
+    if ($val -and -not (Get-ExistingPath ([string]$val))) {
         $issues.Add([PSCustomObject]@{
             id = "reg-apppath-" + $item.PSChildName
             category = "Rutas de Aplicación Inválidas"
@@ -319,7 +355,7 @@ foreach ($item in $appPaths) {
 # 2. Orphaned Uninstall Registry Entries
 $uninst = Get-ItemProperty "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*"
 foreach ($u in $uninst) {
-    if ($u.InstallLocation -and -not (Test-Path $u.InstallLocation)) {
+    if ($u.InstallLocation -and -not (Get-ExistingPath ([string]$u.InstallLocation))) {
         $issues.Add([PSCustomObject]@{
             id = "reg-uninst-" + $u.PSChildName
             category = "Desinstalaciones Huérfanas"
@@ -336,8 +372,8 @@ foreach ($u in $uninst) {
 $runProps = Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 if ($runProps) {
     $runProps.psobject.properties | Where-Object { $_.Name -notmatch '^PS' } | ForEach-Object {
-        $cleanPath = $_.Value -replace '"', '' -replace '\\s+/.*$', ''
-        if ($cleanPath -and -not (Test-Path $cleanPath)) {
+        $rawValue = [string]$_.Value
+        if ($rawValue -and -not (Get-ExistingPath $rawValue)) {
             $issues.Add([PSCustomObject]@{
                 id = "reg-run-" + $_.Name
                 category = "Inicio de Windows Obsoleto"
@@ -573,7 +609,27 @@ export async function executeRealUninstall(data) {
     return { success: false, message: 'No se encontró la cadena o el método de desinstalación para esta aplicación.' };
 }
 /**
+ * Builds the `reg delete` argv for ONE conflicting value.
+ *
+ * The (Default) value is deleted with `/ve`, never the whole key: an App Paths
+ * key also holds Path / UseUrl / SaveURL values that may still be valid, so
+ * removing the key would destroy them.
+ * @param {string} key
+ * @param {string} [valueName]
+ * @returns {string[]}
+ */
+export function buildRegistryDeleteArgs(key, valueName) {
+    const isDefaultValue = !valueName || valueName === '(Default)';
+    return isDefaultValue
+        ? ['delete', key, '/ve', '/f']
+        : ['delete', key, '/v', valueName, '/f'];
+}
+
+/**
  * 6. FIX REGISTRY ITEM TRIGGER EXECUTION
+ *
+ * Scope: deletes the single conflicting value reported by the scanner. The key
+ * itself and its other values are preserved.
  */
 export async function executeFixRegistryItem(data) {
     if (!isWindows) {
@@ -582,30 +638,36 @@ export async function executeFixRegistryItem(data) {
     if (!data.key || !isValidRegistryKey(data.key)) {
         return { success: false, message: 'Clave de Registro invalida o fuera de los hive permitidos.' };
     }
+    if (data.valueName && data.valueName !== '(Default)' && !isValidRegistryValue(data.valueName)) {
+        return { success: false, message: 'Nombre de valor del Registro invalido.' };
+    }
+
+    const isDefaultValue = !data.valueName || data.valueName === '(Default)';
+    const valueLabel = isDefaultValue ? '(Default)' : data.valueName;
+
     try {
-        // Backup: read current value before deleting
+        // Backup: read the current value before deleting it.
         let backupInfo = '';
         try {
-            const { stdout } = await execFileAsync('reg.exe', ['query', data.key, '/v', data.valueName || ''], { timeout: 5000, windowsHide: true });
+            const queryArgs = isDefaultValue
+                ? ['query', data.key, '/ve']
+                : ['query', data.key, '/v', data.valueName];
+            const { stdout } = await execFileAsync('reg.exe', queryArgs, { timeout: 5000, windowsHide: true });
             backupInfo = stdout.trim();
         } catch {
-            // value may not exist or is default; continue
+            // The value may not exist yet: continue anyway.
         }
         if (backupInfo) {
             const backupFile = path.join(os.tmpdir(), 'nexus-reg-backup-' + Date.now() + '.txt');
-            fs.writeFileSync(backupFile, 'Key: ' + data.key + '\nValue: ' + (data.valueName || '(Default)') + '\n\n' + backupInfo + '\n', 'utf8');
+            fs.writeFileSync(backupFile, 'Key: ' + data.key + '\nValue: ' + valueLabel + '\n\n' + backupInfo + '\n', 'utf8');
         }
 
-        if (data.valueName && data.valueName !== '(Default)') {
-            if (!isValidRegistryValue(data.valueName)) {
-                return { success: false, message: 'Nombre de valor del Registro invalido.' };
-            }
-            await execFileAsync('reg.exe', ['delete', data.key, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
-        }
-        else {
-            await execFileAsync('reg.exe', ['delete', data.key, '/f'], { timeout: 10000, windowsHide: true });
-        }
-        return { success: true, message: 'Entrada obsoleta del Registro de Windows eliminada.' + (backupInfo ? ' (backup guardado en %TEMP%)' : '') };
+        await execFileAsync('reg.exe', buildRegistryDeleteArgs(data.key, data.valueName), { timeout: 10000, windowsHide: true });
+
+        return {
+            success: true,
+            message: 'Valor obsoleto eliminado del Registro (' + valueLabel + '). La clave y sus demas valores se conservan.' + (backupInfo ? ' (backup guardado en %TEMP%)' : '')
+        };
     }
     catch (err) {
         return { success: false, message: `Error al modificar Registro: ${err.message}` };

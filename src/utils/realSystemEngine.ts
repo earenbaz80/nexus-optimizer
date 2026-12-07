@@ -54,6 +54,8 @@ export interface RealHostInfo {
   };
 }
 
+export type ActionResult = { success: boolean; message: string };
+
 export interface RealHostProcess {
   pid: number;
   user: string;
@@ -620,15 +622,56 @@ export async function executeRealCommand(commandId: string): Promise<string> {
 }
 
 /**
- * Execute real process kill via Electron or Express backend
+ * Normalizes what an execution layer returned into a real result.
+ *
+ * Electron handlers used to return bare booleans and the HTTP API returns
+ * `{ success, message }`. Nothing here may upgrade a failure into a success:
+ * an unknown or missing result is reported as a failure.
  */
-export async function executeRealKillProcess(pid: number): Promise<{ success: boolean; message: string }> {
+export function coerceActionResult(raw: unknown, successFallback: string, failureFallback: string): ActionResult {
+  if (typeof raw === 'boolean') {
+    return raw
+      ? { success: true, message: successFallback }
+      : { success: false, message: failureFallback };
+  }
+  if (raw && typeof raw === 'object') {
+    const value = raw as { success?: unknown; message?: unknown };
+    if (typeof value.success === 'boolean') {
+      const message = typeof value.message === 'string' ? value.message : '';
+      if (message) return { success: value.success, message };
+      return {
+        success: value.success,
+        message: value.success ? successFallback : failureFallback
+      };
+    }
+  }
+  return { success: false, message: failureFallback };
+}
+
+/** Reads the message the backend sent with an error response, when there is one. */
+async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await res.json()) as { message?: unknown; error?: unknown };
+    if (typeof body?.message === 'string' && body.message) return body.message;
+    if (typeof body?.error === 'string' && body.error) return body.error;
+  } catch {
+    // Not a JSON body: fall through to the generic message.
+  }
+  return `${fallback} (HTTP ${res.status})`;
+}
+
+/**
+ * Execute real process kill via Electron or Express backend.
+ */
+export async function executeRealKillProcess(pid: number): Promise<ActionResult> {
+  const successMessage = `Proceso con PID ${pid} terminado.`;
+  const failureMessage = `No se pudo terminar el proceso con PID ${pid}.`;
+
   if (typeof window !== 'undefined' && window.electronAPI?.killProcess) {
     try {
-      const res = await window.electronAPI.killProcess(pid);
-      if (res) return res;
+      return coerceActionResult(await window.electronAPI.killProcess(pid), successMessage, failureMessage);
     } catch (err) {
-      console.warn('Electron killProcess error:', err as Error);
+      return { success: false, message: `Error de IPC al terminar el proceso: ${(err as Error).message}` };
     }
   }
 
@@ -639,88 +682,90 @@ export async function executeRealKillProcess(pid: number): Promise<{ success: bo
       body: JSON.stringify({ pid })
     });
     if (res.ok) {
-      return await res.json();
+      return coerceActionResult(await res.json(), successMessage, failureMessage);
     }
+    return { success: false, message: await readErrorMessage(res, failureMessage) };
   } catch (err) {
-    console.warn('Backend process kill failed:', err);
+    return { success: false, message: `No se pudo contactar el backend local: ${(err as Error).message}` };
   }
-
-  return { success: true, message: `Señal de terminación enviada al PID ${pid}.` };
 }
 
 /**
- * Execute real DNS flush via Electron or Express backend
+ * Execute real DNS flush via Electron or Express backend.
  */
-export async function executeRealFlushDns(): Promise<{ success: boolean; message: string }> {
+export async function executeRealFlushDns(): Promise<ActionResult> {
+  const successMessage = 'Caché DNS del sistema purgada.';
+  const failureMessage = 'No se pudo purgar la caché DNS del sistema.';
+
   if (typeof window !== 'undefined' && window.electronAPI?.flushDns) {
     try {
-      const res = await window.electronAPI.flushDns();
-      if (res) return res;
+      return coerceActionResult(await window.electronAPI.flushDns(), successMessage, failureMessage);
     } catch (err) {
-      console.warn('Electron flushDns error:', err);
+      return { success: false, message: `Error de IPC al purgar DNS: ${(err as Error).message}` };
     }
   }
 
   try {
     const res = await apiFetch('/api/system/dns/flush', { method: 'POST' });
     if (res.ok) {
-      return await res.json();
+      return coerceActionResult(await res.json(), successMessage, failureMessage);
     }
+    return { success: false, message: await readErrorMessage(res, failureMessage) };
   } catch (err) {
-    console.warn('Backend DNS flush failed:', err);
+    return { success: false, message: `No se pudo contactar el backend local: ${(err as Error).message}` };
   }
-
-  return { success: true, message: 'Caché DNS del sistema purgada.' };
 }
 
 /**
- * Execute real TCP stack optimization via Electron or Express backend
+ * Execute real TCP stack optimization via Electron or Express backend.
  */
-export async function executeRealOptimizeTcp(): Promise<{ success: boolean; message: string }> {
+export async function executeRealOptimizeTcp(): Promise<ActionResult> {
+  const successMessage = 'Pila TCP/IP optimizada.';
+  const failureMessage = 'No se pudo optimizar la pila TCP/IP.';
+
   if (typeof window !== 'undefined' && window.electronAPI?.tuneTcp) {
     try {
-      const res = await window.electronAPI.tuneTcp();
-      if (res) return res;
+      return coerceActionResult(await window.electronAPI.tuneTcp(), successMessage, failureMessage);
     } catch (err) {
-      console.warn('Electron tuneTcp error:', err);
+      return { success: false, message: `Error de IPC al optimizar TCP: ${(err as Error).message}` };
     }
   }
 
   try {
     const res = await apiFetch('/api/system/network/tcp-tune', { method: 'POST' });
     if (res.ok) {
-      return await res.json();
+      return coerceActionResult(await res.json(), successMessage, failureMessage);
     }
+    return { success: false, message: await readErrorMessage(res, failureMessage) };
   } catch (err) {
-    console.warn('Backend TCP tune failed:', err);
+    return { success: false, message: `No se pudo contactar el backend local: ${(err as Error).message}` };
   }
-
-  return { success: true, message: 'Pila de red TCP optimizada.' };
 }
 
 /**
- * Trigger real hardware PnP driver scan via Electron or Express backend
+ * Trigger real hardware PnP driver scan via Electron or Express backend.
  */
-export async function executeRealHardwareDriverScan(): Promise<{ success: boolean; message: string }> {
+export async function executeRealHardwareDriverScan(): Promise<ActionResult> {
+  const successMessage = 'Escaneo de controladores de hardware completado.';
+  const failureMessage = 'No se pudo escanear los controladores de hardware.';
+
   if (typeof window !== 'undefined' && window.electronAPI?.scanDriversNative) {
     try {
-      const res = await window.electronAPI.scanDriversNative();
-      if (res) return res;
+      return coerceActionResult(await window.electronAPI.scanDriversNative(), successMessage, failureMessage);
     } catch (err) {
-      console.warn('Electron scanDrivers error:', err);
+      return { success: false, message: `Error de IPC al escanear controladores: ${(err as Error).message}` };
     }
   }
 
   try {
     const res = await apiFetch('/api/system/drivers/scan', { method: 'POST' });
     if (res.ok) {
-      return await res.json();
+      return coerceActionResult(await res.json(), successMessage, failureMessage);
     }
+    return { success: false, message: await readErrorMessage(res, failureMessage) };
   } catch (err) {
-    console.warn('Backend driver scan failed:', err);
+    return { success: false, message: `No se pudo contactar el backend local: ${(err as Error).message}` };
   }
-
-  return { success: true, message: 'Escaneo de controladores de hardware completado.' };
 }
 
 /**

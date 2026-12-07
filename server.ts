@@ -29,6 +29,17 @@ import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getReal
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 import { APP_CATALOG, getAppsByCategory } from './src/shared/appCatalog.js';
 import { PRESETS } from './src/shared/presets.js';
+import {
+  isValidTaskName,
+  isValidTaskPath,
+  buildDisableScheduledTaskScript
+} from './src/shared/scheduledTask.js';
+import {
+  LOOPBACK_HOSTNAMES,
+  isSameRequestOrigin,
+  isMutationAllowed,
+  shouldIssueSessionCookie
+} from './src/shared/requestOrigin.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -43,7 +54,6 @@ const execFileAsync = promisify(execFile);
  */
 const SESSION_TOKEN = process.env.NEXUS_API_TOKEN || crypto.randomBytes(32).toString('hex');
 const SESSION_COOKIE = 'nexus_session';
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 
 function parseCookies(header: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
@@ -54,16 +64,6 @@ function parseCookies(header: string | undefined): Record<string, string> {
     out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
   }
   return out;
-}
-
-function isLoopbackOrigin(origin: string | undefined): boolean {
-  if (!origin) return false;
-  try {
-    const url = new URL(origin);
-    return (url.protocol === 'http:' || url.protocol === 'https:') && LOOPBACK_HOSTS.has(url.hostname);
-  } catch {
-    return false;
-  }
 }
 
 // Helper to determine Linux distribution name
@@ -93,29 +93,62 @@ async function startServer() {
 
   // --- Security gate -------------------------------------------------------
   // 1. Reject requests whose Host header is not loopback (defeats DNS rebinding).
-  // 2. Hand the session cookie to whoever loads the app shell from this server.
-  // 3. Require that cookie on every /api/* call (no anonymous API access).
-  // 4. Only echo CORS for loopback origins, never "*".
+  // 2. Reject every mutating request that does not come from this exact origin.
+  //    A cookie alone is not enough: any other page on 127.0.0.1 is `same-site`
+  //    and would carry it, so the origin is checked per request.
+  // 3. Hand the session cookie only to a top-level navigation of the app shell.
+  // 4. Require that cookie on every /api/* call (no anonymous API access).
+  // 5. Echo CORS only for the requesting origin itself, never another port.
   app.use((req, res, next) => {
-    const host = (req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
-    if (!LOOPBACK_HOSTS.has(host)) {
+    const hostHeader = req.headers.host || '';
+    const hostname = hostHeader.replace(/:\d+$/, '').toLowerCase();
+    if (!LOOPBACK_HOSTNAMES.has(hostname)) {
       return res.status(403).json({ error: 'Host no permitido. Este servidor solo acepta conexiones locales.' });
     }
 
     const origin = req.headers.origin;
-    if (isLoopbackOrigin(origin)) {
+    const secFetchSite = req.headers['sec-fetch-site'];
+    // Same origin means same scheme+host+port as this very request. Another port
+    // on 127.0.0.1 is `same-site`, not same-origin, and is treated as foreign.
+    const sameOrigin = isSameRequestOrigin(origin, hostHeader);
+
+    if (sameOrigin) {
       res.header('Access-Control-Allow-Origin', origin as string);
       res.header('Vary', 'Origin');
       res.header('Access-Control-Allow-Credentials', 'true');
       res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
       res.header('Access-Control-Allow-Headers', 'Content-Type, Accept');
     }
+
     if (req.method === 'OPTIONS') {
+      if (origin && !sameOrigin) {
+        return res.status(403).json({ error: 'Origen no permitido.', code: 'NEXUS_ORIGIN_REQUIRED' });
+      }
       return res.sendStatus(204);
     }
 
-    const acceptsHtml = (req.headers.accept || '').includes('text/html');
-    if (!req.path.startsWith('/api/') && acceptsHtml) {
+    // CSRF gate: every mutating verb must come from this exact origin.
+    const isReadOnly = req.method === 'GET' || req.method === 'HEAD';
+    if (!isReadOnly && !isMutationAllowed({ origin, host: hostHeader, secFetchSite })) {
+      return res.status(403).json({
+        error: 'Origen no permitido. Las acciones solo se aceptan desde la propia interfaz.',
+        code: 'NEXUS_ORIGIN_REQUIRED'
+      });
+    }
+
+    // The session cookie goes only to a top-level navigation of the app shell:
+    // never to a subresource fetch, and never to another local port.
+    if (
+      !req.path.startsWith('/api/') &&
+      shouldIssueSessionCookie({
+        method: req.method,
+        accept: req.headers.accept,
+        origin,
+        host: hostHeader,
+        secFetchMode: req.headers['sec-fetch-mode'],
+        secFetchSite
+      })
+    ) {
       res.cookie(SESSION_COOKIE, SESSION_TOKEN, {
         httpOnly: true,
         sameSite: 'strict',
@@ -889,14 +922,20 @@ if (-not $tasks) { Write-Output '[]' } else { $tasks }
   // Scheduled Tasks: disable
   app.post('/api/system/scheduled-tasks/disable', async (req, res) => {
     const { taskPath, taskName } = req.body || {};
-    if (!taskName || typeof taskName !== 'string') {
+    // Both values end up inside a .ps1 executed with -ExecutionPolicy Bypass:
+    // validate before anything else, exactly like /appx/remove and /features/toggle.
+    if (!isValidTaskName(taskName)) {
       return res.status(400).json({ success: false, message: 'TaskName inválido.' });
+    }
+    const resolvedTaskPath = taskPath === undefined || taskPath === null || taskPath === '' ? '\\' : taskPath;
+    if (!isValidTaskPath(resolvedTaskPath)) {
+      return res.status(400).json({ success: false, message: 'TaskPath inválido.' });
     }
     if (process.platform !== 'win32') {
       return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
     }
     try {
-      const psScript = `Disable-ScheduledTask -TaskPath "${taskPath || '\\'}" -TaskName "${taskName}" -ErrorAction Stop | Out-Null; Write-Host "Done"`;
+      const psScript = buildDisableScheduledTaskScript(taskName, resolvedTaskPath);
       const tmpFile = path.join(os.tmpdir(), `nexus-taskdis-${Date.now()}.ps1`);
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {

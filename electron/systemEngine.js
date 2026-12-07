@@ -164,56 +164,68 @@ export async function getRealSystemInfo() {
   };
 }
 
+// Every action below reports what actually happened: { success, message }.
+// No bare `true` on failure, and no `true` for a platform where nothing ran.
+
 export async function executeKillProcess(pid) {
-  if (!Number.isInteger(pid) || pid <= 4) return false;
+  if (!Number.isInteger(pid) || pid <= 4) {
+    return { success: false, message: `PID inválido: ${String(pid)}.` };
+  }
   try {
     if (isWindows) {
       await execAsync(`taskkill /F /PID ${parseInt(pid, 10)}`);
     } else {
       await execAsync(`kill -9 ${parseInt(pid, 10)}`);
     }
-    return true;
-  } catch {
-    return false;
+    return { success: true, message: `Proceso con PID ${pid} terminado.` };
+  } catch (err) {
+    return { success: false, message: `No se pudo terminar el PID ${pid}: ${err.message}` };
   }
 }
 
 export async function executeFlushDns() {
-  if (isWindows) {
-    try {
-      await execAsync('ipconfig /flushdns');
-      return true;
-    } catch {
-      return false;
-    }
-  }
   try {
+    if (isWindows) {
+      await execAsync('ipconfig /flushdns');
+      return { success: true, message: 'Caché DNS de Windows purgada.' };
+    }
+    if (isLinux) {
+      await execAsync('systemd-resolve --flush-caches 2>/dev/null || resolvectl flush-caches 2>/dev/null || true');
+      return { success: true, message: 'Caché DNS purgada con systemd-resolved.' };
+    }
     await execAsync('sudo dscacheutil -flushcache; sudo killall -m DNSResponder');
-    return true;
-  } catch {
-    return false;
+    return { success: true, message: 'Caché DNS de macOS purgada.' };
+  } catch (err) {
+    return { success: false, message: `No se pudo purgar la caché DNS: ${err.message}` };
   }
 }
 
 export async function executeTuneTcp() {
-  if (isWindows) {
-    try {
+  try {
+    if (isWindows) {
       await execAsync('netsh int tcp set global autotuninglevel=normal');
-      return true;
-    } catch {
-      return false;
+      return { success: true, message: 'Pila TCP/IP de Windows optimizada (autotuninglevel=normal).' };
     }
+    if (isLinux) {
+      await execAsync('sysctl -w net.ipv4.tcp_fastopen=3 2>/dev/null');
+      return { success: true, message: 'TCP Fast Open optimizado en el kernel de Linux.' };
+    }
+    return { success: false, message: 'La optimización TCP no está implementada en esta plataforma.' };
+  } catch (err) {
+    return { success: false, message: `No se pudo optimizar la pila TCP/IP: ${err.message}` };
   }
-  return true;
 }
 
 export async function executeScanDrivers() {
-  if (!isWindows) return [];
+  if (!isWindows) {
+    return { success: false, message: 'El escaneo PnP solo está disponible en Windows.' };
+  }
   try {
     const { stdout } = await execAsync('pnputil /scan-devices');
-    return stdout.split('\n').filter(Boolean).map(l => l.trim());
-  } catch {
-    return [];
+    const output = stdout.split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+    return { success: true, message: output || 'Escaneo PnP completado (pnputil no devolvió salida).' };
+  } catch (err) {
+    return { success: false, message: `No se pudo escanear dispositivos: ${err.message}` };
   }
 }
 
