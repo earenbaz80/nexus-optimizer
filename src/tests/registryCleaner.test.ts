@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildRegistryDeleteArgs } from '../server/systemScanner.js';
+import { buildRegistryDeleteArgs } from '../shared/systemScanner.js';
 
 const APP_PATH_KEY = 'HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\demo.exe';
 const UNINSTALL_KEY = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{ABC}';

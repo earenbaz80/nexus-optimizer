@@ -61,7 +61,6 @@
       "dist/**/*",
       "electron/**/*",
       "src/shared/**/*",
-      "src/server/**/*",
       "package.json"
     ],
     "win": {

@@ -1,6 +1,6 @@
 /**
  * Shared deep-clean routine used by BOTH the Express server
- * (`src/server/systemScanner.ts`) and the Electron main process
+ * (`src/shared/systemScanner.js`) and the Electron main process
  * (`electron/systemEngine.js`).
  *
  * This lives in a single plain-ESM module on purpose: the two engines used to

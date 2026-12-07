@@ -9,7 +9,7 @@ import { promisify } from 'util';
 import os from 'os';
 import fs from 'fs';
 import { getRealCpuDetails as _getRealCpuDetails, getRealRamDetails as _getRealRamDetails, getRealGpuDetails as _getRealGpuDetails, getWindowsHardwareCached as _getWindowsHardwareCached, getLiveCpuMetrics as _getLiveCpuMetrics } from '../src/shared/hardwareEngine.js';
-import { getRealInstalledApps, getRealDrivers, getRealRegistryIssues, getRealStartupItems, executeRealUninstall, executeFixRegistryItem, executeToggleStartupItem } from '../src/server/systemScanner.js';
+import { getRealInstalledApps, getRealDrivers, getRealRegistryIssues, getRealStartupItems, executeRealUninstall, executeFixRegistryItem, executeToggleStartupItem } from '../src/shared/systemScanner.js';
 import { getRealProcesses } from '../src/shared/processes.js';
 import { getRealDisks } from '../src/shared/disks.js';
 import { cachedWinHw as _cachedWinHw } from '../src/shared/hardwareEngine.js';
@@ -107,7 +107,7 @@ async function scanDriversNative() {
 }
 
 // Re-export shared systemScanner functions (used by main.js IPC handlers)
-export { getRealInstalledApps, getRealDrivers, getRealRegistryIssues, getRealStartupItems, executeRealUninstall, executeFixRegistryItem, executeToggleStartupItem } from '../src/server/systemScanner.js';
+export { getRealInstalledApps, getRealDrivers, getRealRegistryIssues, getRealStartupItems, executeRealUninstall, executeFixRegistryItem, executeToggleStartupItem } from '../src/shared/systemScanner.js';
 export { getRealProcesses } from '../src/shared/processes.js';
 export { getRealDisks } from '../src/shared/disks.js';
 

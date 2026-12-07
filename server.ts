@@ -17,7 +17,7 @@ import {
   executeFixRegistryItem,
   executeToggleStartupItem,
   executeDeepSystemClean
-} from './src/server/systemScanner.js';
+} from './src/shared/systemScanner.js';
 import {
   COMMAND_CATALOG,
   COMMAND_IDS,
