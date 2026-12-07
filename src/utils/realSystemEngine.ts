@@ -839,6 +839,10 @@ export interface HostMemoryPurgeResult {
   success: boolean;
   freedMb: number;
   message: string;
+  /** The channel that reported the result, so the log never guesses it. */
+  transport?: 'ipc' | 'http';
+  /** Channels that were tried and failed before this result. */
+  warnings?: string[];
 }
 
 /**
@@ -864,7 +868,7 @@ export async function executeRealHostMemoryPurge(): Promise<HostMemoryPurgeResul
   if (typeof window !== 'undefined' && window.electronAPI?.purgeRam) {
     try {
       const res = normalize(await window.electronAPI.purgeRam());
-      if (res) return res;
+      if (res) return { ...res, transport: 'ipc', warnings: [] };
       problems.push('el puente de Electron devolvió una respuesta vacía');
     } catch (err) {
       problems.push(`IPC de Electron: ${(err as Error).message}`);
@@ -875,7 +879,9 @@ export async function executeRealHostMemoryPurge(): Promise<HostMemoryPurgeResul
     const res = await apiFetch('/api/system/ram/purge', { method: 'POST' });
     if (res.ok) {
       const normalized = normalize(await res.json());
-      if (normalized) return normalized;
+      // Si se llegó acá es porque el IPC falló (o no existe): sus problemas
+      // viajan con el resultado HTTP para que el log los mencione.
+      if (normalized) return { ...normalized, transport: 'http', warnings: [...problems] };
       problems.push('el backend devolvió una respuesta vacía');
     } else {
       problems.push(`el backend respondió ${res.status}`);

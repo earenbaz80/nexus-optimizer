@@ -45,7 +45,11 @@ import {
   RealHostInfo
 } from '../utils/realSystemEngine';
 import { buildScanCategories, summarizeScan, summarizeOptimization } from '../shared/smartCare';
-import { summarizeRamPurge } from '../shared/ramPurge';
+import {
+  describePurgeActions,
+  purgeActionsHeading,
+  summarizeRamPurge
+} from '../shared/ramPurge';
 
 interface SystemContextType {
   activeTab: NavigationTab;
@@ -1355,7 +1359,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...summary.details,
         ramLine,
         summary.applied.length > 0
-          ? `Acciones completadas: ${summary.applied.join('; ')}.`
+          ? `${purgeActionsHeading(summary.applied.length)}: ${summary.applied.join('; ')}.`
           : 'No se completó ninguna acción.',
         ...(summary.failed.length > 0 ? [`Fallos: ${summary.failed.join(' ')}`] : [])
       ].join(' '),
@@ -1368,7 +1372,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       showToast(`Purga de RAM: ${summary.freedMb} MB medidos. ${ramLine}`);
     } else {
       showToast(
-        `Purga de RAM incompleta: ${summary.applied.length} acciones completadas. ${summary.failed.join(' ')}`
+        `Purga de RAM incompleta: ${describePurgeActions(summary.applied.length)}. ${summary.failed.join(' ')}`
       );
     }
   };

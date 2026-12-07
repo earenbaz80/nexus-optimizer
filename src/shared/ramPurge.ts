@@ -19,6 +19,10 @@ export interface HostPurgeLike {
   success?: boolean;
   freedMb?: unknown;
   message?: string;
+  /** The channel that actually answered: `ipc` or `http`. */
+  transport?: unknown;
+  /** Problems from the channel tried first, kept even when it was retried. */
+  warnings?: unknown;
 }
 
 /** The RAM fields of a host reading. */
@@ -34,6 +38,8 @@ export interface RamPurgeSummary {
   applied: string[];
   failed: string[];
   details: string[];
+  /** Which channel measured the host purge; null when it did not say. */
+  hostTransport: 'ipc' | 'http' | null;
   beforeRamUsedGb: number | null;
   beforeRamPct: number | null;
   /** Only what the host said when it was read again after the purge. */
@@ -65,6 +71,8 @@ export function summarizeRamPurge(params: {
   const failed: string[] = [];
   const details: string[] = [];
   let freedMb = 0;
+  const hostTransport =
+    hostPurge?.transport === 'ipc' ? 'ipc' : hostPurge?.transport === 'http' ? 'http' : null;
 
   const heapFreed = finiteOrNull(purge?.freedMb);
   if (heapFreed !== null) {
@@ -82,6 +90,22 @@ export function summarizeRamPurge(params: {
     applied.push(`purga de memoria del host (${round1(hostFreed)} MB)`);
     freedMb += hostFreed;
     if (hostPurge.message) details.push(hostPurge.message);
+    // El log tiene que poder decir qué transporte midió: IPC y backend miden
+    // por caminos distintos y, si el IPC falló, el reintento por HTTP no puede
+    // quedar registrado como si el IPC hubiera respondido.
+    const warnings = Array.isArray(hostPurge.warnings)
+      ? hostPurge.warnings.filter((w): w is string => typeof w === 'string' && w.length > 0)
+      : [];
+    if (hostTransport === 'ipc') {
+      details.push('Memoria del host medida vía IPC de Electron.');
+    } else if (hostTransport === 'http') {
+      details.push(
+        warnings.length > 0
+          ? 'Memoria del host medida vía backend HTTP local (el IPC de Electron falló).'
+          : 'Memoria del host medida vía backend HTTP local.'
+      );
+      details.push(...warnings);
+    }
   } else {
     failed.push(hostPurge?.message || 'El host no confirmó la purga de memoria.');
   }
@@ -92,9 +116,23 @@ export function summarizeRamPurge(params: {
     applied,
     failed,
     details,
+    hostTransport,
     beforeRamUsedGb: gbFromMb(beforeHost),
     beforeRamPct: finiteOrNull(beforeHost?.memPercentage),
     afterRamUsedGb: gbFromMb(afterHost),
     afterRamPct: finiteOrNull(afterHost?.memPercentage)
   };
+}
+
+/**
+ * The toast used to say "1 acciones completadas". A single step is one action,
+ * and zero or several stay plural.
+ */
+export function describePurgeActions(count: number): string {
+  return count === 1 ? '1 acción completada' : `${count} acciones completadas`;
+}
+
+/** The audit log's list header for those same steps. */
+export function purgeActionsHeading(count: number): string {
+  return count === 1 ? 'Acción completada' : 'Acciones completadas';
 }

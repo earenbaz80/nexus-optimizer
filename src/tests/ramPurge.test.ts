@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { summarizeRamPurge } from '../shared/ramPurge';
+import {
+  describePurgeActions,
+  purgeActionsHeading,
+  summarizeRamPurge
+} from '../shared/ramPurge';
 
 /**
  * The purge button used to subtract the megabytes it claimed to free from the
@@ -124,5 +128,71 @@ describe('summarizeRamPurge', () => {
     expect(summary.failed.join(' ')).toContain('fetch failed');
     expect(summary.details.join(' ')).not.toContain('fetch failed');
     expect(summary.afterRamUsedGb).toBe(MB_TO_GB(12000));
+  });
+
+  it('records the HTTP transport and the IPC failure when the backend retried', () => {
+    const summary = summarizeRamPurge({
+      purge: { freedMb: 1, details: [] },
+      hostPurge: {
+        success: true,
+        freedMb: 2.1,
+        message: 'Memoria liberada: 2.1 MB medidos.',
+        transport: 'http',
+        warnings: [
+          "IPC de Electron: Error invoking remote method 'system:purge-ram': Error: fallo inyectado en el proceso main"
+        ]
+      },
+      beforeHost: { usedMemMb: 13804, memPercentage: 21 },
+      afterHost: { usedMemMb: 13804, memPercentage: 21 }
+    });
+
+    expect(summary.success).toBe(true);
+    expect(summary.hostTransport).toBe('http');
+    const detail = summary.details.join(' ');
+    expect(detail).toContain('vía backend HTTP local');
+    expect(detail).toContain('el IPC de Electron falló');
+    // The reason the IPC failed is kept, not just the fact that it failed.
+    expect(detail).toContain('fallo inyectado en el proceso main');
+    // It is a retry, not a failure: no failure text and no invented MB.
+    expect(summary.failed).toEqual([]);
+    expect(summary.freedMb).toBe(3.1);
+  });
+
+  it('says IPC when that channel answered, and names no transport when none reported it', () => {
+    const viaIpc = summarizeRamPurge({
+      purge: { freedMb: 0, details: [] },
+      hostPurge: { success: true, freedMb: 64, message: 'Memoria liberada: 64 MB medidos.', transport: 'ipc', warnings: [] },
+      beforeHost: null,
+      afterHost: null
+    });
+
+    expect(viaIpc.hostTransport).toBe('ipc');
+    expect(viaIpc.details.join(' ')).toContain('vía IPC de Electron');
+    expect(viaIpc.details.join(' ')).not.toContain('backend HTTP');
+
+    const unknown = summarizeRamPurge({
+      purge: { freedMb: 0 },
+      hostPurge: { success: true, freedMb: 0, message: '' },
+      beforeHost: null,
+      afterHost: null
+    });
+
+    expect(unknown.hostTransport).toBeNull();
+    // Without a reported transport the log must not claim one.
+    expect(unknown.details.join(' ')).not.toContain('vía');
+  });
+});
+
+describe('describePurgeActions / purgeActionsHeading', () => {
+  it('says one action in singular for a single completed step', () => {
+    expect(describePurgeActions(1)).toBe('1 acción completada');
+    expect(purgeActionsHeading(1)).toBe('Acción completada');
+  });
+
+  it('keeps the plural for zero and for several steps', () => {
+    expect(describePurgeActions(0)).toBe('0 acciones completadas');
+    expect(describePurgeActions(2)).toBe('2 acciones completadas');
+    expect(purgeActionsHeading(0)).toBe('Acciones completadas');
+    expect(purgeActionsHeading(2)).toBe('Acciones completadas');
   });
 });
