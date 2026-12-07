@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   close: () => ipcRenderer.invoke('app:close'),
   getVersion: () => ipcRenderer.invoke('app:get-version'),
   isPackaged: () => ipcRenderer.invoke('app:is-packaged'),
+  // Base URL of the API the main process started; the session cookie is
+  // bound to that origin, so the renderer must use it instead of guessing.
+  getApiBase: () => ipcRenderer.invoke('app:get-api-base'),
 
   // Real System Deep Inspection & Execution APIs
   getSystemInfo: () => ipcRenderer.invoke('system:get-info'),

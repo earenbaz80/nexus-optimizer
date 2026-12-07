@@ -5,6 +5,8 @@ export interface ElectronAPI {
   close?: () => void;
   getVersion?: () => Promise<string>;
   isPackaged?: () => Promise<boolean>;
+  /** Base URL of the API the shell started, e.g. http://127.0.0.1:53124 */
+  getApiBase?: () => Promise<string | null>;
   getSystemInfo?: () => Promise<any>;
   getInstalledApps?: () => Promise<any[]>;
   getDrivers?: () => Promise<any[]>;

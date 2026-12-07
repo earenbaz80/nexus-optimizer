@@ -264,6 +264,17 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   // Session cookie is required by the host API; always send it on loopback calls.
   const opts: RequestInit = { credentials: 'include', ...init };
 
+  // 0. Inside the packaged app the shell starts the API on an ephemeral port
+  //    and reports it here, so there is nothing to probe.
+  if (discoveredApiBase === null && typeof window !== 'undefined' && window.electronAPI?.getApiBase) {
+    try {
+      const base = await window.electronAPI.getApiBase();
+      if (base) discoveredApiBase = base.replace(/\/$/, '');
+    } catch {
+      // Keep probing below: an older shell may not expose it.
+    }
+  }
+
   // 1. If we already found the working backend base URL, use it first
   if (discoveredApiBase !== null) {
     const res = await checkJsonEndpoint(`${discoveredApiBase}${normPath}`, opts);

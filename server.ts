@@ -1,6 +1,5 @@
 import express from 'express';
 import http from 'http';
-import { createServer as createViteServer } from 'vite';
 import os from 'os';
 import { exec, execFile } from 'child_process';
 import { promisify } from 'util';
@@ -44,6 +43,9 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+// The packaged app runs this file from dist-server/, so the shell passes the
+// real build directory explicitly instead of relying on a relative guess.
+const DIST_DIR = process.env.NEXUS_DIST_DIR || path.resolve(__dirname, 'dist');
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
 
@@ -1030,6 +1032,8 @@ Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Jso
 
   // Vite integration
   if (!isProd) {
+    // Imported lazily so the packaged server does not carry the dev server.
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       logLevel: 'silent',
       server: {
@@ -1039,9 +1043,9 @@ Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Jso
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+    app.use(express.static(DIST_DIR));
     app.get('*', (req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+      res.sendFile(path.join(DIST_DIR, 'index.html'));
     });
   }
 
@@ -1070,8 +1074,41 @@ async function startServer() {
   listenOnPort(app, Number(process.env.PORT) || 3000);
 }
 
-// The integration tests import this module to mount it themselves; only a real
-// entry point (`npm run dev` / `npm start`) brings the server up on import.
-if (!process.env.VITEST) {
+/**
+ * Starts the real API on loopback and resolves once it is listening.
+ *
+ * The Electron shell uses port 0 so two copies of the app can run at once
+ * without fighting over 3000; the renderer only ever learns the actual port
+ * through the preload bridge.
+ */
+export interface ApiServerHandle {
+  port: number;
+  close: () => Promise<void>;
+}
+
+export async function startApiServer(port = 0): Promise<ApiServerHandle> {
+  const app = await createApp();
+
+  return new Promise<ApiServerHandle>((resolve, reject) => {
+    const server: http.Server = app.listen(port, '127.0.0.1', () => {
+      const address = server.address();
+      const boundPort = typeof address === 'object' && address ? address.port : port;
+      console.log(`[Nexus Optimizer] API en http://127.0.0.1:${boundPort}`);
+      resolve({
+        port: boundPort,
+        close: () => new Promise<void>((done) => server.close(() => done())),
+      });
+    });
+    server.on('error', reject);
+  });
+}
+
+// Only a real entry point (`npm run dev` / `npm start`) brings the server up on
+// import: the integration tests mount it themselves and the Electron shell
+// starts it explicitly with startApiServer().
+const isEntryPoint = Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1] as string) === __filename;
+
+if (!process.env.VITEST && isEntryPoint) {
   startServer();
 }

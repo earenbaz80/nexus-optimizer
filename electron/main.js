@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, Menu, session } from 'electron';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import crypto from 'crypto';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import os from 'os';
@@ -30,6 +31,29 @@ const __dirname = path.dirname(__filename);
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 let mainWindow = null;
+// The packaged app has no backend of its own: the API runs in this process on
+// an ephemeral port and the window is loaded from that same origin, so the
+// session cookie and the same-origin gate work exactly as they do on the web.
+let apiServer = null;
+let apiBase = null;
+
+async function startLocalApi() {
+  const entry = app.isPackaged
+    // Bundled server is unpacked from the asar so Node's ESM loader can import it.
+    ? path.join(process.resourcesPath, 'app.asar.unpacked', 'dist-server', 'server.mjs')
+    : path.join(__dirname, '..', 'dist-server', 'server.mjs');
+
+  process.env.NODE_ENV = 'production';
+  process.env.NEXUS_API_TOKEN = crypto.randomBytes(32).toString('hex');
+  process.env.NEXUS_DIST_DIR = path.join(app.getAppPath(), 'dist');
+
+  const mod = await import(pathToFileURL(entry).href);
+  const handle = await mod.startApiServer(0);
+  apiServer = handle;
+  apiBase = `http://127.0.0.1:${handle.port}`;
+  console.log(`[Nexus Optimizer] API local en ${apiBase}`);
+  return apiBase;
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -105,7 +129,11 @@ function createWindow() {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else if (isDev) {
     mainWindow.loadURL('http://localhost:3000');
+  } else if (apiBase) {
+    mainWindow.loadURL(apiBase);
   } else {
+    // Degraded: the API did not start, so load the shell from disk and let the
+    // panels that only need IPC keep working.
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 
@@ -146,6 +174,10 @@ ipcMain.handle('app:close', () => {
 
 ipcMain.handle('app:get-version', () => {
   return app.getVersion();
+});
+
+ipcMain.handle('app:get-api-base', () => {
+  return apiBase;
 });
 
 ipcMain.handle('app:is-packaged', () => {
@@ -285,7 +317,7 @@ ipcMain.handle('system:open-external', async (event, url) => {
   }
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   // CSP for Electron (defense in depth)
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
@@ -297,6 +329,14 @@ app.whenReady().then(() => {
       }
     });
   });
+
+  if (app.isPackaged) {
+    try {
+      await startLocalApi();
+    } catch (err) {
+      console.error('[Nexus Optimizer] No se pudo levantar la API local:', err);
+    }
+  }
 
   createWindow();
 
@@ -310,5 +350,13 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
+  }
+});
+
+app.on('before-quit', () => {
+  if (apiServer) {
+    // Fire and forget: the process is already leaving.
+    apiServer.close().catch(() => {});
+    apiServer = null;
   }
 });

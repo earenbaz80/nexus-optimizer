@@ -2,6 +2,7 @@ node_modules/
 build/*
 !build/icon.ico
 dist/
+dist-server/
 dist-electron-build/
 release/
 coverage/
