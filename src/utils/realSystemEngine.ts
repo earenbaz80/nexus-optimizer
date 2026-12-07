@@ -238,8 +238,14 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: st
     finalMemMb = Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize || 0) / (1024 * 1024));
   }
 
-  const freedMb = Number(Math.abs(initialMemMb - finalMemMb).toFixed(1));
-  details.push(`Búferes de memoria liberados: ~${freedMb} MB devueltos al sistema.`);
+  // Solo cuenta como liberado lo que el heap realmente bajó; si subió, no se
+  // reporta una "liberación" que no ocurrió.
+  const freedMb = Number(Math.max(0, initialMemMb - finalMemMb).toFixed(1));
+  details.push(
+    initialMemMb === 0 && finalMemMb === 0
+      ? 'Heap JS no medible en este entorno: no se reporta memoria liberada.'
+      : `Heap JS: ${initialMemMb} MB -> ${finalMemMb} MB (${freedMb} MB liberados).`
+  );
 
   return { freedMb, details };
 }

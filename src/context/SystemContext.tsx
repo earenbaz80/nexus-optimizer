@@ -42,9 +42,9 @@ import {
   readHostSoftware,
   fetchPrivileges,
   ActionResult,
-  RealStorageAudit,
   RealHostInfo
 } from '../utils/realSystemEngine';
+import { buildScanCategories, summarizeScan, summarizeOptimization } from '../shared/smartCare';
 
 interface SystemContextType {
   activeTab: NavigationTab;
@@ -176,68 +176,6 @@ interface SystemContextType {
 }
 
 const SystemContext = createContext<SystemContextType | undefined>(undefined);
-
-// Helper to construct REAL scan categories based on actual device telemetry
-function buildRealCategories(
-  audit: RealStorageAudit | null,
-  pingMs: number,
-  report: FullSystemReport | null,
-  host: RealHostInfo | null
-): ScanCategory[] {
-  if (!report && !host) return [];
-
-  const cacheCount = (audit?.cacheEntriesCount || 0) + (audit?.resourceEntriesCount || 0) + (audit?.localStorageKeysCount || 0);
-  const cacheMb = audit?.usedMb || 12.0;
-
-  return [
-    {
-      id: 'junk_files',
-      name: 'Búferes de Memoria y Almacenamiento Web',
-      description: 'Caché persistente (CacheStorage), búferes de renderizado y registros temporales reales.',
-      count: Math.max(1, cacheCount),
-      sizeMb: cacheMb,
-      status: 'idle',
-      selected: true,
-      severity: cacheMb > 50 ? 'high' : 'medium',
-      details: [
-        `Archivos en CacheStorage: ${audit?.cacheEntriesCount || 0} elementos (${((audit?.cacheStorageBytes || 0) / (1024 * 1024)).toFixed(1)} MB)`,
-        `Claves en LocalStorage: ${audit?.localStorageKeysCount || 0} registros`,
-        `Recursos en búfer de red: ${audit?.resourceEntriesCount || 0} solicitudes`,
-        `Variables de sesión: ${audit?.sessionStorageKeysCount || 0} entradas`
-      ]
-    },
-    {
-      id: 'registry_issues',
-      name: 'Parámetros del Sistema y Configuración del Kernel',
-      description: 'Alineación de memoria virtual, descriptores de archivos del host y aceleración gráfica por hardware.',
-      count: 2,
-      sizeMb: 0.4,
-      status: 'idle',
-      selected: true,
-      severity: 'low',
-      details: [
-        `Kernel / SO Host: ${host?.distro || report?.software.osName || 'Host'}`,
-        `Aceleración por GPU: ${report?.hardware.gpuRenderer || 'Activa'}`,
-        `Arquitectura: ${host?.arch || report?.hardware.cpuArchitecture || 'x86_64'}`
-      ]
-    },
-    {
-      id: 'network_optim',
-      name: 'Latencia de Red y Conectividad TCP/IP',
-      description: 'Inspección de latencia de paquetes RTT hacia la pila de red del sistema host.',
-      count: 1,
-      sizeMb: 0,
-      status: 'idle',
-      selected: true,
-      severity: pingMs > 100 ? 'high' : 'medium',
-      details: [
-        `Latencia RTT Real: ${pingMs} ms`,
-        `Enlace detectado: ${report?.hardware.downlinkSpeedMbps || 50} Mbps`,
-        `Conexión: ${report?.hardware.connectionType || 'LAN / Ethernet'}`
-      ]
-    }
-  ];
-}
 
 export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTabState, setActiveTabState] = useState<NavigationTab>('dashboard');
@@ -669,7 +607,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       // Update scan categories with actual live measurements
-      setScanCategories(buildRealCategories(audit, pingResult.latencyMs ?? 0, report, host));
+      setScanCategories(buildScanCategories({ audit, host, report, pingMs: pingResult.latencyMs }));
 
       // Build 100% Real Drivers list
       const combinedDrivers: DriverItem[] = [...hostDrivers];
@@ -984,105 +922,141 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
   };
 
-  const startSystemScan = () => {
+  const startSystemScan = async () => {
+    if (scanState === 'scanning') return;
     if (soundBeepEnabled) soundEffects.scanTick();
+
     setScanState('scanning');
     setScanProgress(0);
 
-    const categoriesToScan = scanCategories.filter((c) => c.selected);
-    let progress = 0;
+    // El progreso es la cantidad de sondas que terminaron, no un temporizador:
+    // cada paso lee algo real del navegador o del host.
+    setCurrentScanningCategory('Midiendo almacenamiento del cliente...');
+    const audit = await auditRealClientStorage().catch(() => null);
+    setScanProgress(33);
 
-    const interval = setInterval(() => {
-      progress += 4;
-      setScanProgress(progress);
+    setCurrentScanningCategory('Leyendo estado del host...');
+    const host = await fetchRealHostInfo();
+    const report = await getFullSystemReport().catch(() => null);
+    setScanProgress(66);
 
-      const catIndex = Math.min(
-        categoriesToScan.length - 1,
-        Math.floor((progress / 100) * categoriesToScan.length)
-      );
-      if (categoriesToScan[catIndex]) {
-        setCurrentScanningCategory(categoriesToScan[catIndex].name);
-      }
+    setCurrentScanningCategory('Midiendo latencia de red...');
+    const ping = await measureRealPing();
+    setScanProgress(100);
 
-      if (progress >= 100) {
-        clearInterval(interval);
-        setScanState('scanned');
-        setScanCategories((prev) =>
-          prev.map((c) => (c.selected ? { ...c, status: 'found' } : c))
-        );
-        if (soundBeepEnabled) soundEffects.actionSuccess();
-        showToast('Diagnóstico real completado.');
-      }
-    }, 70);
+    const readings = { audit, host, report, pingMs: ping.latencyMs };
+    const summary = summarizeScan(readings);
+    const measured = buildScanCategories(readings);
+
+    setScanCategories((prev) =>
+      measured.map((cat) => {
+        const previous = prev.find((item) => item.id === cat.id);
+        // Solo se marca como hallazgo lo que la sonda contó; el resto queda idle.
+        return cat.count > 0
+          ? { ...cat, status: 'found' as const, selected: previous ? previous.selected : cat.selected }
+          : { ...cat, selected: previous ? previous.selected : cat.selected };
+      })
+    );
+    setCurrentScanningCategory('');
+    setScanState('scanned');
+
+    const selected = measured.filter((cat) => cat.selected);
+    const foundCount = selected.reduce((acc, cat) => acc + cat.count, 0);
+    const recoverableMb = selected.reduce((acc, cat) => acc + cat.sizeMb, 0);
+
+    if (soundBeepEnabled) soundEffects.actionSuccess();
+    showToast(
+      summary.success
+        ? `Diagnóstico real: ${foundCount} elementos, ${recoverableMb.toFixed(1)} MB recuperables.`
+        : `Diagnóstico incompleto: ${summary.failed.join(' ')}`
+    );
   };
 
   const executeOptimization = async () => {
+    if (scanState === 'fixing') return;
     if (soundBeepEnabled) soundEffects.scanTick();
+
     setScanState('fixing');
     setScanProgress(0);
+    setCurrentScanningCategory('Purgando caché y búferes...');
 
-    const selectedCount = scanCategories.filter((c) => c.selected).length;
-
-    // Before/after comparison: capture baseline metrics
     const beforeRamUsedGb = telemetry.ramUsedGb;
     const beforeRamPct = telemetry.ramPercentage;
 
-    const [purgeResult, cleanResult] = await Promise.all([
+    const [purge, clean] = await Promise.all([
       executeRealPurge(),
       executeRealSystemClean(['user-temp', 'system-temp', 'thumbnail-cache'])
     ]);
+    setScanProgress(60);
 
-    const totalFreed = Math.round(purgeResult.freedMb + cleanResult.freedMb);
+    // La RAM de después se vuelve a leer del host: restarle los MB borrados era
+    // una cuenta inventada que además no medía memoria liberada.
+    setCurrentScanningCategory('Releyendo memoria del host...');
+    const afterHost = await fetchRealHostInfo();
+    setScanProgress(90);
 
-    let progress = 0;
-    const interval = setInterval(() => {
-      progress += 8;
-      setScanProgress(progress);
+    const summary = summarizeOptimization({ purge, clean, categories: scanCategories, afterHost });
+    setScanProgress(100);
+    setCurrentScanningCategory('');
 
-      if (progress >= 100) {
-        clearInterval(interval);
-        setScanState('completed');
-        setTotalSpaceFreedMb((prev) => Number((prev + totalFreed).toFixed(1)));
-        setTotalIssuesRepaired((prev) => prev + selectedCount);
-        setLastOptimizationDate('Ahora mismo');
+    setTotalSpaceFreedMb((prev) => Number((prev + summary.freedMb).toFixed(1)));
+    if (summary.applied.length > 0) {
+      setTotalIssuesRepaired((prev) => prev + summary.applied.length);
+    }
+    setLastOptimizationDate('Ahora mismo');
+    setScanCategories((prev) =>
+      prev.map((cat) =>
+        summary.cleanedCategoryIds.includes(cat.id) ? { ...cat, status: 'clean', count: 0, sizeMb: 0 } : cat
+      )
+    );
 
-        const afterRamUsedGb = Number((beforeRamUsedGb - totalFreed / 1024).toFixed(2));
+    try {
+      const history = JSON.parse(localStorage.getItem('nexus_optimization_history') || '[]');
+      history.unshift({
+        date: new Date().toISOString(),
+        freedMb: summary.freedMb,
+        actionsCompleted: summary.applied.length,
+        beforeRamUsedGb,
+        afterRamUsedGb: summary.afterRamUsedGb,
+        failed: summary.failed
+      });
+      localStorage.setItem('nexus_optimization_history', JSON.stringify(history.slice(0, 20)));
+    } catch { /* ignore */ }
 
-        // Persist optimization history to localStorage (#22)
-        try {
-          const history = JSON.parse(localStorage.getItem('nexus_optimization_history') || '[]');
-          history.unshift({
-            date: new Date().toISOString(),
-            freedMb: totalFreed,
-            issuesRepaired: selectedCount,
-            beforeRamUsedGb,
-            afterRamUsedGb
-          });
-          localStorage.setItem('nexus_optimization_history', JSON.stringify(history.slice(0, 20)));
-        } catch { /* ignore */ }
+    const ramLine =
+      summary.afterRamUsedGb === null
+        ? `RAM antes: ${beforeRamUsedGb} GB (${beforeRamPct}%). Después: el host no respondió a la relectura.`
+        : `RAM: ${beforeRamUsedGb} GB (${beforeRamPct}%) -> ${summary.afterRamUsedGb} GB (${summary.afterRamPct}%).`;
 
-        setScanCategories((prev) =>
-          prev.map((c) => (c.selected ? { ...c, status: 'clean', count: 0, sizeMb: 0 } : c))
-        );
+    const newLog: AuditLog = {
+      id: `log-${Date.now()}`,
+      timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      category: 'Optimization',
+      action: summary.success
+        ? 'Limpieza profunda y purga de búferes completadas'
+        : 'Limpieza profunda terminada con errores',
+      details: [
+        ...summary.details,
+        ramLine,
+        summary.applied.length > 0
+          ? `Acciones completadas: ${summary.applied.join('; ')}.`
+          : 'No se completó ninguna acción.',
+        ...(summary.failed.length > 0 ? [`Fallos: ${summary.failed.join(' ')}`] : [])
+      ].join(' '),
+      freedSpaceMb: summary.freedMb,
+      itemsRepaired: summary.applied.length
+    };
+    setAuditLogs((prev) => [newLog, ...prev]);
+    setScanState('completed');
 
-        if (soundBeepEnabled) soundEffects.actionSuccess();
-
-        const allDetails = [...purgeResult.details, ...cleanResult.details];
-        allDetails.push(`Comparativa: RAM ${beforeRamUsedGb}GB (${beforeRamPct}%) -> ${afterRamUsedGb}GB.`);
-
-        const newLog: AuditLog = {
-          id: `log-${Date.now()}`,
-          timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-          category: 'Optimization',
-          action: 'Limpieza profunda y optimización real de disco/memoria completada',
-          details: allDetails.join(' '),
-          freedSpaceMb: totalFreed,
-          itemsRepaired: selectedCount
-        };
-        setAuditLogs((prev) => [newLog, ...prev]);
-        showToast(`Optimización real completada: ${totalFreed} MB liberados del sistema.`);
-      }
-    }, 100);
+    if (summary.success) {
+      if (soundBeepEnabled) soundEffects.actionSuccess();
+      showToast(`Optimización real: ${summary.freedMb} MB liberados, ${summary.applied.length} acciones. ${ramLine}`);
+    } else {
+      showToast(
+        `Optimización incompleta: ${summary.applied.length} acciones completadas. ${summary.failed.join(' ')}`
+      );
+    }
   };
 
   const resetScan = () => {

@@ -189,11 +189,11 @@ export const SmartCareDashboard: React.FC = () => {
                 <div className="flex flex-col items-center w-full space-y-3">
                   <div className="text-center space-y-1">
                     <span className="text-xs text-emerald-300 font-bold block crt-glow-emerald font-chakra">{t('scanClean')}</span>
-                    <span className="text-4xl font-black text-emerald-300 font-orbitron tracking-wider crt-glow-emerald">98%</span>
+                    <span className="text-4xl font-black text-emerald-300 font-orbitron tracking-wider crt-glow-emerald">{healthScore}%</span>
                   </div>
 
                   <DosProgressBar
-                    value={98}
+                    value={healthScore}
                     totalBlocks={18}
                     color="emerald"
                     size="md"
