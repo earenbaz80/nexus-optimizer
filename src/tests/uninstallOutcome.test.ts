@@ -33,11 +33,20 @@ describe('verifyUninstallOutcome', () => {
     expect(stillInstalled).toEqual([]);
   });
 
-  it('un inventario vacío confirma la desinstalación', () => {
+  it('un inventario vacío no confirma nada: es una lectura fallida, no un desinstalado', () => {
     const { confirmedRemoved, stillInstalled } = verifyUninstallOutcome(['chrome'], []);
 
-    expect(confirmedRemoved).toEqual(['chrome']);
-    expect(stillInstalled).toEqual([]);
+    expect(confirmedRemoved).toEqual([]);
+    expect(stillInstalled).toBeNull();
+  });
+
+  it('solo confirma las intentadas ausentes, nunca las que no se tocaron', () => {
+    // La lista de removibles sale únicamente de las intentadas: winrar no se
+    // desinstaló, así que no puede aparecer aunque no esté en el inventario.
+    const { confirmedRemoved } = verifyUninstallOutcome(['chrome', 'vlc'], ['winrar']);
+
+    expect(confirmedRemoved).toEqual(['chrome', 'vlc']);
+    expect(confirmedRemoved).not.toContain('winrar');
   });
 
   it('tolera que no haya intentos', () => {

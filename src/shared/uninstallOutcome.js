@@ -16,8 +16,11 @@
 export function verifyUninstallOutcome(attemptedIds, hostIds) {
   const attempted = Array.isArray(attemptedIds) ? attemptedIds : [];
 
-  // Unreadable is not the same as empty: keep the app in the list and say so.
-  if (!Array.isArray(hostIds)) {
+  // Unreadable is not the same as empty, and an empty inventory is not evidence
+  // that every installed app disappeared: on a real machine it means the read
+  // failed (scanner timeout, uninstaller holding locks). Treat both as unknown
+  // and keep the apps, so "no pude confirmarlo" never becomes "se desinstaló".
+  if (!Array.isArray(hostIds) || hostIds.length === 0) {
     return { confirmedRemoved: [], stillInstalled: null };
   }
 

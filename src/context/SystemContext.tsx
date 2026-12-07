@@ -561,13 +561,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
    * Re-reads the host inventory after an uninstall. Returns the ids the host
    * still lists, or null when it could not be read (which is not "none left").
    */
-  const refreshInstalledAppsFromHost = async (): Promise<string[] | null> => {
+  const readHostInventory = async (): Promise<{ software: any[]; apps: InstalledAppItem[] } | null> => {
     const hostSoftware = await readHostSoftware();
     if (!hostSoftware) return null;
-    setSoftware(hostSoftware);
-    const apps = hostSoftware.map(toInstalledApp);
-    setInstalledApps(apps);
-    return apps.map((app) => app.id);
+    return { software: hostSoftware, apps: hostSoftware.map(toInstalledApp) };
   };
 
   /**
@@ -578,14 +575,18 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (soundBeepEnabled) soundEffects.scanTick();
     showToast('Releyendo el inventario del host...');
 
-    const hostIds = await refreshInstalledAppsFromHost();
-    if (hostIds === null) {
-      showToast('No se pudo leer el inventario del host. Reintentá en unos segundos.');
+    const inventory = await readHostInventory();
+    // An empty answer means the read failed, not that the PC has no software:
+    // keep the current list instead of blanking it.
+    if (!inventory || inventory.apps.length === 0) {
+      showToast('No se pudo leer el inventario del host (respuesta vacía). Reintentá en unos segundos.');
       return false;
     }
 
+    setSoftware(inventory.software);
+    setInstalledApps(inventory.apps);
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(`Inventario actualizado: ${hostIds.length} aplicaciones instaladas.`);
+    showToast(`Inventario actualizado: ${inventory.apps.length} aplicaciones instaladas.`);
     return true;
   };
 
@@ -1439,9 +1440,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
 
     // The uninstaller ran, but that is not proof the app is gone: re-read the
-    // host inventory and let it decide, instead of assuming.
-    const hostIds = await refreshInstalledAppsFromHost();
-    const { stillInstalled } = verifyUninstallOutcome([app.id], hostIds);
+    // host inventory and remove this row only if the host no longer lists it.
+    const inventory = await readHostInventory();
+    const hostIds = inventory ? inventory.apps.map((item) => item.id) : null;
+    const { confirmedRemoved, stillInstalled } = verifyUninstallOutcome([app.id], hostIds);
 
     if (stillInstalled === null) {
       showToast(
@@ -1449,7 +1451,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       );
     } else if (stillInstalled.length > 0) {
       showToast(`${app.name} sigue instalada: el desinstalador terminó sin quitarla.`);
-    } else {
+    } else if (confirmedRemoved.length > 0) {
+      // Only this row leaves the list; the rest comes from the host read above,
+      // so an unrelated entry can never disappear because of it.
+      setInstalledApps((prev) => prev.filter((item) => item.id !== app.id));
+      setSoftware((prev) => prev.filter((item) => item.id !== app.id));
       if (soundBeepEnabled) soundEffects.actionSuccess();
       showToast(`${app.name} desinstalada y quitada del inventario.`);
     }
@@ -1484,8 +1490,15 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     // decides, and apps it still lists stay in the list.
     const { succeeded, failed } = partitionByResult(apps, results);
     const attemptedIds = succeeded.map((app) => app.id);
-    const hostIds = attemptedIds.length > 0 ? await refreshInstalledAppsFromHost() : null;
+    const inventory = attemptedIds.length > 0 ? await readHostInventory() : null;
+    const hostIds = inventory ? inventory.apps.map((item) => item.id) : null;
     const { confirmedRemoved, stillInstalled } = verifyUninstallOutcome(attemptedIds, hostIds);
+
+    if (confirmedRemoved.length > 0) {
+      const removed = new Set(confirmedRemoved);
+      setInstalledApps((prev) => prev.filter((item) => !removed.has(item.id)));
+      setSoftware((prev) => prev.filter((item) => !removed.has(item.id)));
+    }
 
     const summary: string[] = [];
     if (confirmedRemoved.length > 0) summary.push(`${confirmedRemoved.length} desinstaladas`);
