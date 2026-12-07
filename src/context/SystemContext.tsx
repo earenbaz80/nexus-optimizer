@@ -45,11 +45,8 @@ import {
   RealHostInfo
 } from '../utils/realSystemEngine';
 import { buildScanCategories, summarizeScan, summarizeOptimization } from '../shared/smartCare';
-import {
-  describePurgeActions,
-  purgeActionsHeading,
-  summarizeRamPurge
-} from '../shared/ramPurge';
+import { summarizeRamPurge } from '../shared/ramPurge';
+import { actionsHeading, describeActions, incompleteRunMessage } from '../shared/actions';
 
 interface SystemContextType {
   activeTab: NavigationTab;
@@ -1044,7 +1041,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...summary.details,
         ramLine,
         summary.applied.length > 0
-          ? `Acciones completadas: ${summary.applied.join('; ')}.`
+          ? `${actionsHeading(summary.applied.length)}: ${summary.applied.join('; ')}.`
           : 'No se completó ninguna acción.',
         ...(summary.failed.length > 0 ? [`Fallos: ${summary.failed.join(' ')}`] : [])
       ].join(' '),
@@ -1056,11 +1053,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     if (summary.success) {
       if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(`Optimización real: ${summary.freedMb} MB liberados, ${summary.applied.length} acciones. ${ramLine}`);
+      showToast(`Optimización real: ${summary.freedMb} MB liberados, ${describeActions(summary.applied.length)}. ${ramLine}`);
     } else {
-      showToast(
-        `Optimización incompleta: ${summary.applied.length} acciones completadas. ${summary.failed.join(' ')}`
-      );
+      showToast(incompleteRunMessage('Optimización', summary.applied.length, summary.failed));
     }
   };
 
@@ -1359,7 +1354,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...summary.details,
         ramLine,
         summary.applied.length > 0
-          ? `${purgeActionsHeading(summary.applied.length)}: ${summary.applied.join('; ')}.`
+          ? `${actionsHeading(summary.applied.length)}: ${summary.applied.join('; ')}.`
           : 'No se completó ninguna acción.',
         ...(summary.failed.length > 0 ? [`Fallos: ${summary.failed.join(' ')}`] : [])
       ].join(' '),
@@ -1371,9 +1366,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (soundBeepEnabled) soundEffects.actionSuccess();
       showToast(`Purga de RAM: ${summary.freedMb} MB medidos. ${ramLine}`);
     } else {
-      showToast(
-        `Purga de RAM incompleta: ${describePurgeActions(summary.applied.length)}. ${summary.failed.join(' ')}`
-      );
+      showToast(incompleteRunMessage('Purga de RAM', summary.applied.length, summary.failed));
     }
   };
 

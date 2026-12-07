@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  describePurgeActions,
-  purgeActionsHeading,
-  summarizeRamPurge
-} from '../shared/ramPurge';
+import { summarizeRamPurge } from '../shared/ramPurge';
 
 /**
  * The purge button used to subtract the megabytes it claimed to free from the
@@ -180,19 +176,5 @@ describe('summarizeRamPurge', () => {
     expect(unknown.hostTransport).toBeNull();
     // Without a reported transport the log must not claim one.
     expect(unknown.details.join(' ')).not.toContain('vía');
-  });
-});
-
-describe('describePurgeActions / purgeActionsHeading', () => {
-  it('says one action in singular for a single completed step', () => {
-    expect(describePurgeActions(1)).toBe('1 acción completada');
-    expect(purgeActionsHeading(1)).toBe('Acción completada');
-  });
-
-  it('keeps the plural for zero and for several steps', () => {
-    expect(describePurgeActions(0)).toBe('0 acciones completadas');
-    expect(describePurgeActions(2)).toBe('2 acciones completadas');
-    expect(purgeActionsHeading(0)).toBe('Acciones completadas');
-    expect(purgeActionsHeading(2)).toBe('Acciones completadas');
   });
 });

@@ -123,16 +123,3 @@ export function summarizeRamPurge(params: {
     afterRamPct: finiteOrNull(afterHost?.memPercentage)
   };
 }
-
-/**
- * The toast used to say "1 acciones completadas". A single step is one action,
- * and zero or several stay plural.
- */
-export function describePurgeActions(count: number): string {
-  return count === 1 ? '1 acción completada' : `${count} acciones completadas`;
-}
-
-/** The audit log's list header for those same steps. */
-export function purgeActionsHeading(count: number): string {
-  return count === 1 ? 'Acción completada' : 'Acciones completadas';
-}
