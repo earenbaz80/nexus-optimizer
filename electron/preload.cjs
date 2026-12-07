@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Base URL of the API the main process started; the session cookie is
   // bound to that origin, so the renderer must use it instead of guessing.
   getApiBase: () => ipcRenderer.invoke('app:get-api-base'),
+  getElevation: () => ipcRenderer.invoke('app:get-elevation'),
 
   // Real System Deep Inspection & Execution APIs
   getSystemInfo: () => ipcRenderer.invoke('system:get-info'),

@@ -1,0 +1,221 @@
+/**
+ * Privilege handling shared by the Express server and the Electron shell.
+ *
+ * Most real actions (HKLM writes, `sc config`, `netsh`, `Remove-AppxPackage
+ * -AllUsers`) need an elevated token, but the app runs as the signed-in user.
+ * Instead of failing with "Access is denied", a command that hits a permission
+ * error is retried once behind a Windows UAC prompt, per action.
+ *
+ * Kept as plain ESM + JSDoc so it can be unit tested without Windows or UAC.
+ */
+
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+const execFileAsync = promisify(execFile);
+
+/** Integrity levels that mean "elevated" on Windows (High / System). */
+export const ELEVATED_SIDS = ['S-1-16-12288', 'S-1-16-16384'];
+
+const CANCELED_MESSAGE = 'Se canceló la confirmación de administrador de Windows.';
+
+/**
+ * Reads `whoami /groups` output and tells whether the token is elevated.
+ * Matching the SID instead of the label keeps it working on any locale.
+ * @param {unknown} output
+ * @returns {boolean}
+ */
+export function parseElevationFromWhoami(output) {
+  if (typeof output !== 'string') return false;
+  return ELEVATED_SIDS.some((sid) => output.includes(sid));
+}
+
+/**
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+export function isPermissionError(error) {
+  const parts = typeof error === 'string'
+    ? [error]
+    : [error?.message, error?.stderr, error?.code];
+  const text = parts.filter(Boolean).join(' ');
+  return /access is denied|acceso denegado|requested registry access is not allowed|requires elevation|se requiere elevaci[oó]n|\bEPERM\b|\bEACCES\b|code:\s*5\b/i.test(text);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isElevationCanceled(value) {
+  const text = typeof value === 'object' && value !== null
+    ? `${value.message || ''} ${value.stderr || ''} ${value.code || ''}`
+    : String(value ?? '');
+  // 1223 is ERROR_CANCELLED: the user dismissed the UAC prompt.
+  return /1223|canceled by the user|cancelada por el usuario|operaci[oó]n se cancel[oó]/i.test(text);
+}
+
+/**
+ * PowerShell single-quoted literal.
+ * @param {string} value
+ * @returns {string}
+ */
+export function psQuote(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+/**
+ * The script that runs *inside* the elevated PowerShell: it executes the real
+ * command and writes its combined output plus the exit code to temp files,
+ * because an elevated process cannot hand its stdout back to this one.
+ * @param {{ file: string, args?: string[], outFile: string, codeFile: string }} params
+ * @returns {string}
+ */
+export function buildElevatedWrapperScript({ file, args = [], outFile, codeFile }) {
+  const call = ['&', psQuote(file), ...args.map(psQuote)].join(' ');
+  return [
+    "$ErrorActionPreference = 'Continue'",
+    `${call} 2>&1 | Out-File -FilePath ${psQuote(outFile)} -Encoding utf8`,
+    `Set-Content -Path ${psQuote(codeFile)} -Value $LASTEXITCODE -Encoding ascii`,
+  ].join('\r\n');
+}
+
+/**
+ * The outer command that raises UAC and waits for the elevated script.
+ * @param {string} innerScriptPath
+ * @returns {{ file: string, args: string[] }}
+ */
+export function buildElevationLaunch(innerScriptPath) {
+  const argumentList = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', innerScriptPath]
+    .map(psQuote)
+    .join(',');
+  const command = [
+    'try {',
+    `  $p = Start-Process -FilePath 'powershell.exe' -ArgumentList @(${argumentList}) -Verb RunAs -Wait -PassThru -WindowStyle Hidden`,
+    '  exit $p.ExitCode',
+    '} catch {',
+    '  Write-Output $_.Exception.Message',
+    '  exit 1223',
+    '}',
+  ].join(' ');
+  return {
+    file: 'powershell.exe',
+    args: ['-NoProfile', '-NonInteractive', '-Command', command],
+  };
+}
+
+let cachedAdmin = null;
+
+/**
+ * Whether the current process already runs elevated. Cached: the token does
+ * not change during a session.
+ * @param {{ platform?: string }} [options]
+ * @returns {Promise<boolean>}
+ */
+export async function detectAdmin({ platform = process.platform } = {}) {
+  if (cachedAdmin !== null) return cachedAdmin;
+
+  if (platform !== 'win32') {
+    cachedAdmin = typeof process.getuid === 'function' && process.getuid() === 0;
+    return cachedAdmin;
+  }
+
+  try {
+    const { stdout } = await execFileAsync('whoami.exe', ['/groups'], {
+      timeout: 8000,
+      windowsHide: true,
+      maxBuffer: 1024 * 1024,
+    });
+    cachedAdmin = parseElevationFromWhoami(stdout);
+  } catch {
+    cachedAdmin = false;
+  }
+  return cachedAdmin;
+}
+
+/** Test helper: forget the memoized answer. */
+export function resetAdminCache() {
+  cachedAdmin = null;
+}
+
+/**
+ * Runs the command with a UAC prompt and returns what it printed.
+ * @param {string} file
+ * @param {string[]} args
+ * @param {{ timeout?: number }} [options]
+ * @returns {Promise<{ stdout: string, stderr: string }>}
+ */
+async function runElevated(file, args, options = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-elev-'));
+  const inner = path.join(dir, 'run.ps1');
+  const outFile = path.join(dir, 'out.txt');
+  const codeFile = path.join(dir, 'code.txt');
+
+  try {
+    fs.writeFileSync(inner, buildElevatedWrapperScript({ file, args, outFile, codeFile }), 'utf8');
+    const launch = buildElevationLaunch(inner);
+
+    try {
+      await execFileAsync(launch.file, launch.args, {
+        timeout: (options.timeout || 120000) + 30000,
+        windowsHide: true,
+        maxBuffer: 1024 * 1024,
+      });
+    } catch (err) {
+      if (isElevationCanceled(err)) {
+        const canceled = new Error(CANCELED_MESSAGE);
+        canceled.code = 'NEXUS_ELEVATION_CANCELED';
+        throw canceled;
+      }
+      throw err;
+    }
+
+    const stdout = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8').trim() : '';
+    const exitCode = fs.existsSync(codeFile) ? Number(fs.readFileSync(codeFile, 'utf8').trim()) : 0;
+
+    if (exitCode !== 0) {
+      const failure = new Error(stdout || `La acción con permisos de administrador terminó con código ${exitCode}.`);
+      failure.code = exitCode;
+      failure.stdout = stdout;
+      failure.stderr = '';
+      throw failure;
+    }
+
+    return { stdout, stderr: '' };
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+}
+
+/**
+ * Drop-in replacement for `execFile` that retries once with elevation when the
+ * command fails for lack of permissions. Read-only commands never fail that
+ * way, so they never raise a prompt.
+ *
+ * @param {string} file
+ * @param {string[]} args
+ * @param {Record<string, unknown> & { elevate?: boolean }} [options]
+ * @returns {Promise<{ stdout: string, stderr: string }>}
+ */
+export async function runPrivileged(file, args, options = {}) {
+  const { elevate = true, ...execOptions } = options;
+
+  try {
+    return await execFileAsync(file, args, {
+      maxBuffer: 1024 * 1024 * 10,
+      windowsHide: true,
+      ...execOptions,
+    });
+  } catch (err) {
+    const platform = typeof execOptions.platform === 'string' ? execOptions.platform : process.platform;
+    if (!elevate || platform !== 'win32') throw err;
+    if (!isPermissionError(err)) throw err;
+    if (await detectAdmin({ platform })) throw err;
+
+    return runElevated(file, args, execOptions);
+  }
+}
+
+export { CANCELED_MESSAGE };

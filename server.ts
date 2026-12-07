@@ -1,7 +1,7 @@
 import express from 'express';
 import http from 'http';
 import os from 'os';
-import { exec, execFile } from 'child_process';
+import { exec } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -27,6 +27,7 @@ import { getRealDisks } from './src/shared/disks.js';
 import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw } from './src/shared/hardwareEngine.js';
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 import { normalizeRegistryType } from './src/shared/registryType.js';
+import { runPrivileged, detectAdmin } from './src/shared/privileges.js';
 import { APP_CATALOG, getAppsByCategory } from './src/shared/appCatalog.js';
 import { PRESETS } from './src/shared/presets.js';
 import {
@@ -47,7 +48,13 @@ const __dirname = path.dirname(__filename);
 // real build directory explicitly instead of relying on a relative guess.
 const DIST_DIR = process.env.NEXUS_DIST_DIR || path.resolve(__dirname, 'dist');
 const execAsync = promisify(exec);
-const execFileAsync = promisify(execFile);
+/**
+ * Every command goes through this helper: it runs unelevated first and, only
+ * when the failure is a permission error, retries once behind a UAC prompt so
+ * HKLM / sc / netsh / Appx actions stop failing with "Access is denied".
+ */
+const execAdmin = (file: string, args: string[], options: Record<string, unknown> = {}) =>
+  runPrivileged(file, args, options);
 
 /**
  * Per-process session token. Every /api/* call must present it as a cookie.
@@ -176,6 +183,16 @@ export async function createApp() {
     next();
   });
   // --- End security gate ---------------------------------------------------
+
+  // Lets the UI warn that the next system action will ask for elevation.
+  app.get('/api/system/privileges', async (_req, res) => {
+    const isAdmin = await detectAdmin();
+    res.json({
+      isAdmin,
+      platform: process.platform,
+      canElevate: process.platform === 'win32' && !isAdmin,
+    });
+  });
 
   // 1. Real System Hardware & OS Info
   app.get('/api/system/info', async (req, res) => {
@@ -356,7 +373,7 @@ export async function createApp() {
   async function getProcessName(pid: number): Promise<string | null> {
     try {
       if (isWindows) {
-        const { stdout } = await execFileAsync(
+        const { stdout } = await execAdmin(
           'tasklist.exe',
           ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'],
           { timeout: 8000, windowsHide: true }
@@ -388,9 +405,9 @@ export async function createApp() {
 
     try {
       if (isWindows) {
-        await execFileAsync('taskkill.exe', ['/PID', String(pid), '/F'], { timeout: 10000, windowsHide: true });
+        await execAdmin('taskkill.exe', ['/PID', String(pid), '/F'], { timeout: 10000, windowsHide: true });
       } else {
-        await execFileAsync('kill', ['-9', String(pid)], { timeout: 10000 });
+        await execAdmin('kill', ['-9', String(pid)], { timeout: 10000 });
       }
       res.json({ success: true, message: `Proceso ${name} (PID ${pid}) terminado.` });
     } catch (err: any) {
@@ -458,11 +475,11 @@ export async function createApp() {
       if (isWindows) {
         const psScript = `$ErrorActionPreference='SilentlyContinue'; [System.GC]::Collect(); [System.GC]::WaitForPendingFinalizers(); [System.GC]::Collect()`;
         const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
-        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { timeout: 15000, windowsHide: true });
+        await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { timeout: 15000, windowsHide: true });
       } else if (isLinux) {
         // Only sync disk buffers. We deliberately do NOT write to /proc/sys/vm/drop_caches
         // (requires root, can hurt performance, and is not a real "free RAM" win).
-        await execFileAsync('sync', [], { timeout: 10000 });
+        await execAdmin('sync', [], { timeout: 10000 });
       }
     } catch (err: any) {
       // measurement still attempted below
@@ -561,7 +578,7 @@ export async function createApp() {
         return res.status(400).json({ error: `"${definition.id}" no está disponible en ${platform}.` });
       }
 
-      const { stdout, stderr } = await execFileAsync(spec.bin, spec.args, {
+      const { stdout, stderr } = await execAdmin(spec.bin, spec.args, {
         timeout: 10000,
         maxBuffer: 1024 * 1024,
         windowsHide: true
@@ -601,7 +618,7 @@ export async function createApp() {
           if (regValue === '<RemoveEntry>') {
             // Remove the registry value
             try {
-              await execFileAsync('reg.exe', ['delete', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/f'], { timeout: 10000, windowsHide: true });
+              await execAdmin('reg.exe', ['delete', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/f'], { timeout: 10000, windowsHide: true });
               results.push(`Removed ${regName} from ${regPath}`);
             } catch {
               // Value may not exist; that's fine
@@ -609,7 +626,7 @@ export async function createApp() {
           } else {
             // Set the registry value
             const regArgs = ['add', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/t', regType, '/d', regValue, '/f'];
-            await execFileAsync('reg.exe', regArgs, { timeout: 10000, windowsHide: true });
+            await execAdmin('reg.exe', regArgs, { timeout: 10000, windowsHide: true });
             results.push(`Set ${regName}=${regValue} in ${regPath}`);
           }
         }
@@ -620,7 +637,7 @@ export async function createApp() {
         for (const svc of tweak.services) {
           const startupType = isUndo ? ((svc as any).originalType || svc.startupType) : svc.startupType;
           try {
-            await execFileAsync('sc.exe', ['config', svc.name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true });
+            await execAdmin('sc.exe', ['config', svc.name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true });
             results.push(`Service ${svc.name} set to ${startupType}`);
           } catch (err) {
             results.push(`Service ${svc.name}: ${(err as Error).message}`);
@@ -639,7 +656,7 @@ export async function createApp() {
               const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
               fs.writeFileSync(tmpFile, psScript, 'utf8');
               try {
-                const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+                const { stdout } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
                 results.push(stdout.trim() || 'Script executed');
               } finally {
                 try { fs.unlinkSync(tmpFile); } catch {}
@@ -659,7 +676,7 @@ export async function createApp() {
             const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
             fs.writeFileSync(tmpFile, s.trim(), 'utf8');
             try {
-              await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+              await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
             } finally {
               try { fs.unlinkSync(tmpFile); } catch {}
             }
@@ -697,19 +714,19 @@ export async function createApp() {
     }
     try {
       // Get active interface
-      const { stdout: iface } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-NetAdapter | Where-Object { $_.Status -eq \"Up\" } | Select-Object -First 1).Name'], { timeout: 10000, windowsHide: true });
+      const { stdout: iface } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-NetAdapter | Where-Object { $_.Status -eq \"Up\" } | Select-Object -First 1).Name'], { timeout: 10000, windowsHide: true });
       const ifaceName = iface.trim();
       if (!ifaceName) {
         return res.status(400).json({ success: false, message: 'No se encontró interfaz de red activa.' });
       }
       if (!primary) {
         // Reset to DHCP
-        await execFileAsync('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'source=dhcp'], { timeout: 10000, windowsHide: true });
+        await execAdmin('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'source=dhcp'], { timeout: 10000, windowsHide: true });
         return res.json({ success: true, message: `DNS restablecido a DHCP en ${ifaceName}.` });
       }
-      await execFileAsync('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'static', primary], { timeout: 10000, windowsHide: true });
+      await execAdmin('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'static', primary], { timeout: 10000, windowsHide: true });
       if (secondary) {
-        await execFileAsync('netsh', ['interface', 'ip', 'add', 'dns', `name=${ifaceName}`, secondary, 'index=2'], { timeout: 10000, windowsHide: true });
+        await execAdmin('netsh', ['interface', 'ip', 'add', 'dns', `name=${ifaceName}`, secondary, 'index=2'], { timeout: 10000, windowsHide: true });
       }
       return res.json({ success: true, message: `DNS configurado: ${primary}${secondary ? ', ' + secondary : ''} en ${ifaceName}.` });
     } catch (err) {
@@ -731,7 +748,7 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -not
       const tmpFile = path.join(os.tmpdir(), `nexus-appx-${Date.now()}.ps1`);
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
-        const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        const { stdout } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
         const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
         const list = Array.isArray(parsed) ? parsed : [parsed];
         res.json({ apps: list.filter(Boolean) });
@@ -760,7 +777,7 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -not
       const tmpFile = path.join(os.tmpdir(), `nexus-appxrm-${Date.now()}.ps1`);
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
-        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
         res.json({ success: true, message: 'AppX eliminado.' });
       } finally {
         try { fs.unlinkSync(tmpFile); } catch {}
@@ -783,7 +800,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
       const tmpFile = path.join(os.tmpdir(), `nexus-feat-${Date.now()}.ps1`);
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
-        const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        const { stdout } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
         const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
         const list = Array.isArray(parsed) ? parsed : [parsed];
         res.json({ features: list.filter(Boolean) });
@@ -813,7 +830,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
       const tmpFile = path.join(os.tmpdir(), `nexus-feattoggle-${Date.now()}.ps1`);
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
-        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 120000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 120000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
         res.json({ success: true, message: `Feature ${enable ? 'habilitada' : 'deshabilitada'}: ${featureName}` });
       } finally {
         try { fs.unlinkSync(tmpFile); } catch {}
@@ -838,7 +855,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
       return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
     }
     try {
-      await execFileAsync('winget', ['install', '--id', wingetId, '--silent', '--accept-package-agreements', '--accept-source-agreements'], { timeout: 300000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+      await execAdmin('winget', ['install', '--id', wingetId, '--silent', '--accept-package-agreements', '--accept-source-agreements'], { timeout: 300000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
       res.json({ success: true, message: `${wingetId} instalado.` });
     } catch (err) {
       res.status(500).json({ success: false, message: (err as Error).message });
@@ -884,16 +901,16 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
           const regPath = entry.path.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER');
           if (entry.value === '<RemoveEntry>') {
             // "Remove if present": a missing value is the desired end state.
-            try { await execFileAsync('reg.exe', ['delete', regPath, '/v', entry.name, '/f'], { timeout: 10000, windowsHide: true }); } catch {}
+            try { await execAdmin('reg.exe', ['delete', regPath, '/v', entry.name, '/f'], { timeout: 10000, windowsHide: true }); } catch {}
           } else {
-            await attempt(entry.name, () => execFileAsync('reg.exe', ['add', regPath, '/v', entry.name, '/t', normalizeRegistryType(entry.type), '/d', entry.value, '/f'], { timeout: 10000, windowsHide: true }));
+            await attempt(entry.name, () => execAdmin('reg.exe', ['add', regPath, '/v', entry.name, '/t', normalizeRegistryType(entry.type), '/d', entry.value, '/f'], { timeout: 10000, windowsHide: true }));
           }
         }
       }
 
       if (tweak.services) {
         for (const svc of tweak.services) {
-          await attempt(`servicio ${svc.name}`, () => execFileAsync('sc.exe', ['config', svc.name, `start=${svc.startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true }));
+          await attempt(`servicio ${svc.name}`, () => execAdmin('sc.exe', ['config', svc.name, `start=${svc.startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true }));
         }
       }
 
@@ -904,7 +921,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
             const tmpFile = path.join(os.tmpdir(), `nexus-preset-${Date.now()}.ps1`);
             fs.writeFileSync(tmpFile, s.trim(), 'utf8');
             try {
-              await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+              await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
             } finally {
               try { fs.unlinkSync(tmpFile); } catch {}
             }
@@ -942,7 +959,7 @@ if (-not $tasks) { Write-Output '[]' } else { $tasks }
       const tmpFile = path.join(os.tmpdir(), `nexus-tasks-${Date.now()}.ps1`);
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
-        const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        const { stdout } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
         const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
         const list = Array.isArray(parsed) ? parsed : [parsed];
         res.json({ tasks: list.filter(Boolean) });
@@ -974,7 +991,7 @@ if (-not $tasks) { Write-Output '[]' } else { $tasks }
       const tmpFile = path.join(os.tmpdir(), `nexus-taskdis-${Date.now()}.ps1`);
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
-        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
         res.json({ success: true, message: `Tarea deshabilitada: ${taskName}` });
       } finally {
         try { fs.unlinkSync(tmpFile); } catch {}
@@ -997,7 +1014,7 @@ Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Jso
       const tmpFile = path.join(os.tmpdir(), `nexus-winsvc-${Date.now()}.ps1`);
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
-        const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+        const { stdout } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
         const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
         const list = Array.isArray(parsed) ? parsed : [parsed];
         res.json({ services: list.filter(Boolean) });
@@ -1023,7 +1040,7 @@ Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Jso
       return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
     }
     try {
-      await execFileAsync('sc.exe', ['config', name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true });
+      await execAdmin('sc.exe', ['config', name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true });
       res.json({ success: true, message: `Servicio ${name} configurado a ${startupType}.` });
     } catch (err) {
       res.status(500).json({ success: false, message: (err as Error).message });

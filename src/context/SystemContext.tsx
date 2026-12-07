@@ -40,6 +40,7 @@ import {
   executeRealHostMemoryPurge,
   partitionByResult,
   readHostSoftware,
+  fetchPrivileges,
   ActionResult,
   RealStorageAudit,
   RealHostInfo
@@ -59,6 +60,8 @@ interface SystemContextType {
   // Real Hardware Inspection & Environment Validation
   realReport: FullSystemReport | null;
   hostInfo: RealHostInfo | null;
+  /** null until the check answers; false means actions will ask for elevation. */
+  isAdmin: boolean | null;
   refreshRealHardwareReport: () => Promise<void>;
   isInspectingHardware: boolean;
   isSupportedOS: boolean;
@@ -482,6 +485,17 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [realReport, setRealReport] = useState<FullSystemReport | null>(null);
   const [hostInfo, setHostInfo] = useState<RealHostInfo | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+
+  // Ask once whether the app runs elevated; the banner depends on it.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const privileges = await fetchPrivileges();
+      if (!cancelled && privileges) setIsAdmin(privileges.isAdmin);
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   // Recompute health score from real data (no hardcoded 98)
   useEffect(() => {
@@ -1570,6 +1584,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         telemetry,
         healthScore,
         lastOptimizationDate,
+        isAdmin,
         totalSpaceFreedMb,
         totalIssuesRepaired,
         realReport,

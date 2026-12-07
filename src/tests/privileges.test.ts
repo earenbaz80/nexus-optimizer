@@ -1,0 +1,97 @@
+import { describe, it, expect } from 'vitest';
+import {
+  parseElevationFromWhoami,
+  isPermissionError,
+  isElevationCanceled,
+  buildElevatedWrapperScript,
+  buildElevationLaunch,
+  psQuote,
+} from '../shared/privileges.js';
+
+describe('parseElevationFromWhoami', () => {
+  it('detecta el nivel alto por su SID, sin depender del idioma', () => {
+    const output = [
+      'Nombre del grupo    SID',
+      '=================== =============================================',
+      'Etiqueta obligatoria\\Nivel obligatorio alto  S-1-16-12288',
+    ].join('\n');
+
+    expect(parseElevationFromWhoami(output)).toBe(true);
+  });
+
+  it('detecta el nivel de sistema', () => {
+    expect(parseElevationFromWhoami('S-1-16-16384  System Mandatory Level')).toBe(true);
+  });
+
+  it('un token normal (medio) no está elevado', () => {
+    const output = 'Mandatory Label\\Medium Mandatory Level  S-1-16-8192';
+    expect(parseElevationFromWhoami(output)).toBe(false);
+  });
+
+  it('tolera entradas vacías', () => {
+    expect(parseElevationFromWhoami('')).toBe(false);
+    expect(parseElevationFromWhoami(undefined)).toBe(false);
+  });
+});
+
+describe('isPermissionError', () => {
+  it('reconoce los mensajes de Windows en inglés y español', () => {
+    expect(isPermissionError(new Error('Access is denied.'))).toBe(true);
+    expect(isPermissionError('Acceso denegado.')).toBe(true);
+    expect(isPermissionError(new Error('Requested registry access is not allowed.'))).toBe(true);
+    expect(isPermissionError({ stderr: 'ERROR: Access is denied.' })).toBe(true);
+  });
+
+  it('no confunde otros fallos con permisos', () => {
+    expect(isPermissionError(new Error('The system cannot find the path specified.'))).toBe(false);
+    expect(isPermissionError('winget: package not found')).toBe(false);
+  });
+});
+
+describe('isElevationCanceled', () => {
+  it('reconoce el código 1223 de UAC', () => {
+    expect(isElevationCanceled({ code: 1223 })).toBe(true);
+    expect(isElevationCanceled('The operation was canceled by the user.')).toBe(true);
+    expect(isElevationCanceled('La operación se canceló por el usuario.')).toBe(true);
+  });
+
+  it('no trata otros errores como cancelación', () => {
+    expect(isElevationCanceled('Access is denied')).toBe(false);
+  });
+});
+
+describe('buildElevatedWrapperScript', () => {
+  it('cita el ejecutable y cada argumento', () => {
+    const script = buildElevatedWrapperScript({
+      file: 'C:\\Windows\\System32\\reg.exe',
+      args: ['add', 'HKLM\\Software\\X', '/v', 'Valor', '/d', 'con espacio'],
+      outFile: 'C:\\Temp\\out.txt',
+      codeFile: 'C:\\Temp\\code.txt',
+    });
+
+    expect(script).toContain("& 'C:\\Windows\\System32\\reg.exe'");
+    expect(script).toContain("'con espacio'");
+    expect(script).toContain('$LASTEXITCODE');
+    expect(script).toContain("Out-File -FilePath 'C:\\Temp\\out.txt'");
+  });
+
+  it('escapa las comillas simples', () => {
+    expect(psQuote("O'Brien")).toBe("'O''Brien'");
+  });
+});
+
+describe('buildElevationLaunch', () => {
+  it('lanza el script con RunAs y espera el resultado', () => {
+    const launch = buildElevationLaunch('C:\\Temp\\nexus\\run.ps1');
+
+    expect(launch.file).toBe('powershell.exe');
+    const command = launch.args.join(' ');
+    expect(command).toContain('-Verb RunAs');
+    expect(command).toContain('-Wait');
+    expect(command).toContain("'C:\\Temp\\nexus\\run.ps1'");
+  });
+
+  it('devuelve 1223 si el usuario rechaza el aviso', () => {
+    expect(buildElevationLaunch('x.ps1').args.join(' ')).toContain('exit 1223');
+  });
+});

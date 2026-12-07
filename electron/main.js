@@ -22,6 +22,7 @@ import {
   executeScanDrivers
 } from './systemEngine.js';
 import { getCommandById, COMMAND_IDS } from '../src/shared/commandCatalog.js';
+import { detectAdmin } from '../src/shared/privileges.js';
 import { executeDeepSystemClean } from '../src/shared/systemClean.js';
 
 const execFileAsync = promisify(execFile);
@@ -180,6 +181,11 @@ ipcMain.handle('app:get-api-base', () => {
   return apiBase;
 });
 
+ipcMain.handle('app:get-elevation', async () => {
+  const isAdmin = await detectAdmin();
+  return { isAdmin, canElevate: process.platform === 'win32' };
+});
+
 ipcMain.handle('app:is-packaged', () => {
   return app.isPackaged;
 });
@@ -329,6 +335,17 @@ app.whenReady().then(async () => {
       }
     });
   });
+
+  try {
+    const isAdmin = await detectAdmin();
+    console.log(
+      `[Nexus Optimizer] Privilegios: ${isAdmin
+        ? 'administrador'
+        : 'usuario estándar (las acciones del sistema pedirán elevación)'}`
+    );
+  } catch {
+    // Detection is advisory: never block startup on it.
+  }
 
   if (app.isPackaged) {
     try {

@@ -3,6 +3,7 @@
  * Performs 100% real Windows (PowerShell/WMI/Registry) & Linux system inspection and repairs.
  */
 import { exec, execFile } from 'child_process';
+import { runPrivileged } from './privileges.js';
 import { promisify } from 'util';
 import os from 'os';
 import fs from 'fs';
@@ -662,7 +663,7 @@ export async function executeFixRegistryItem(data) {
             fs.writeFileSync(backupFile, 'Key: ' + data.key + '\nValue: ' + valueLabel + '\n\n' + backupInfo + '\n', 'utf8');
         }
 
-        await execFileAsync('reg.exe', buildRegistryDeleteArgs(data.key, data.valueName), { timeout: 10000, windowsHide: true });
+        await runPrivileged('reg.exe', buildRegistryDeleteArgs(data.key, data.valueName), { timeout: 10000, windowsHide: true });
 
         return {
             success: true,
@@ -693,7 +694,7 @@ export async function executeToggleStartupItem(data) {
         return { success: false, message: 'Nombre de valor de inicio inválido.' };
     }
     try {
-        await execFileAsync('reg.exe', ['delete', data.regKey, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
+        await runPrivileged('reg.exe', ['delete', data.regKey, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
         return { success: true, message: `Acceso directo de inicio '${data.valueName}' deshabilitado del Registro.` };
     }
     catch (err) {

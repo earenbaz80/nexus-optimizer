@@ -7,6 +7,7 @@ import React, { useEffect, lazy, Suspense } from 'react';
 import { SystemProvider, useSystem } from './context/SystemContext';
 import { Header } from './components/layout/Header';
 import { SidebarNav } from './components/layout/SidebarNav';
+import PrivilegeNotice from './components/layout/PrivilegeNotice';
 const SmartCareDashboard = lazy(() => import('./components/dashboard/SmartCareDashboard').then(m => ({ default: m.SmartCareDashboard })));
 const DriverSoftwareUpdater = lazy(() => import('./components/drivers/DriverSoftwareUpdater').then(m => ({ default: m.DriverSoftwareUpdater })));
 const RegistryCleaner = lazy(() => import('./components/registry/RegistryCleaner').then(m => ({ default: m.RegistryCleaner })));
@@ -222,6 +223,7 @@ const AppContent: React.FC = () => {
     <div className="h-screen w-screen flex flex-col bg-[#000033] text-white font-mono overflow-hidden select-none">
       {/* Top Header Navigation */}
       <Header />
+      <PrivilegeNotice />
 
       {/* Main App Workspace Layout */}
       <div className="flex-1 flex w-full h-full min-h-0 overflow-hidden gap-1.5 p-1.5 sm:p-2">

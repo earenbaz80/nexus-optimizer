@@ -309,6 +309,21 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
 }
 
 /**
+ * Whether the process runs elevated. The server answers from its own token, so
+ * this is the same answer the actions will get when they run.
+ */
+export async function fetchPrivileges(): Promise<{ isAdmin: boolean; canElevate: boolean } | null> {
+  try {
+    const res = await apiFetch('/api/system/privileges');
+    if (!res.ok) return null;
+    const data = await res.json();
+    return { isAdmin: Boolean(data.isAdmin), canElevate: Boolean(data.canElevate) };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Fetch real host info from electronAPI or server endpoint /api/system/info
  */
 export async function fetchRealHostInfo(): Promise<RealHostInfo | null> {
