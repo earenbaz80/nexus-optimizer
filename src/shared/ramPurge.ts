@@ -19,6 +19,10 @@ export interface HostPurgeLike {
   success?: boolean;
   freedMb?: unknown;
   message?: string;
+  /** Whether `freedMb` came from a measurement; absent means it did not. */
+  measured?: unknown;
+  /** What was measured: the app's own processes or the whole host. */
+  scope?: unknown;
   /** The channel that actually answered: `ipc` or `http`. */
   transport?: unknown;
   /** Problems from the channel tried first, kept even when it was retried. */
@@ -85,10 +89,18 @@ export function summarizeRamPurge(params: {
     failed.push('La purga de búferes JS no reportó megabytes medidos.');
   }
 
-  if (hostPurge?.success === true) {
-    const hostFreed = finiteOrNull(hostPurge.freedMb) ?? 0;
-    applied.push(`purga de memoria del host (${round1(hostFreed)} MB)`);
-    freedMb += hostFreed;
+  // Solo cuenta como acción completada lo que el host midió: una purga que
+  // corrió sin medir no puede reportar megabytes.
+  const hostFreed = finiteOrNull(hostPurge?.freedMb);
+  const hostMeasured = hostPurge?.measured === true && hostFreed !== null;
+  const hostScope = hostPurge?.scope === 'app' ? 'app' : hostPurge?.scope === 'host' ? 'host' : null;
+
+  if (hostPurge?.success === true && hostMeasured) {
+    const measuredMb = Math.max(0, hostFreed ?? 0);
+    applied.push(
+      `${hostScope === 'app' ? 'purga de memoria de la app' : 'purga de memoria del host'} (${round1(measuredMb)} MB)`
+    );
+    freedMb += measuredMb;
     if (hostPurge.message) details.push(hostPurge.message);
     // El log tiene que poder decir qué transporte midió: IPC y backend miden
     // por caminos distintos y, si el IPC falló, el reintento por HTTP no puede
@@ -107,7 +119,12 @@ export function summarizeRamPurge(params: {
       details.push(...warnings);
     }
   } else {
-    failed.push(hostPurge?.message || 'El host no confirmó la purga de memoria.');
+    failed.push(
+      hostPurge?.message ||
+        (hostPurge?.success === true
+          ? 'La purga de memoria no reportó una medición.'
+          : 'El host no confirmó la purga de memoria.')
+    );
   }
 
   return {

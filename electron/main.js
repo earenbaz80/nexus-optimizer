@@ -24,6 +24,7 @@ import {
 import { getCommandById, COMMAND_IDS } from '../src/shared/commandCatalog.js';
 import { detectAdmin } from '../src/shared/privileges.js';
 import { executeDeepSystemClean } from '../src/shared/systemClean.js';
+import { buildHostPurgeResult, sumWorkingSetKb } from '../src/shared/hostPurge.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -235,22 +236,66 @@ ipcMain.handle('system:get-disks', async () => {
   return await getRealDisks();
 });
 
-ipcMain.handle('system:purge-ram', async () => {
-  const before = os.freemem();
-  // Best-effort GC (only affects the Electron process's own heap, but honest about measurement).
-  if (global.gc) {
-    try { global.gc(); } catch { /* ignore */ }
+/** Working set of Nexus' own processes, in KB; null when Electron cannot report it. */
+function appWorkingSetKb() {
+  try {
+    return sumWorkingSetKb(app.getAppMetrics());
+  } catch {
+    return null;
   }
-  const after = os.freemem();
-  const freedBytes = Math.max(0, after - before);
-  const freedMb = Number((freedBytes / (1024 * 1024)).toFixed(1));
-  return {
-    success: true,
-    freedMb,
-    message: freedMb > 0
-      ? `Memoria liberada: ${freedMb} MB medidos.`
-      : 'No se midió memoria liberada (el SO gestiona la caché automáticamente).',
-  };
+}
+
+/**
+ * Trims the working set of this app's processes, not the whole host. The PIDs
+ * are the ones Electron reports for itself, so no other program is touched.
+ */
+async function trimAppWorkingSets() {
+  const pids = app.getAppMetrics()
+    .map((metric) => metric.pid)
+    .filter((pid) => Number.isInteger(pid) && pid > 0);
+
+  if (pids.length === 0) {
+    return { ok: false, message: 'Electron no reportó los procesos de la app' };
+  }
+
+  const script = [
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    "Add-Type -Namespace Nexus -Name Psapi -MemberDefinition '[DllImport(\"psapi.dll\", SetLastError = true)] public static extern bool EmptyWorkingSet(IntPtr hProcess);'",
+    `foreach ($target in @(${pids.join(',')})) {`,
+    '  $proc = Get-Process -Id $target',
+    '  if ($proc) { [void][Nexus.Psapi]::EmptyWorkingSet($proc.Handle) }',
+    '}'
+  ].join('\n');
+
+  await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    timeout: 15000,
+    windowsHide: true
+  });
+
+  // Let the OS update the working-set counters before reading them again.
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  return { ok: true };
+}
+
+ipcMain.handle('system:purge-ram', async () => {
+  const beforeKb = appWorkingSetKb();
+
+  let trim = { ok: false };
+  if (process.platform === 'win32') {
+    try {
+      trim = await trimAppWorkingSets();
+    } catch (err) {
+      trim = { ok: false, message: err.message };
+    }
+  }
+
+  // Only what was really measured; the result says when it could not measure.
+  return buildHostPurgeResult({
+    platform: process.platform,
+    trim,
+    beforeKb,
+    afterKb: appWorkingSetKb()
+  });
 });
 
 ipcMain.handle('system:kill-process', async (event, pid) => {

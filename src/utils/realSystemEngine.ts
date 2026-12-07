@@ -839,6 +839,10 @@ export interface HostMemoryPurgeResult {
   success: boolean;
   freedMb: number;
   message: string;
+  /** Whether `freedMb` is a real measurement; false means nothing was measured. */
+  measured: boolean;
+  /** What was measured: the app's own processes (IPC) or the whole host. */
+  scope: 'app' | 'host' | null;
   /** The channel that reported the result, so the log never guesses it. */
   transport?: 'ipc' | 'http';
   /** Channels that were tried and failed before this result. */
@@ -857,11 +861,21 @@ export async function executeRealHostMemoryPurge(): Promise<HostMemoryPurgeResul
 
   const normalize = (raw: unknown): HostMemoryPurgeResult | null => {
     if (!raw || typeof raw !== 'object') return null;
-    const value = raw as { success?: unknown; freedMb?: unknown; message?: unknown };
+    const value = raw as {
+      success?: unknown;
+      freedMb?: unknown;
+      message?: unknown;
+      measured?: unknown;
+      scope?: unknown;
+    };
     return {
       success: value.success === true,
       freedMb: typeof value.freedMb === 'number' && Number.isFinite(value.freedMb) ? value.freedMb : 0,
-      message: typeof value.message === 'string' ? value.message : ''
+      message: typeof value.message === 'string' ? value.message : '',
+      // An older channel that does not report a measurement is not upgraded
+      // into one: its megabytes would be a guess.
+      measured: value.measured === true,
+      scope: value.scope === 'app' ? 'app' : value.scope === 'host' ? 'host' : null
     };
   };
 
@@ -893,6 +907,8 @@ export async function executeRealHostMemoryPurge(): Promise<HostMemoryPurgeResul
   return {
     success: false,
     freedMb: 0,
-    message: `No se pudo medir memoria del host${problems.length > 0 ? `: ${problems.join('; ')}` : '.'}`
+    message: `No se pudo medir memoria del host${problems.length > 0 ? `: ${problems.join('; ')}` : '.'}`,
+    measured: false,
+    scope: null
   };
 }

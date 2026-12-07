@@ -469,31 +469,18 @@ export async function createApp() {
     }
   });
 
-  // 15. Purge Real Host Memory — honest: measure free RAM before/after, no fabricated numbers
-  app.post('/api/system/ram/purge', async (req, res) => {
-    const before = os.freemem();
-    try {
-      if (isWindows) {
-        const psScript = `$ErrorActionPreference='SilentlyContinue'; [System.GC]::Collect(); [System.GC]::WaitForPendingFinalizers(); [System.GC]::Collect()`;
-        const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
-        await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { timeout: 15000, windowsHide: true });
-      } else if (isLinux) {
-        // Only sync disk buffers. We deliberately do NOT write to /proc/sys/vm/drop_caches
-        // (requires root, can hurt performance, and is not a real "free RAM" win).
-        await execAdmin('sync', [], { timeout: 10000 });
-      }
-    } catch (err: any) {
-      // measurement still attempted below
-    }
-    const after = os.freemem();
-    const freedBytes = Math.max(0, after - before);
-    const freedMb = Number((freedBytes / (1024 * 1024)).toFixed(1));
+  // 15. Purge host memory — the backend cannot perform or measure it.
+  //     A GC in a separate PowerShell process frees nothing in the app, and
+  //     `os.freemem()` around it only reflects what other processes did. The
+  //     desktop app does the real (measured) purge over Electron IPC.
+  app.post('/api/system/ram/purge', (_req, res) => {
     res.json({
-      success: true,
-      freedMb,
-      message: freedMb > 0
-        ? `Memoria liberada: ${freedMb} MB medidos.`
-        : 'No se midió memoria liberada (el SO gestiona la caché automáticamente).',
+      success: false,
+      measured: false,
+      scope: null,
+      freedMb: 0,
+      message:
+        'El backend local no puede medir ni ejecutar una purga de memoria; la app de escritorio la hace por el canal IPC de Electron.'
     });
   });
 

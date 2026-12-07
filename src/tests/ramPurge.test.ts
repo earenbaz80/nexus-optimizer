@@ -19,7 +19,7 @@ describe('summarizeRamPurge', () => {
 
     const summary = summarizeRamPurge({
       purge: { freedMb: 4, details: ['Heap JS: 6 MB -> 6 MB (0 MB liberados).'] },
-      hostPurge: { success: true, freedMb: 120, message: 'Memoria liberada: 120 MB medidos.' },
+      hostPurge: { success: true, measured: true, scope: 'host', freedMb: 120, message: 'Memoria liberada: 120 MB medidos.' },
       beforeHost,
       afterHost
     });
@@ -52,7 +52,7 @@ describe('summarizeRamPurge', () => {
   it('accepts a host purge that measured 0 MB as applied, without inventing a drop', () => {
     const summary = summarizeRamPurge({
       purge: { freedMb: 0, details: [] },
-      hostPurge: { success: true, freedMb: 0, message: 'No se midió memoria liberada (el SO gestiona la caché automáticamente).' },
+      hostPurge: { success: true, measured: true, scope: 'host', freedMb: 0, message: 'No se midió memoria liberada (el SO gestiona la caché automáticamente).' },
       beforeHost: { usedMemMb: 12000, memPercentage: 50 },
       afterHost: { usedMemMb: 12000, memPercentage: 50 }
     });
@@ -84,7 +84,7 @@ describe('summarizeRamPurge', () => {
   it('keeps the purge result when the RAM re-read failed, instead of guessing', () => {
     const summary = summarizeRamPurge({
       purge: { freedMb: 0, details: [] },
-      hostPurge: { success: true, freedMb: 64, message: 'Memoria liberada: 64 MB medidos.' },
+      hostPurge: { success: true, measured: true, scope: 'host', freedMb: 64, message: 'Memoria liberada: 64 MB medidos.' },
       beforeHost: { usedMemMb: 9000, memPercentage: 30 },
       afterHost: null
     });
@@ -99,7 +99,7 @@ describe('summarizeRamPurge', () => {
   it('does not turn a negative heap delta into a freed amount', () => {
     const summary = summarizeRamPurge({
       purge: { freedMb: -5, details: [] },
-      hostPurge: { success: true, freedMb: null, message: '' },
+      hostPurge: { success: true, measured: true, scope: 'host', freedMb: 0, message: '' },
       beforeHost: null,
       afterHost: { usedMemMb: 10000, memPercentage: 55 }
     });
@@ -131,6 +131,8 @@ describe('summarizeRamPurge', () => {
       purge: { freedMb: 1, details: [] },
       hostPurge: {
         success: true,
+        measured: true,
+        scope: 'host',
         freedMb: 2.1,
         message: 'Memoria liberada: 2.1 MB medidos.',
         transport: 'http',
@@ -157,7 +159,7 @@ describe('summarizeRamPurge', () => {
   it('says IPC when that channel answered, and names no transport when none reported it', () => {
     const viaIpc = summarizeRamPurge({
       purge: { freedMb: 0, details: [] },
-      hostPurge: { success: true, freedMb: 64, message: 'Memoria liberada: 64 MB medidos.', transport: 'ipc', warnings: [] },
+      hostPurge: { success: true, measured: true, scope: 'host', freedMb: 64, message: 'Memoria liberada: 64 MB medidos.', transport: 'ipc', warnings: [] },
       beforeHost: null,
       afterHost: null
     });
@@ -168,7 +170,7 @@ describe('summarizeRamPurge', () => {
 
     const unknown = summarizeRamPurge({
       purge: { freedMb: 0 },
-      hostPurge: { success: true, freedMb: 0, message: '' },
+      hostPurge: { success: true, measured: true, scope: 'host', freedMb: 0, message: '' },
       beforeHost: null,
       afterHost: null
     });
@@ -176,5 +178,57 @@ describe('summarizeRamPurge', () => {
     expect(unknown.hostTransport).toBeNull();
     // Without a reported transport the log must not claim one.
     expect(unknown.details.join(' ')).not.toContain('vía');
+  });
+
+  it('does not count a purge that ran without measuring anything', () => {
+    const summary = summarizeRamPurge({
+      purge: { freedMb: 3, details: [] },
+      hostPurge: {
+        success: true,
+        measured: false,
+        scope: 'app',
+        freedMb: 0,
+        message: 'La purga se ejecutó, pero no se pudo medir el working set de la app.'
+      },
+      beforeHost: null,
+      afterHost: null
+    });
+
+    expect(summary.success).toBe(false);
+    expect(summary.freedMb).toBe(3);
+    expect(summary.applied).toEqual(['purga de búferes JS (3 MB)']);
+    expect(summary.failed[0]).toContain('no se pudo medir');
+  });
+
+  it('names the app when what was measured is the app working set', () => {
+    const summary = summarizeRamPurge({
+      purge: { freedMb: 0, details: [] },
+      hostPurge: {
+        success: true,
+        measured: true,
+        scope: 'app',
+        freedMb: 280,
+        message: 'Working set de la app: 900 MB -> 620 MB (280 MB liberados).'
+      },
+      beforeHost: null,
+      afterHost: null
+    });
+
+    expect(summary.applied).toContain('purga de memoria de la app (280 MB)');
+    expect(summary.applied.join(' ')).not.toContain('memoria del host');
+    expect(summary.freedMb).toBe(280);
+    expect(summary.details.join(' ')).toContain('900 MB -> 620 MB');
+  });
+
+  it('treats measured without a number as not measured', () => {
+    const summary = summarizeRamPurge({
+      purge: null,
+      hostPurge: { success: true, measured: true, scope: 'host', freedMb: undefined },
+      beforeHost: null,
+      afterHost: null
+    });
+
+    expect(summary.applied).toEqual([]);
+    expect(summary.failed).toContain('La purga de memoria no reportó una medición.');
   });
 });
