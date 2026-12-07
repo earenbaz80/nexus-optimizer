@@ -28,6 +28,7 @@ import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getReal
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 import { normalizeRegistryType } from './src/shared/registryType.js';
 import { runPrivileged, detectAdmin } from './src/shared/privileges.js';
+import { wrapPowerShellScript } from './src/shared/powerShellScript.js';
 import { APP_CATALOG, getAppsByCategory } from './src/shared/appCatalog.js';
 import { PRESETS } from './src/shared/presets.js';
 import {
@@ -604,7 +605,19 @@ export async function createApp() {
       return res.status(400).json({ success: false, message: 'Tweak no encontrado.' });
     }
     const isUndo = action === 'undo';
-    const results = [];
+    // Same contract as /presets/apply: a tweak is only "applied" when every
+    // step really ran, and each failure names the step that broke.
+    const applied: string[] = [];
+    const failed: string[] = [];
+
+    const attempt = async (label: string, step: () => Promise<unknown>): Promise<void> => {
+      try {
+        await step();
+        applied.push(label);
+      } catch (err) {
+        failed.push(`${label}: ${(err as Error).message}`);
+      }
+    };
 
     try {
       // Registry entries
@@ -619,15 +632,14 @@ export async function createApp() {
             // Remove the registry value
             try {
               await execAdmin('reg.exe', ['delete', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/f'], { timeout: 10000, windowsHide: true });
-              results.push(`Removed ${regName} from ${regPath}`);
+              applied.push(`registro ${regName} eliminado`);
             } catch {
-              // Value may not exist; that's fine
+              // A missing value already is the desired end state.
             }
           } else {
             // Set the registry value
             const regArgs = ['add', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/t', regType, '/d', regValue, '/f'];
-            await execAdmin('reg.exe', regArgs, { timeout: 10000, windowsHide: true });
-            results.push(`Set ${regName}=${regValue} in ${regPath}`);
+            await attempt(`registro ${regName}`, () => execAdmin('reg.exe', regArgs, { timeout: 10000, windowsHide: true }));
           }
         }
       }
@@ -636,12 +648,9 @@ export async function createApp() {
       if (tweak.services) {
         for (const svc of tweak.services) {
           const startupType = isUndo ? ((svc as any).originalType || svc.startupType) : svc.startupType;
-          try {
-            await execAdmin('sc.exe', ['config', svc.name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true });
-            results.push(`Service ${svc.name} set to ${startupType}`);
-          } catch (err) {
-            results.push(`Service ${svc.name}: ${(err as Error).message}`);
-          }
+          await attempt(`servicio ${svc.name}`, () =>
+            execAdmin('sc.exe', ['config', svc.name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true })
+          );
         }
       }
 
@@ -650,21 +659,17 @@ export async function createApp() {
       if (script) {
         const scripts = Array.isArray(script) ? script : [script];
         for (const s of scripts) {
-          try {
-            const psScript = s.trim();
-            if (psScript) {
-              const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
-              fs.writeFileSync(tmpFile, psScript, 'utf8');
-              try {
-                const { stdout } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-                results.push(stdout.trim() || 'Script executed');
-              } finally {
-                try { fs.unlinkSync(tmpFile); } catch {}
-              }
+          await attempt('script', async () => {
+            const psScript = wrapPowerShellScript(s);
+            if (!psScript) return;
+            const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
+            fs.writeFileSync(tmpFile, psScript, 'utf8');
+            try {
+              await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+            } finally {
+              try { fs.unlinkSync(tmpFile); } catch {}
             }
-          } catch (err) {
-            results.push(`Script error: ${(err as Error).message}`);
-          }
+          });
         }
       }
 
@@ -672,21 +677,24 @@ export async function createApp() {
       if (!isUndo && tweak.invokeScript) {
         const scripts = Array.isArray(tweak.invokeScript) ? tweak.invokeScript : [tweak.invokeScript];
         for (const s of scripts) {
-          try {
+          await attempt('script invocado', async () => {
             const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
-            fs.writeFileSync(tmpFile, s.trim(), 'utf8');
+            fs.writeFileSync(tmpFile, wrapPowerShellScript(s), 'utf8');
             try {
               await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
             } finally {
               try { fs.unlinkSync(tmpFile); } catch {}
             }
-          } catch (err) {
-            results.push(`Invoke error: ${(err as Error).message}`);
-          }
+          });
         }
       }
 
-      res.json({ success: true, message: results.join('; ') || 'Tweak applied.' });
+      const success = failed.length === 0 && applied.length > 0;
+      const message = success
+        ? `Tweak ${tweak.name} ${isUndo ? 'deshecho' : 'aplicado'}: ${applied.join(', ')}.`
+        : `Tweak ${tweak.name}: ${applied.length} pasos aplicados y ${failed.length} con errores. ${failed.join(' | ')}`;
+
+      res.json({ success, message, applied, failed });
     } catch (err) {
       res.status(500).json({ success: false, message: (err as Error).message });
     }
@@ -919,7 +927,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
         for (const s of scripts) {
           await attempt('script', async () => {
             const tmpFile = path.join(os.tmpdir(), `nexus-preset-${Date.now()}.ps1`);
-            fs.writeFileSync(tmpFile, s.trim(), 'utf8');
+            fs.writeFileSync(tmpFile, wrapPowerShellScript(s), 'utf8');
             try {
               await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
             } finally {
