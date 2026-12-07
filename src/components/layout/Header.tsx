@@ -107,17 +107,20 @@ export const Header: React.FC<HeaderProps> = () => {
 
   const displayCpuModel = hostInfo?.cpuModel || telemetry.cpuDetails?.modelName || 'Intel Core i7-7500U';
 
-  const displayRamPct = typeof hostInfo?.memPercentage === 'number'
+  // Nothing is measured yet -> show a dash instead of an invented reading.
+  const hasRamReading = telemetry.history.ram.length > 0;
+
+  const displayRamPct: number | null = typeof hostInfo?.memPercentage === 'number'
     ? hostInfo.memPercentage
-    : telemetry.ramPercentage;
+    : hasRamReading ? telemetry.ramPercentage : null;
 
-  const displayRamUsedGb = hostInfo?.usedMemMb
+  const displayRamUsedGb: number | null = hostInfo?.usedMemMb
     ? Number((hostInfo.usedMemMb / 1024).toFixed(1))
-    : telemetry.ramUsedGb;
+    : hasRamReading ? telemetry.ramUsedGb : null;
 
-  const displayRamTotalGb = hostInfo?.totalMemMb
+  const displayRamTotalGb: number | null = hostInfo?.totalMemMb
     ? Number((hostInfo.totalMemMb / 1024).toFixed(1))
-    : (telemetry.ramTotalGb > 4 ? telemetry.ramTotalGb : 16.0);
+    : telemetry.ramTotalGb > 0 ? telemetry.ramTotalGb : null;
 
   return (
     <>
@@ -304,14 +307,14 @@ export const Header: React.FC<HeaderProps> = () => {
                 onClick={purgeRamNow}
                 disabled={isPurgingRam}
                 className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-black border border-cyan-300 hover:bg-cyan-950 hover:text-white hover:border-yellow-300 header-btn-lift flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
-                title={`${t('title_ram_purge_btn')} | Memoria Física: ${displayRamUsedGb} / ${displayRamTotalGb} GB (${displayRamPct}%)`}
+                title={`${t('title_ram_purge_btn')} | Memoria Física: ${displayRamUsedGb ?? '—'} / ${displayRamTotalGb ?? '—'} GB (${displayRamPct ?? '—'}%)`}
                 aria-label="Purge RAM"
               >
                 <MemoryStick className={`w-3.5 h-3.5 shrink-0 ${isPurgingRam ? 'animate-spin text-yellow-300' : 'text-cyan-300'}`} />
                 <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">RAM:</span>
-                <span className="tabular-nums font-bold font-orbitron text-yellow-300">{displayRamPct}%</span>
+                <span className="tabular-nums font-bold font-orbitron text-yellow-300">{displayRamPct ?? '—'}%</span>
                 <span className="text-[9px] text-cyan-400 font-mono hidden lg:inline opacity-90">
-                  ({displayRamUsedGb}/{displayRamTotalGb} GB)
+                  ({displayRamUsedGb ?? '—'}/{displayRamTotalGb ?? '—'} GB)
                 </span>
               </button>
               <div className="hidden lg:block">

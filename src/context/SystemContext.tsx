@@ -12,8 +12,7 @@ import {
   InstalledAppItem, 
   RestorePoint, 
   AuditLog, 
-  TelemetryData,
-  TelemetryPoint 
+  TelemetryData
 } from '../types/system';
 import { soundEffects } from '../utils/audioBeep';
 import { Language, TRANSLATIONS } from '../i18n/translations';
@@ -47,6 +46,12 @@ import {
 import { buildScanCategories, summarizeScan, summarizeOptimization } from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
 import { actionsHeading, describeActions, incompleteRunMessage } from '../shared/actions';
+import {
+  TELEMETRY_POLL_MS,
+  appendHistoryValue,
+  appendTelemetryPoint,
+  isTelemetryVisible
+} from '../shared/telemetry';
 
 interface SystemContextType {
   activeTab: NavigationTab;
@@ -452,45 +457,29 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [registryItems, startupItems, hostInfo]);
   const [isInspectingHardware, setIsInspectingHardware] = useState<boolean>(true);
 
-  // Telemetry state
-  const initialTimeSeries: TelemetryPoint[] = Array.from({ length: 30 }).map((_, idx) => {
-    const secondsAgo = (29 - idx) * 2;
-    return {
-      timeOffset: -secondsAgo,
-      label: secondsAgo === 0 ? 'Ahora' : `-${secondsAgo}s`,
-      cpu: 10,
-      ram: 30,
-      disk: 5,
-      net: 15
-    };
-  });
-
-  const detectedCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4;
-  const detectedDeviceMemGb = (typeof navigator !== 'undefined' && (navigator as { deviceMemory?: number }).deviceMemory) || 16;
+  // Telemetry state: nothing is reported until a probe answers. No 42% RAM, no
+  // 0.8/1.2 MB/s and no fabricated series to fill the chart before then.
+  const detectedDeviceMemGb =
+    (typeof navigator !== 'undefined' && (navigator as { deviceMemory?: number }).deviceMemory) || 0;
 
   const [telemetry, setTelemetry] = useState<TelemetryData>({
     cpuTotal: 0,
-    cpuCores: Array.from({ length: detectedCores }, () => 0),
+    cpuCores: [],
     cpuTemp: null,
-    ramUsedGb: Number((detectedDeviceMemGb * 0.42).toFixed(1)),
+    ramUsedGb: 0,
     ramTotalGb: detectedDeviceMemGb,
-    ramPercentage: 42,
-    diskReadMbps: 0.8,
-    diskWriteMbps: 1.2,
-    diskPercentage: 25,
-    gpuUsage: 8,
+    ramPercentage: 0,
+    diskReadMbps: 0,
+    diskWriteMbps: 0,
+    diskPercentage: 0,
+    gpuUsage: 0,
     gpuTemp: null,
-    gpuMemoryUsedGb: 0.5,
-    gpuMemoryTotalGb: 1.0,
-    netDownMbps: 45.0,
-    netUpMbps: 12.0,
-    historyTimeSeries: initialTimeSeries,
-    history: {
-      cpu: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      ram: [42, 42, 42, 42, 42, 42, 42, 42, 42, 42],
-      disk: [1, 2, 1, 2, 1, 2, 1, 2, 1, 2],
-      net: [15, 20, 25, 18, 22, 24, 19, 21, 23, 20]
-    }
+    gpuMemoryUsedGb: 0,
+    gpuMemoryTotalGb: 0,
+    netDownMbps: 0,
+    netUpMbps: 0,
+    historyTimeSeries: [],
+    history: { cpu: [], ram: [], disk: [], net: [] }
   });
 
   /** Maps a host software entry to the uninstaller view model (single source). */
@@ -743,16 +732,19 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     refreshRealHardwareReport();
   }, [refreshRealHardwareReport]);
 
-  // Periodic Telemetry Loop with Real Host & Device Data (1000ms live refresh)
+  // Live telemetry: re-reads the host over IPC inside Electron or over the local
+  // API elsewhere, every TELEMETRY_POLL_MS, and pauses while the window is hidden.
   useEffect(() => {
-    // In the packaged Electron app there is no Express backend; skip the 1s
-    // polling loop to avoid spamming failed requests. Telemetry uses initial data.
-    if (typeof window !== 'undefined' && window.electronAPI) {
-      return;
-    }
     let isCancelled = false;
 
-    const interval = setInterval(async () => {
+    const currentVisibility = () =>
+      typeof document === 'undefined' ? undefined : document.visibilityState;
+
+    const sampleHost = async () => {
+      // A hidden window (minimized, on another desktop, in the background) is
+      // not sampled: the series only holds measurements taken while visible.
+      if (isCancelled || !isTelemetryVisible(currentVisibility())) return;
+
       try {
         const [host, pingRes] = await Promise.all([
           fetchRealHostInfo(),
@@ -821,23 +813,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const realGpuMemGb = host?.gpuDetails?.vramGb ?? (host?.gpuDetails?.vramMb ? Number((host.gpuDetails.vramMb / 1024).toFixed(1)) : prev.gpuMemoryTotalGb);
           const diskTotalMbps = Number((realDiskRead + realDiskWrite).toFixed(1));
 
-          const nextTimeSeries: TelemetryPoint[] = [
-            ...prev.historyTimeSeries.slice(1),
-            {
-              timeOffset: 0,
-              label: 'Ahora',
-              cpu: cpuLoad,
-              ram: ramPct,
-              disk: Math.round(diskTotalMbps),
-              net: pingRes?.latencyMs ?? null
-            }
-          ].map((pt, idx) => {
-            const secondsAgo = Math.round((29 - idx) * 2);
-            return {
-              ...pt,
-              timeOffset: -secondsAgo,
-              label: secondsAgo === 0 ? 'Ahora' : `-${secondsAgo}s`
-            };
+          const nextTimeSeries = appendTelemetryPoint(prev.historyTimeSeries, {
+            cpu: cpuLoad,
+            ram: ramPct,
+            disk: Math.round(diskTotalMbps),
+            net: pingRes?.latencyMs ?? null
           });
 
           // Check for telemetry overload alert
@@ -862,10 +842,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
           }
 
-          const nextCpuHistory = [...prev.history.cpu.slice(1), cpuLoad];
-          const nextRamHistory = [...prev.history.ram.slice(1), ramPct];
-          const nextDiskHistory = [...prev.history.disk.slice(1), Math.round(diskTotalMbps)];
-          const nextNetHistory = [...prev.history.net.slice(1), pingRes?.latencyMs ?? 0];
+          const nextCpuHistory = appendHistoryValue(prev.history.cpu, cpuLoad);
+          const nextRamHistory = appendHistoryValue(prev.history.ram, ramPct);
+          const nextDiskHistory = appendHistoryValue(prev.history.disk, Math.round(diskTotalMbps));
+          const nextNetHistory = appendHistoryValue(prev.history.net, pingRes?.latencyMs ?? null);
 
           return {
             ...prev,
@@ -894,11 +874,26 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       } catch (err) {
         console.warn('Telemetry poll error:', err);
       }
-    }, 5000);
+    };
+
+    // Sample once on mount so the monitor never waits a full interval with
+    // nothing measured; then on every interval, plus an immediate refresh when
+    // the window becomes visible again.
+    void sampleHost();
+    const interval = setInterval(sampleHost, TELEMETRY_POLL_MS);
+    const onVisibilityChange = () => {
+      if (isTelemetryVisible(currentVisibility())) void sampleHost();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
 
     return () => {
       isCancelled = true;
       clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
     };
   }, [boostProfile, telemetryAlertsEnabled, telemetryAlertThreshold, showToast, t]);
 

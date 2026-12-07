@@ -258,7 +258,8 @@ export interface TelemetryData {
     cpu: number[];
     ram: number[];
     disk: number[];
-    net: number[];
+    /** null when the ping did not answer; it is not zero milliseconds. */
+    net: (number | null)[];
   };
   cpuDetails?: RealCpuDetailed;
   ramDetails?: RealRamDetailed;
