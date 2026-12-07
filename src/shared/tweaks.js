@@ -21,8 +21,8 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ADVANCED,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU', name: 'AUOptions', value: '1', type: 'DWord' },
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU', name: 'NoAutoUpdate', value: '1', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU', name: 'AUOptions', value: '1', type: 'REG_DWORD' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU', name: 'NoAutoUpdate', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -32,7 +32,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ADVANCED,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate', name: 'ExcludeWUDriversInQualityUpdate', value: '1', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate', name: 'ExcludeWUDriversInQualityUpdate', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -52,8 +52,8 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search', name: 'AllowCortana', value: '0', type: 'DWord' },
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search', name: 'CortanaConsent', value: '0', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search', name: 'AllowCortana', value: '0', type: 'REG_DWORD' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search', name: 'CortanaConsent', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -63,7 +63,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location', name: 'Value', value: 'Deny', type: 'String' },
+      { path: 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location', name: 'Value', value: 'Deny', type: 'REG_SZ' },
     ],
     services: [
       { name: 'lfsvc', startupType: 'Disabled' },
@@ -76,7 +76,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo', name: 'Enabled', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo', name: 'Enabled', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -86,7 +86,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Siuf\\Rules', name: 'NumberOfSIUFInPeriod', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Siuf\\Rules', name: 'NumberOfSIUFInPeriod', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -96,8 +96,8 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings', name: 'IsDynamicSearchBoxEnabled', value: '0', type: 'DWord' },
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search', name: 'DisableWebSearch', value: '1', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings', name: 'IsDynamicSearchBoxEnabled', value: '0', type: 'REG_DWORD' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search', name: 'DisableWebSearch', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -107,7 +107,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Clipboard', name: 'EnableClipboardHistory', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Clipboard', name: 'EnableClipboardHistory', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -117,8 +117,8 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'SubscribedContent-338388Enabled', value: '0', type: 'DWord' },
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'SubscribedContent-338389Enabled', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'SubscribedContent-338388Enabled', value: '0', type: 'REG_DWORD' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'SubscribedContent-338389Enabled', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -128,7 +128,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent', name: 'DisableWindowsConsumerFeatures', value: '1', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent', name: 'DisableWindowsConsumerFeatures', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -138,7 +138,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization', name: 'DODownloadMode', value: '0', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization', name: 'DODownloadMode', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -148,7 +148,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ADVANCED,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications', name: 'GlobalUserDisabled', value: '1', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications', name: 'GlobalUserDisabled', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -158,7 +158,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ADVANCED,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy', name: '01', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy', name: '01', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -168,7 +168,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.CUSTOMIZE,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', name: 'HideFileExt', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', name: 'HideFileExt', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -178,7 +178,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.CUSTOMIZE,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings', name: 'TaskbarEndTask', value: '1', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings', name: 'TaskbarEndTask', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -197,8 +197,8 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.CUSTOMIZE,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', name: 'AppsUseLightTheme', value: '0', type: 'DWord' },
-      { path: 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', name: 'SystemUsesLightTheme', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', name: 'AppsUseLightTheme', value: '0', type: 'REG_DWORD' },
+      { path: 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', name: 'SystemUsesLightTheme', value: '0', type: 'REG_DWORD' },
     ],
   },
   // === PRIVACY & TELEMETRY (additional) ===
@@ -209,7 +209,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI', name: 'DisableAIFeatures', value: '1', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI', name: 'DisableAIFeatures', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -219,7 +219,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot', name: 'TurnOffWindowsCopilot', value: '1', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot', name: 'TurnOffWindowsCopilot', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -229,8 +229,8 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', name: 'AppCaptureEnabled', value: '0', type: 'DWord' },
-      { path: 'HKCU:\\Software\\Microsoft\\GameBar', name: 'UseNexusForGameBarEnabled', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', name: 'AppCaptureEnabled', value: '0', type: 'REG_DWORD' },
+      { path: 'HKCU:\\Software\\Microsoft\\GameBar', name: 'UseNexusForGameBarEnabled', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -240,7 +240,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\CloudContent', name: 'DisableWindowsSpotlightFeatures', value: '1', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\CloudContent', name: 'DisableWindowsSpotlightFeatures', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -250,8 +250,8 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'RotatingLockScreenEnabled', value: '0', type: 'DWord' },
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'SubscribedContent-338387Enabled', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'RotatingLockScreenEnabled', value: '0', type: 'REG_DWORD' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'SubscribedContent-338387Enabled', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -261,7 +261,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'SystemPaneSuggestionsEnabled', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', name: 'SystemPaneSuggestionsEnabled', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -271,7 +271,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search', name: 'BingSearchEnabled', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search', name: 'BingSearchEnabled', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -281,8 +281,8 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\InputPersonalization', name: 'RestrictImplicitInkCollection', value: '1', type: 'DWord' },
-      { path: 'HKCU:\\Software\\Microsoft\\InputPersonalization', name: 'RestrictImplicitTextCollection', value: '1', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\InputPersonalization', name: 'RestrictImplicitInkCollection', value: '1', type: 'REG_DWORD' },
+      { path: 'HKCU:\\Software\\Microsoft\\InputPersonalization', name: 'RestrictImplicitTextCollection', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -292,7 +292,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy', name: 'TailoredExperiencesWithDiagnosticDataEnabled', value: '0', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy', name: 'TailoredExperiencesWithDiagnosticDataEnabled', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -302,7 +302,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting', name: 'Disabled', value: '1', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting', name: 'Disabled', value: '1', type: 'REG_DWORD' },
     ],
   },
   {
@@ -312,7 +312,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\SQMClient\\Windows', name: 'CEIPEnable', value: '0', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\SQMClient\\Windows', name: 'CEIPEnable', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -322,7 +322,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ADVANCED,
     type: 'registry',
     entries: [
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\SettingSync', name: 'SyncPolicy', value: '5', type: 'DWord' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\SettingSync', name: 'SyncPolicy', value: '5', type: 'REG_DWORD' },
     ],
   },
   {
@@ -332,8 +332,8 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ADVANCED,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge', name: 'MetricsReportingEnabled', value: '0', type: 'DWord' },
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge', name: 'SendSiteInfoToImproveServices', value: '0', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge', name: 'MetricsReportingEnabled', value: '0', type: 'REG_DWORD' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge', name: 'SendSiteInfoToImproveServices', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -343,7 +343,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ADVANCED,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Google\\Chrome', name: 'MetricsReportingEnabled', value: '0', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Google\\Chrome', name: 'MetricsReportingEnabled', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -353,9 +353,9 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection', name: 'AllowTelemetry', value: '0', type: 'DWord' },
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo', name: 'Enabled', value: '0', type: 'DWord' },
-      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy', name: 'TailoredExperiencesWithDiagnosticDataEnabled', value: '0', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection', name: 'AllowTelemetry', value: '0', type: 'REG_DWORD' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo', name: 'Enabled', value: '0', type: 'REG_DWORD' },
+      { path: 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy', name: 'TailoredExperiencesWithDiagnosticDataEnabled', value: '0', type: 'REG_DWORD' },
     ],
     services: [
       { name: 'diagtrack', startupType: 'Disabled' },
@@ -387,9 +387,9 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ESSENTIAL,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', name: 'EnableActivityFeed', value: '1', type: 'DWord' },
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', name: 'PublishUserActivities', value: '0', type: 'DWord' },
-      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', name: 'UploadUserActivities', value: '0', type: 'DWord' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', name: 'EnableActivityFeed', value: '1', type: 'REG_DWORD' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', name: 'PublishUserActivities', value: '0', type: 'REG_DWORD' },
+      { path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', name: 'UploadUserActivities', value: '0', type: 'REG_DWORD' },
     ],
   },
   {
@@ -415,7 +415,7 @@ export const TWEAKS = [
     category: TWEAK_CATEGORIES.ADVANCED,
     type: 'registry',
     entries: [
-      { path: 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters', name: 'DisabledComponents', value: '255', type: 'DWord' },
+      { path: 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters', name: 'DisabledComponents', value: '255', type: 'REG_DWORD' },
     ],
     invokeScript: 'Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6',
     undoScript: 'Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6',

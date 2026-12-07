@@ -27,6 +27,7 @@ import { getRealProcesses } from './src/shared/processes.js';
 import { getRealDisks } from './src/shared/disks.js';
 import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw } from './src/shared/hardwareEngine.js';
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
+import { normalizeRegistryType } from './src/shared/registryType.js';
 import { APP_CATALOG, getAppsByCategory } from './src/shared/appCatalog.js';
 import { PRESETS } from './src/shared/presets.js';
 import {
@@ -590,7 +591,7 @@ async function startServer() {
           const regPath = entry.path;
           const regName = entry.name;
           const regValue = isUndo ? ((entry as any).originalValue || entry.value) : entry.value;
-          const regType = entry.type || 'DWord';
+          const regType = normalizeRegistryType(entry.type);
 
           if (regValue === '<RemoveEntry>') {
             // Remove the registry value
