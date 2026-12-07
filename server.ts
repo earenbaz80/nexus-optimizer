@@ -81,9 +81,12 @@ function getLinuxDistroName(): string {
   return 'GNU/Linux';
 }
 
-async function startServer() {
+/**
+ * Builds the Express app without listening. Exported so the integration tests can
+ * mount the real gate and the real routes on an ephemeral port.
+ */
+export async function createApp() {
   const app = express();
-  const PORT = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
   const platform = os.platform(); // 'linux', 'win32', etc.
   const isLinux = platform === 'linux';
@@ -1042,23 +1045,33 @@ Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Jso
     });
   }
 
-  function listenOnPort(port: number, attemptsLeft = 10) {
-    const serverInstance = app.listen(port, '127.0.0.1', () => {
-      console.log(`[Nexus Optimizer] Server running at http://127.0.0.1:${port} on ${platform} (${isLinux ? getLinuxDistroName() : 'Windows'})`);
-      console.log('[Nexus Optimizer] API protegida: solo loopback + cookie de sesión obligatoria.');
-    });
-
-    serverInstance.on('error', (err: any) => {
-      if (err.code === 'EADDRINUSE' && attemptsLeft > 0) {
-        console.warn(`[Nexus Optimizer] Port ${port} busy, trying next port ${port + 1}...`);
-        listenOnPort(port + 1, attemptsLeft - 1);
-      } else {
-        console.error('[Nexus Optimizer] Server error:', err);
-      }
-    });
-  }
-
-  listenOnPort(PORT);
+  return app;
 }
 
-startServer();
+function listenOnPort(app: express.Express, port: number, attemptsLeft = 10) {
+  const platform = os.platform();
+  const serverInstance = app.listen(port, '127.0.0.1', () => {
+    console.log(`[Nexus Optimizer] Server running at http://127.0.0.1:${port} on ${platform} (${platform === 'linux' ? getLinuxDistroName() : 'Windows'})`);
+    console.log('[Nexus Optimizer] API protegida: solo loopback + cookie de sesión obligatoria.');
+  });
+
+  serverInstance.on('error', (err: any) => {
+    if (err.code === 'EADDRINUSE' && attemptsLeft > 0) {
+      console.warn(`[Nexus Optimizer] Port ${port} busy, trying next port ${port + 1}...`);
+      listenOnPort(app, port + 1, attemptsLeft - 1);
+    } else {
+      console.error('[Nexus Optimizer] Server error:', err);
+    }
+  });
+}
+
+async function startServer() {
+  const app = await createApp();
+  listenOnPort(app, Number(process.env.PORT) || 3000);
+}
+
+// The integration tests import this module to mount it themselves; only a real
+// entry point (`npm run dev` / `npm start`) brings the server up on import.
+if (!process.env.VITEST) {
+  startServer();
+}
