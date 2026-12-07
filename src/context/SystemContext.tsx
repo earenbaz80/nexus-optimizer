@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { verifyUninstallOutcome } from '../shared/uninstallOutcome.js';
 import { 
   NavigationTab, 
   BoostProfile, 
@@ -38,6 +39,7 @@ import {
   executeRealHardwareDriverScan,
   executeRealHostMemoryPurge,
   partitionByResult,
+  readHostSoftware,
   ActionResult,
   RealStorageAudit,
   RealHostInfo
@@ -535,6 +537,37 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   });
 
+  /** Maps a host software entry to the uninstaller view model (single source). */
+  const toInstalledApp = (s: any): InstalledAppItem => ({
+    id: s.id,
+    name: s.name,
+    publisher: s.publisher,
+    installDate: s.installDate || 'Instalado en el sistema',
+    sizeMb: s.sizeMb,
+    version: s.currentVersion || s.version || '1.0.0',
+    uninstallString: s.uninstallString,
+    isUwp: s.isUwp,
+    packageName: s.packageName,
+    isBloatware: s.isBloatware || s.category?.toLowerCase().includes('game') || s.sizeMb > 800,
+    frequency: 'Daily',
+    residualFiles: [],
+    residualRegistry: [],
+    uninstallStatus: 'idle'
+  });
+
+  /**
+   * Re-reads the host inventory after an uninstall. Returns the ids the host
+   * still lists, or null when it could not be read (which is not "none left").
+   */
+  const refreshInstalledAppsFromHost = async (): Promise<string[] | null> => {
+    const hostSoftware = await readHostSoftware();
+    if (!hostSoftware) return null;
+    setSoftware(hostSoftware);
+    const apps = hostSoftware.map(toInstalledApp);
+    setInstalledApps(apps);
+    return apps.map((app) => app.id);
+  };
+
   // Refresh Hardware, Storage and Processes with 100% REAL data
   const refreshRealHardwareReport = useCallback(async () => {
     setIsInspectingHardware(true);
@@ -645,24 +678,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setSoftware(hostSoftware);
 
       // Real Installed Apps (mirrors real software packages for uninstaller view)
-      setInstalledApps(
-        hostSoftware.map((s) => ({
-          id: s.id,
-          name: s.name,
-          publisher: s.publisher,
-          installDate: s.installDate || 'Instalado en el sistema',
-          sizeMb: s.sizeMb,
-          version: s.currentVersion || s.version || '1.0.0',
-          uninstallString: s.uninstallString,
-          isUwp: s.isUwp,
-          packageName: s.packageName,
-          isBloatware: s.isBloatware || s.category?.toLowerCase().includes('game') || s.sizeMb > 800,
-          frequency: 'Daily',
-          residualFiles: [],
-          residualRegistry: [],
-          uninstallStatus: 'idle'
-        }))
-      );
+      setInstalledApps(hostSoftware.map(toInstalledApp));
 
       // Real Startup Daemons
       setStartupItems(hostServices);
@@ -1401,11 +1417,21 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
-    setInstalledApps((prev) => prev.filter((a) => a.id !== id));
-    setSoftware((prev) => prev.filter((s) => s.id !== id));
+    // The uninstaller ran, but that is not proof the app is gone: re-read the
+    // host inventory and let it decide, instead of assuming.
+    const hostIds = await refreshInstalledAppsFromHost();
+    const { stillInstalled } = verifyUninstallOutcome([app.id], hostIds);
 
-    if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(result.message || `Desinstalador ejecutado para ${app.name}.`);
+    if (stillInstalled === null) {
+      showToast(
+        `${result.message} No se pudo releer el inventario del host: ${app.name} queda en la lista hasta confirmarlo.`
+      );
+    } else if (stillInstalled.length > 0) {
+      showToast(`${app.name} sigue instalada: el desinstalador terminó sin quitarla.`);
+    } else {
+      if (soundBeepEnabled) soundEffects.actionSuccess();
+      showToast(`${app.name} desinstalada y quitada del inventario.`);
+    }
   };
 
   const batchUninstall = async (ids: string[]) => {
@@ -1433,23 +1459,25 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       );
     }
 
-    // Apps whose uninstaller could not be launched stay in the list.
+    // An uninstaller that ran is not an app that left: only the host inventory
+    // decides, and apps it still lists stay in the list.
     const { succeeded, failed } = partitionByResult(apps, results);
-    const removedIds = new Set(succeeded.map((app) => app.id));
+    const attemptedIds = succeeded.map((app) => app.id);
+    const hostIds = attemptedIds.length > 0 ? await refreshInstalledAppsFromHost() : null;
+    const { confirmedRemoved, stillInstalled } = verifyUninstallOutcome(attemptedIds, hostIds);
 
-    if (removedIds.size > 0) {
-      setInstalledApps((prev) => prev.filter((a) => !removedIds.has(a.id)));
-      setSoftware((prev) => prev.filter((s) => !removedIds.has(s.id)));
+    const summary: string[] = [];
+    if (confirmedRemoved.length > 0) summary.push(`${confirmedRemoved.length} desinstaladas`);
+    if (stillInstalled && stillInstalled.length > 0) {
+      summary.push(`${stillInstalled.length} siguen en el inventario`);
+    }
+    if (failed.length > 0) summary.push(`${failed.length} fallaron: ${failed[0].message}`);
+    if (stillInstalled === null && succeeded.length > 0) {
+      summary.push('no se pudo releer el inventario del host para confirmar');
     }
 
-    if (failed.length > 0) {
-      showToast(
-        `${succeeded.length} de ${apps.length} desinstaladores lanzados. ${failed.length} fallaron: ${failed[0].message}`
-      );
-    } else {
-      if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(`${succeeded.length} desinstaladores lanzados.`);
-    }
+    if (confirmedRemoved.length > 0 && soundBeepEnabled) soundEffects.actionSuccess();
+    showToast(summary.length > 0 ? summary.join(' · ') : 'No hubo cambios que confirmar.');
   };
 
   // (createRestorePoint/rollbackRestorePoint/deleteRestorePoint eliminados: usar openSystemRestore)

@@ -369,13 +369,15 @@ export async function fetchRealHostDrivers(): Promise<any[]> {
 }
 
 /**
- * Fetch real installed software
+ * Reads the host software inventory, telling "the host reports nothing" (`[]`)
+ * apart from "the host could not be read" (`null`). Uninstall confirmation
+ * needs that difference: an unreadable host must never look like "app removed".
  */
-export async function fetchRealHostSoftware(): Promise<any[]> {
+export async function readHostSoftware(): Promise<any[] | null> {
   if (typeof window !== 'undefined' && window.electronAPI?.getInstalledApps) {
     try {
       const apps = await window.electronAPI.getInstalledApps();
-      if (Array.isArray(apps) && apps.length > 0) return apps;
+      if (Array.isArray(apps)) return apps;
     } catch (err) {
       console.warn('Electron getInstalledApps error:', err);
     }
@@ -383,13 +385,20 @@ export async function fetchRealHostSoftware(): Promise<any[]> {
 
   try {
     const res = await apiFetch('/api/system/software');
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const data = await res.json();
-    return data.software || [];
+    return Array.isArray(data.software) ? data.software : null;
   } catch (err) {
     console.warn('Software endpoint unreachable:', err);
-    return [];
+    return null;
   }
+}
+
+/**
+ * Fetch real installed software
+ */
+export async function fetchRealHostSoftware(): Promise<any[]> {
+  return (await readHostSoftware()) ?? [];
 }
 
 /**
