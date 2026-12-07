@@ -16,6 +16,9 @@ export default defineConfig(({ command, mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        // src/main.tsx registers it, guarded so the Electron shell (file://) does
+        // not try; an injected script would bypass that guard.
+        injectRegister: false,
         includeAssets: [
           'apple-touch-icon.png',
           'icon.svg',

@@ -5,8 +5,17 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 import './index.css';
 import { registerSW } from 'virtual:pwa-register';
 
+// The packaged app runs from file:// inside Electron: there is no origin to
+// scope a service worker there, so `register()` only produced a "Failed to
+// fetch" in the console. Register it on the web only.
+const electronApi = typeof window !== 'undefined'
+  ? (window as unknown as { electronAPI?: { isElectron?: boolean } }).electronAPI
+  : undefined;
+const isElectronShell = Boolean(electronApi?.isElectron) ||
+  (typeof window !== 'undefined' && window.location?.protocol === 'file:');
+
 // Register PWA service worker with auto-update in production
-if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator && window.self === window.top) {
+if (import.meta.env.PROD && !isElectronShell && typeof window !== 'undefined' && 'serviceWorker' in navigator && window.self === window.top) {
   try {
     registerSW({
       immediate: true,
