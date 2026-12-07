@@ -41,7 +41,10 @@ export const TWEAKS = [
     description: 'Pauses Windows updates for 35 days.',
     category: TWEAK_CATEGORIES.ADVANCED,
     type: 'script',
-    applyScript: 'reg add "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseFeatureUpdatesStartTime /t REG_SZ /d "" /f; reg add "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseQualityUpdatesStartTime /t REG_SZ /d "" /f',
+    // `reg add … /d "" /f` escribe "/f" como dato: PowerShell descarta el argumento
+    // vacío y `reg` toma el siguiente modificador como valor. New-ItemProperty
+    // escribe el REG_SZ vacío de verdad.
+    applyScript: 'New-ItemProperty -Path "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" -Name PauseFeatureUpdatesStartTime -Value "" -PropertyType String -Force; New-ItemProperty -Path "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" -Name PauseQualityUpdatesStartTime -Value "" -PropertyType String -Force',
     undoScript: 'reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseFeatureUpdatesStartTime /f; reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseQualityUpdatesStartTime /f',
   },
   // === PRIVACY & TELEMETRY ===
