@@ -852,45 +852,74 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
     if (!preset) {
       return res.status(400).json({ success: false, message: 'Preset no encontrado.' });
     }
-    const results = [];
+    // A preset is only "applied" when every tweak in it really applied. Each
+    // sub-step reports its own failure instead of being swallowed, and the
+    // response carries per-tweak detail so the UI does not have to guess.
+    const applied: string[] = [];
+    const failed: string[] = [];
+
     for (const tweakId of preset.tweakIds) {
       const tweak = getTweakById(tweakId);
-      if (!tweak) continue;
-      try {
-        // Apply registry entries
-        if (tweak.entries) {
-          for (const entry of tweak.entries) {
-            const regPath = entry.path.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER');
-            if (entry.value === '<RemoveEntry>') {
-              try { await execFileAsync('reg.exe', ['delete', regPath, '/v', entry.name, '/f'], { timeout: 10000, windowsHide: true }); } catch {}
-            } else {
-              await execFileAsync('reg.exe', ['add', regPath, '/v', entry.name, '/t', entry.type || 'DWord', '/d', entry.value, '/f'], { timeout: 10000, windowsHide: true });
-            }
+      if (!tweak) {
+        failed.push(`${tweakId}: no existe en el catálogo de tweaks`);
+        continue;
+      }
+
+      const problems: string[] = [];
+      const attempt = async (label: string, step: () => Promise<unknown>) => {
+        try {
+          await step();
+        } catch (err) {
+          problems.push(`${label}: ${(err as Error).message}`);
+        }
+      };
+
+      if (tweak.entries) {
+        for (const entry of tweak.entries) {
+          const regPath = entry.path.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER');
+          if (entry.value === '<RemoveEntry>') {
+            // "Remove if present": a missing value is the desired end state.
+            try { await execFileAsync('reg.exe', ['delete', regPath, '/v', entry.name, '/f'], { timeout: 10000, windowsHide: true }); } catch {}
+          } else {
+            await attempt(entry.name, () => execFileAsync('reg.exe', ['add', regPath, '/v', entry.name, '/t', normalizeRegistryType(entry.type), '/d', entry.value, '/f'], { timeout: 10000, windowsHide: true }));
           }
         }
-        // Apply services
-        if (tweak.services) {
-          for (const svc of tweak.services) {
-            try { await execFileAsync('sc.exe', ['config', svc.name, `start=${svc.startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true }); } catch {}
-          }
+      }
+
+      if (tweak.services) {
+        for (const svc of tweak.services) {
+          await attempt(`servicio ${svc.name}`, () => execFileAsync('sc.exe', ['config', svc.name, `start=${svc.startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true }));
         }
-        // Apply scripts
-        if (tweak.applyScript) {
-          const scripts = Array.isArray(tweak.applyScript) ? tweak.applyScript : [tweak.applyScript];
-          for (const s of scripts) {
+      }
+
+      if (tweak.applyScript) {
+        const scripts = Array.isArray(tweak.applyScript) ? tweak.applyScript : [tweak.applyScript];
+        for (const s of scripts) {
+          await attempt('script', async () => {
+            const tmpFile = path.join(os.tmpdir(), `nexus-preset-${Date.now()}.ps1`);
+            fs.writeFileSync(tmpFile, s.trim(), 'utf8');
             try {
-              const tmpFile = path.join(os.tmpdir(), `nexus-preset-${Date.now()}.ps1`);
-              fs.writeFileSync(tmpFile, s.trim(), 'utf8');
-              try { await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 }); } finally { try { fs.unlinkSync(tmpFile); } catch {} }
-            } catch {}
-          }
+              await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+            } finally {
+              try { fs.unlinkSync(tmpFile); } catch {}
+            }
+          });
         }
-        results.push(tweak.name);
-      } catch (err) {
-        results.push(`${tweak.name}: ${(err as Error).message}`);
+      }
+
+      if (problems.length > 0) {
+        failed.push(`${tweak.name}: ${problems.join('; ')}`);
+      } else {
+        applied.push(tweak.name);
       }
     }
-    res.json({ success: true, message: `Preset ${preset.name} aplicado: ${results.join(', ')}` });
+
+    const success = failed.length === 0 && applied.length > 0;
+    const message = success
+      ? `Preset ${preset.name} aplicado: ${applied.join(', ')}.`
+      : `Preset ${preset.name}: ${applied.length} tweaks aplicados y ${failed.length} con errores. ${failed.join(' | ')}`;
+
+    res.json({ success, message, applied, failed });
   });
 
   // Scheduled Tasks: list telemetry-related tasks

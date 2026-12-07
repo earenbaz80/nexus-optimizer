@@ -648,6 +648,32 @@ export function coerceActionResult(raw: unknown, successFallback: string, failur
   return { success: false, message: failureFallback };
 }
 
+/**
+ * Splits the items a bulk action ran over into the ones that really succeeded
+ * and the ones that did not, keeping the failure message for each.
+ *
+ * Results are index-aligned with items. A missing result counts as a failure:
+ * an item is never treated as done just because no answer came back.
+ */
+export function partitionByResult<T>(
+  items: T[],
+  results: ActionResult[]
+): { succeeded: T[]; failed: { item: T; message: string }[] } {
+  const succeeded: T[] = [];
+  const failed: { item: T; message: string }[] = [];
+
+  items.forEach((item, index) => {
+    const result = results[index];
+    if (result && result.success) {
+      succeeded.push(item);
+    } else {
+      failed.push({ item, message: result?.message || 'Sin resultado del sistema.' });
+    }
+  });
+
+  return { succeeded, failed };
+}
+
 /** Reads the message the backend sent with an error response, when there is one. */
 async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   try {

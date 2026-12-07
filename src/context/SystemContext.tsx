@@ -37,6 +37,8 @@ import {
   executeRealOptimizeTcp,
   executeRealHardwareDriverScan,
   executeRealHostMemoryPurge,
+  partitionByResult,
+  ActionResult,
   RealStorageAudit,
   RealHostInfo
 } from '../utils/realSystemEngine';
@@ -1203,21 +1205,36 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     showToast(`Reparando y optimizando ${selectedItems.length} entradas de registro...`);
 
+    const results: ActionResult[] = [];
     for (const item of selectedItems) {
-      await executeRealFixRegistry({
-        key: item.keyPath,
-        valueName: item.valueName,
-        id: item.id
-      });
+      results.push(
+        await executeRealFixRegistry({
+          key: item.keyPath,
+          valueName: item.valueName,
+          id: item.id
+        })
+      );
     }
 
-    setRegistryItems((prev) =>
-      prev.map((item) => (item.selected ? { ...item, isFixed: true } : item))
-    );
+    // Only the entries whose deletion actually succeeded are marked as fixed.
+    const { succeeded, failed } = partitionByResult(selectedItems, results);
+    const fixedIds = new Set(succeeded.map((item) => item.id));
 
-    setTotalIssuesRepaired((prev) => prev + selectedItems.length);
-    if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(`${selectedItems.length} entradas de registro reparadas en Windows.`);
+    if (fixedIds.size > 0) {
+      setRegistryItems((prev) =>
+        prev.map((item) => (fixedIds.has(item.id) ? { ...item, isFixed: true } : item))
+      );
+      setTotalIssuesRepaired((prev) => prev + fixedIds.size);
+    }
+
+    if (failed.length > 0) {
+      showToast(
+        `${succeeded.length} de ${selectedItems.length} entradas reparadas. ${failed.length} fallaron: ${failed[0].message}`
+      );
+    } else {
+      if (soundBeepEnabled) soundEffects.actionSuccess();
+      showToast(`${succeeded.length} entradas de registro reparadas en Windows.`);
+    }
   };
 
   const openSystemRestore = async () => {
@@ -1309,21 +1326,30 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const toggleStartupItem = async (id: string) => {
     if (soundBeepEnabled) soundEffects.navClick();
     const item = startupItems.find((s) => s.id === id);
-    if (item) {
-      const newEnabled = !item.enabled;
-      setStartupItems((prev) =>
-        prev.map((s) => (s.id === id ? { ...s, enabled: newEnabled } : s))
+    if (!item) return;
+
+    const newEnabled = !item.enabled;
+    const result = await executeRealToggleStartup({
+      id: item.id,
+      enabled: newEnabled,
+      regKey: (item as { regKey?: string }).regKey,
+      valueName: (item as { valueName?: string }).valueName
+    });
+
+    // The backend refuses some transitions (e.g. re-enabling); never show the
+    // new state unless it was really applied.
+    if (!result.success) {
+      showToast(
+        result.message ||
+          `No se pudo ${newEnabled ? 'habilitar' : 'deshabilitar'} '${item.name}'.`
       );
-
-      await executeRealToggleStartup({
-        id: item.id,
-        enabled: newEnabled,
-        regKey: (item as { regKey?: string }).regKey,
-        valueName: (item as { valueName?: string }).valueName
-      });
-
-      showToast(`Elemento de inicio '${item.name}' ${newEnabled ? 'habilitado' : 'deshabilitado'}.`);
+      return;
     }
+
+    setStartupItems((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, enabled: newEnabled } : s))
+    );
+    showToast(`Elemento de inicio '${item.name}' ${newEnabled ? 'habilitado' : 'deshabilitado'}.`);
   };
 
   const setStartupDelay = (id: string, delaySeconds: number) => {
@@ -1370,37 +1396,60 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       id: app.id
     });
 
+    if (!result.success) {
+      showToast(result.message || `No se pudo lanzar el desinstalador de ${app.name}.`);
+      return;
+    }
+
     setInstalledApps((prev) => prev.filter((a) => a.id !== id));
     setSoftware((prev) => prev.filter((s) => s.id !== id));
 
-    if (result.success) {
-      if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(result.message || `Desinstalador ejecutado para ${app.name}.`);
-    } else {
-      showToast(result.message || `No se pudo lanzar el desinstalador.`);
-    }
+    if (soundBeepEnabled) soundEffects.actionSuccess();
+    showToast(result.message || `Desinstalador ejecutado para ${app.name}.`);
   };
 
   const batchUninstall = async (ids: string[]) => {
     if (soundBeepEnabled) soundEffects.scanFound();
-    showToast(`Iniciando desinstalación en lote de ${ids.length} programas...`);
+    const apps = ids
+      .map((id) => installedApps.find((a) => a.id === id))
+      .filter((app): app is InstalledAppItem => Boolean(app));
 
-    for (const id of ids) {
-      const app = installedApps.find((a) => a.id === id);
-      if (app) {
+    if (apps.length === 0) {
+      showToast('No hay aplicaciones seleccionadas para desinstalar.');
+      return;
+    }
+
+    showToast(`Iniciando desinstalación en lote de ${apps.length} programas...`);
+
+    const results: ActionResult[] = [];
+    for (const app of apps) {
+      results.push(
         await executeRealUninstallApp({
           uninstallString: app.uninstallString,
           isUwp: app.isUwp,
           packageName: app.packageName,
           id: app.id
-        });
-      }
+        })
+      );
     }
 
-    setInstalledApps((prev) => prev.filter((a) => !ids.includes(a.id)));
-    setSoftware((prev) => prev.filter((s) => !ids.includes(s.id)));
-    if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(`Desinstalación en lote de ${ids.length} programas procesada.`);
+    // Apps whose uninstaller could not be launched stay in the list.
+    const { succeeded, failed } = partitionByResult(apps, results);
+    const removedIds = new Set(succeeded.map((app) => app.id));
+
+    if (removedIds.size > 0) {
+      setInstalledApps((prev) => prev.filter((a) => !removedIds.has(a.id)));
+      setSoftware((prev) => prev.filter((s) => !removedIds.has(s.id)));
+    }
+
+    if (failed.length > 0) {
+      showToast(
+        `${succeeded.length} de ${apps.length} desinstaladores lanzados. ${failed.length} fallaron: ${failed[0].message}`
+      );
+    } else {
+      if (soundBeepEnabled) soundEffects.actionSuccess();
+      showToast(`${succeeded.length} desinstaladores lanzados.`);
+    }
   };
 
   // (createRestorePoint/rollbackRestorePoint/deleteRestorePoint eliminados: usar openSystemRestore)

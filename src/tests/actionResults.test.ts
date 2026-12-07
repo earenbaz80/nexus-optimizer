@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import {
   coerceActionResult,
+  partitionByResult,
   executeRealKillProcess,
   executeRealFlushDns,
   executeRealOptimizeTcp,
@@ -34,6 +35,43 @@ describe('coerceActionResult', () => {
       success: true,
       message: 'ok'
     });
+  });
+});
+
+describe('partitionByResult', () => {
+  it('only promotes the items whose result succeeded', () => {
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    const { succeeded, failed } = partitionByResult(items, [
+      { success: true, message: 'ok' },
+      { success: false, message: 'acceso denegado' },
+      { success: true, message: 'ok' }
+    ]);
+
+    expect(succeeded.map((i) => i.id)).toEqual(['a', 'c']);
+    expect(failed).toHaveLength(1);
+    expect(failed[0].item.id).toBe('b');
+    expect(failed[0].message).toBe('acceso denegado');
+  });
+
+  it('treats a missing result as a failure, never as done', () => {
+    const { succeeded, failed } = partitionByResult([{ id: 'a' }, { id: 'b' }], [
+      { success: true, message: 'ok' }
+    ]);
+
+    expect(succeeded.map((i) => i.id)).toEqual(['a']);
+    expect(failed[0].item.id).toBe('b');
+    expect(failed[0].message).toBe('Sin resultado del sistema.');
+  });
+
+  it('reports everything as failed when nothing succeeded', () => {
+    const items = [{ id: 'a' }, { id: 'b' }];
+    const { succeeded, failed } = partitionByResult(items, [
+      { success: false, message: 'x' },
+      { success: false, message: 'y' }
+    ]);
+
+    expect(succeeded).toHaveLength(0);
+    expect(failed.map((f) => f.item.id)).toEqual(['a', 'b']);
   });
 });
 
