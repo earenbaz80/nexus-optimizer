@@ -38,7 +38,9 @@ function createWindow() {
     minWidth: 980,
     minHeight: 650,
     title: 'Nexus Optimizer',
-    icon: path.join(__dirname, '../public/icon.svg'),
+    // `public/` is not packaged and nativeImage cannot decode SVG: use the PNG
+    // that Vite copies into the build output.
+    icon: path.join(__dirname, '../dist/pwa-512x512.png'),
     backgroundColor: '#000033',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -282,7 +284,7 @@ app.whenReady().then(() => {
       responseHeaders: {
         ...details.responseHeaders,
         'Content-Security-Policy': [
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:*"
+          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' http://127.0.0.1:* http://localhost:*"
         ]
       }
     });

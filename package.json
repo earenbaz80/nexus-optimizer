@@ -61,6 +61,7 @@
       "dist/**/*",
       "electron/**/*",
       "src/shared/**/*",
+      "src/server/**/*",
       "package.json"
     ],
     "win": {
@@ -68,10 +69,7 @@
         "nsis",
         "portable"
       ],
-      "arch": [
-        "x64"
-      ],
-      "icon": "public/icon.svg"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
