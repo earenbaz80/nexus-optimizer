@@ -8,9 +8,7 @@ import { WindowsNativeDriverTools } from './WindowsNativeDriverTools';
 import { DriverFileInspector } from './DriverFileInspector';
 import { 
   Download, 
-  RefreshCw, 
   Search, 
-  CheckCircle2, 
   ShieldCheck, 
   Cpu, 
   Terminal, 
@@ -32,70 +30,35 @@ export const DriverSoftwareUpdater: React.FC = () => {
     driverPlatform,
     setDriverPlatform,
     updateAllDrivers,
-    updateSingleSoftware,
-    updateAllSoftware,
     verifySingleDriver,
-    verifySingleSoftware,
     t
   } = useSystem();
 
   const [activeSubTab, setActiveSubTab] = useState<'all' | 'drivers' | 'software' | 'tools' | 'inspector'>('all');
   const [filterQuery, setFilterQuery] = useState('');
-  const [severityFilter, setSeverityFilter] = useState<'all' | 'outdated' | 'updated'>('all');
-  const [backupDriversBeforeUpdate, setBackupDriversBeforeUpdate] = useState(true);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
 
-  // El host no informa qué versión está disponible para un dispositivo, así que
-  // no hay "desactualizados" ni "al día" del lado de los drivers: esos conteos
-  // salen solo del software, que sí trae su estado de actualización.
-  const outdatedSoftware = software.filter((s) => s.status === 'outdated');
-  const updatedSoftwareCount = software.filter((s) => s.status === 'updated').length;
-  const totalOutdatedCount = outdatedSoftware.length;
+  // Ni los dispositivos ni los paquetes traen estado de actualización: el host
+  // informa la versión instalada y nada más, así que no hay conteo de "al día"
+  // ni filtro por estado que mostrar.
+  const filteredDrivers = drivers.filter((d) =>
+    d.name.toLowerCase().includes(filterQuery.toLowerCase()) ||
+    d.deviceCategory.toLowerCase().includes(filterQuery.toLowerCase()) ||
+    d.hardwareId.toLowerCase().includes(filterQuery.toLowerCase())
+  );
 
-  const filteredDrivers = drivers.filter((d) => {
-    const matchesQuery =
-      d.name.toLowerCase().includes(filterQuery.toLowerCase()) ||
-      d.deviceCategory.toLowerCase().includes(filterQuery.toLowerCase()) ||
-      d.hardwareId.toLowerCase().includes(filterQuery.toLowerCase());
-
-    if (!matchesQuery) return false;
-
-    // Ningún filtro de estado de actualización aplica a un dispositivo: no hay
-    // una versión disponible con la que compararlo.
-    if (severityFilter === 'outdated' || severityFilter === 'updated') return false;
-    return true;
-  });
-
-  const filteredSoftware = software.filter((s) => {
-    const matchesQuery =
-      s.name.toLowerCase().includes(filterQuery.toLowerCase()) ||
-      s.publisher.toLowerCase().includes(filterQuery.toLowerCase()) ||
-      s.category.toLowerCase().includes(filterQuery.toLowerCase());
-
-    if (!matchesQuery) return false;
-
-    if (severityFilter === 'outdated') return s.status === 'outdated';
-    if (severityFilter === 'updated') return s.status === 'updated';
-    return true;
-  });
-
-  const handleUpdateAll = () => {
-    if (activeSubTab === 'drivers') {
-      updateAllDrivers();
-    } else if (activeSubTab === 'software') {
-      updateAllSoftware();
-    } else {
-      updateAllDrivers();
-      updateAllSoftware();
-    }
-  };
+  const filteredSoftware = software.filter((s) =>
+    s.name.toLowerCase().includes(filterQuery.toLowerCase()) ||
+    s.publisher.toLowerCase().includes(filterQuery.toLowerCase()) ||
+    s.category.toLowerCase().includes(filterQuery.toLowerCase())
+  );
 
   return (
     <div className="space-y-2.5 font-mono">
       {/* Platform Switcher Banner (Windows PC vs GNU/Linux Desktop) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-[#000044] border-2 border-cyan-400">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-[var(--panel-sunken)] border-2 border-cyan-400">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 bg-[#000088] border border-cyan-300 text-cyan-300">
+          <div className="p-1.5 bg-[var(--panel-btn-hover)] border border-cyan-300 text-cyan-300">
             <Monitor className="w-5 h-5 text-cyan-300" />
           </div>
           <div>
@@ -120,7 +83,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
             className={`px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 border transition-all cursor-pointer ${
               driverPlatform === 'windows'
                 ? 'bg-cyan-400 text-black border-white shadow-[0_0_10px_rgba(6,182,212,0.6)] font-extrabold'
-                : 'bg-[#000066] text-slate-300 border-cyan-800 hover:border-cyan-400'
+                : 'bg-[var(--panel-btn)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
           >
             <Monitor className="w-3.5 h-3.5" />
@@ -132,7 +95,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
             className={`px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 border transition-all cursor-pointer ${
               driverPlatform === 'linux'
                 ? 'bg-cyan-400 text-black border-white shadow-[0_0_10px_rgba(6,182,212,0.6)] font-extrabold'
-                : 'bg-[#000066] text-slate-300 border-cyan-800 hover:border-cyan-400'
+                : 'bg-[var(--panel-btn)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
           >
             <Terminal className="w-3.5 h-3.5" />
@@ -147,11 +110,9 @@ export const DriverSoftwareUpdater: React.FC = () => {
           <div className="space-y-0.5">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <span>{drivers.length} CONTROLADORES LEÍDOS</span>
-              {totalOutdatedCount > 0 && (
-                <span className="text-[10px] px-1.5 py-0.5 bg-amber-500 text-black font-extrabold">
-                  {totalOutdatedCount} SOFTWARE CON ACTUALIZACIÓN
-                </span>
-              )}
+              <span className="text-[10px] px-1.5 py-0.5 bg-cyan-950 text-cyan-300 border border-cyan-700 font-bold">
+                {software.length} SOFTWARE INSTALADO
+              </span>
             </h2>
             <p className="text-xs text-slate-300">
               {driverPlatform === 'windows'
@@ -161,23 +122,14 @@ export const DriverSoftwareUpdater: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-            <label className="flex items-center gap-1 text-xs text-yellow-300 bg-[#000055] px-2 py-1 border border-cyan-400 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={backupDriversBeforeUpdate}
-                onChange={(e) => setBackupDriversBeforeUpdate(e.target.checked)}
-                className="accent-cyan-400 cursor-pointer"
-              />
-              <span>{t('backup_sys')}</span>
-            </label>
-
+            {/* No hay actualización que aplicar desde acá: se abre la herramienta del SO. */}
             <button
-              onClick={handleUpdateAll}
-              disabled={totalOutdatedCount === 0}
-              className="px-3.5 py-1.5 bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-1.5 border border-white hover:bg-yellow-200 disabled:opacity-50 cursor-pointer min-h-[34px] shadow-[0_0_8px_rgba(250,204,21,0.4)] active:scale-95"
+              onClick={() => updateAllDrivers()}
+              className="px-3.5 py-1.5 bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-1.5 border border-white hover:bg-yellow-200 cursor-pointer min-h-[34px] shadow-[0_0_8px_rgba(250,204,21,0.4)] active:scale-95"
+              title="Abre la configuración de Windows Update; la app no descarga ni instala controladores"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>{t('update_all_drivers_btn')}</span>
+              <span>ABRIR WINDOWS UPDATE</span>
             </button>
           </div>
         </div>
@@ -196,7 +148,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
       <div className="space-y-1.5">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-1.5">
           {/* Sub-tabs */}
-          <div className="flex items-center bg-[#000080] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
+          <div className="flex items-center bg-[var(--panel-bar)] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
             <button
               onClick={() => setActiveSubTab('all')}
               className={`px-2.5 py-1 min-h-[32px] font-bold cursor-pointer whitespace-nowrap ${
@@ -249,36 +201,18 @@ export const DriverSoftwareUpdater: React.FC = () => {
               placeholder={t('search_drivers_placeholder')}
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
-              className="w-full bg-[#000066] border border-cyan-400 pl-8 pr-2 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
+              className="w-full bg-[var(--panel-btn)] border border-cyan-400 pl-8 pr-2 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
             />
           </div>
         </div>
 
         {/* Severity Filter pills */}
         {(activeSubTab === 'all' || activeSubTab === 'drivers' || activeSubTab === 'software') && (
-          <div className="flex items-center gap-1 text-[11px] bg-[#000055] p-1 border border-cyan-900">
+          <div className="flex items-center gap-1 text-[11px] bg-[var(--panel-btn)] p-1 border border-cyan-900">
             <Filter className="w-3 h-3 text-cyan-400 ml-1" />
-            <span className="text-slate-400 mr-1">Filtrar estado:</span>
-            <button
-              onClick={() => setSeverityFilter('all')}
-              className={`px-2 py-0.2 border ${severityFilter === 'all' ? 'bg-cyan-400 text-black font-bold border-white' : 'text-slate-300 border-transparent hover:border-cyan-700'}`}
-            >
-              Todos ({drivers.length + software.length})
-            </button>
-            <button
-              onClick={() => setSeverityFilter('outdated')}
-              className={`px-2 py-0.2 border ${severityFilter === 'outdated' ? 'bg-amber-500 text-black font-bold border-white' : 'text-amber-300 border-transparent hover:border-amber-700'}`}
-            >
-              SW desactualizado ({totalOutdatedCount})
-            </button>
-            <button
-              onClick={() => setSeverityFilter('updated')}
-              className={`px-2 py-0.2 border ${severityFilter === 'updated' ? 'bg-emerald-600 text-white font-bold border-white' : 'text-emerald-300 border-transparent hover:border-emerald-700'}`}
-            >
-              SW al día ({updatedSoftwareCount})
-            </button>
-            <span className="text-[10px] text-slate-500 ml-auto pr-1">
-              Los controladores no traen estado de actualización
+            <span className="text-slate-300">
+              Todo lo listado está instalado ({drivers.length + software.length} paquetes). El host no informa
+              qué versión está disponible: la actualización no es verificable desde acá.
             </span>
           </div>
         )}
@@ -293,7 +227,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
       {/* Drivers List */}
       {(activeSubTab === 'all' || activeSubTab === 'drivers') && (
         <div className="space-y-2">
-          <div className="bg-[#00aaaa] text-black px-2 py-1 text-xs font-bold flex justify-between items-center">
+          <div className="bg-[var(--table-head)] text-black px-2 py-1 text-xs font-bold flex justify-between items-center">
             <span className="flex items-center gap-1.5">
               <Cpu className="w-3.5 h-3.5 text-black" />
               <span>{t('hw_devices_title')}</span>
@@ -303,7 +237,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
 
           <div className="space-y-1.5">
             {filteredDrivers.length === 0 ? (
-              <div className="p-4 text-center text-xs text-yellow-300 border border-cyan-800 bg-[#000033]">
+              <div className="p-4 text-center text-xs text-yellow-300 border border-cyan-800 bg-[var(--panel-soft)]">
                 No se detectaron controladores en este filtro. Solo se muestran componentes 100% reales.
               </div>
             ) : (
@@ -335,7 +269,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
                       {/* Solo lo leído: versión y fecha instaladas; el host no
                           informa qué versión hay disponible. */}
                       <div className="text-[10px] text-slate-300 flex items-center gap-2 flex-wrap">
-                        <span>{t('current_ver')} <span className="text-slate-100 font-mono">{driver.currentVersion}</span></span>
+                        <span>{t('current_ver')} <span className="text-slate-100 font-mono">{driver.currentVersion || 'no informada'}</span></span>
                         <span>· {driver.releaseDate}</span>
                         <span className="text-amber-300">· actualización: no verificable</span>
                       </div>
@@ -350,7 +284,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
                       {/* Manual Verify Single Driver */}
                       <button
                         onClick={() => verifySingleDriver(driver.id)}
-                        className="px-2.5 py-1.5 min-h-[32px] bg-[#000055] text-cyan-200 hover:text-white border border-cyan-500 hover:bg-[#000077] text-xs font-bold cursor-pointer"
+                        className="px-2.5 py-1.5 min-h-[32px] bg-[var(--panel-btn)] text-cyan-200 hover:text-white border border-cyan-500 hover:bg-[var(--panel-btn-hover)] text-xs font-bold cursor-pointer"
                         title="Leer el firmante del paquete de controlador publicado (WHQL solo si lo firma Microsoft)"
                       >
                         Verificar
@@ -367,7 +301,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
 
                   {/* Expanded Item View */}
                   {isExpanded && (
-                    <div className="mt-2 pt-2 border-t border-cyan-900 text-xs space-y-1 bg-[#000033] p-2">
+                    <div className="mt-2 pt-2 border-t border-cyan-900 text-xs space-y-1 bg-[var(--panel-soft)] p-2">
                       <div className="text-cyan-300 font-bold text-[11px]">Información Técnica y Diagnóstico de Dispositivo:</div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
                         <div>
@@ -400,31 +334,23 @@ export const DriverSoftwareUpdater: React.FC = () => {
       {/* Software List */}
       {(activeSubTab === 'all' || activeSubTab === 'software') && (
         <div className="space-y-2 pt-2">
-          <div className="bg-[#00aaaa] text-black px-2 py-1 text-xs font-bold flex justify-between items-center">
+          <div className="bg-[var(--table-head)] text-black px-2 py-1 text-xs font-bold flex justify-between items-center">
             <span className="flex items-center gap-1.5">
               <FileCode className="w-3.5 h-3.5 text-black" />
               <span>{t('drivers_subtab_software').toUpperCase()} DEL SISTEMA Y RUNTIMES</span>
             </span>
-            <span>{outdatedSoftware.length} {t('obtained_count')} / {software.length} TOTAL</span>
+            <span>{software.length} INSTALADOS · ACTUALIZACIÓN NO VERIFICABLE</span>
           </div>
 
           <div className="space-y-1.5">
             {filteredSoftware.length === 0 ? (
-              <div className="p-4 text-center text-xs text-yellow-300 border border-cyan-800 bg-[#000033]">
+              <div className="p-4 text-center text-xs text-yellow-300 border border-cyan-800 bg-[var(--panel-soft)]">
                 No se detectó software instalado en este filtro. Solo se muestran paquetes reales.
               </div>
             ) : (
               filteredSoftware.map((soft) => {
-              const isOutdated = soft.status === 'outdated';
-              const isUpdating = soft.status === 'downloading' || soft.status === 'installing';
-              const isUpdated = soft.status === 'updated';
-
               return (
-                <LiquidGlassCard
-                  key={soft.id}
-                  variant={isOutdated ? 'amber' : 'default'}
-                  className="p-2.5"
-                >
+                <LiquidGlassCard key={soft.id} className="p-2.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="space-y-0.5 min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -437,55 +363,15 @@ export const DriverSoftwareUpdater: React.FC = () => {
                         <span className="text-xs text-cyan-300 bg-cyan-950 px-1 border border-cyan-800 shrink-0 font-mono">
                           [{soft.category}]
                         </span>
-                        {soft.vulnerabilitiesFixed > 0 && isOutdated && (
-                          <span className="text-xs text-rose-300 bg-rose-950 px-1.5 py-0.5 border border-rose-600 shrink-0 font-bold font-orbitron">
-                            {soft.vulnerabilitiesFixed} CVE Parcheados
-                          </span>
-                        )}
                       </div>
 
+                      {/* Solo lo leído: la versión y el tamaño que informa el host. Cuando
+                          no los informa se dice, en vez de dejar el campo vacío. */}
                       <div className="text-xs text-slate-300 flex items-center gap-2 flex-wrap">
-                        <span>{t('current_ver')} <span className="text-slate-100 font-mono">{soft.currentVersion}</span></span>
-                        <span className="text-cyan-300">→</span>
-                        <span>{t('new_ver')} <span className="text-yellow-300 font-bold font-mono">{soft.latestVersion}</span></span>
-                        <span>· {soft.sizeMb} MB</span>
+                        <span>{t('current_ver')} <span className="text-slate-100 font-mono">{soft.currentVersion || 'no informada'}</span></span>
+                        <span>· {soft.sizeMb != null ? `${soft.sizeMb} MB` : 'tamaño no informado'}</span>
+                        <span className="text-amber-300">· actualización: no verificable</span>
                       </div>
-
-                      {soft.releaseNotes && (
-                        <div className="w-full min-w-0">
-                          <MarqueeText text={`Notas: ${soft.releaseNotes}`} className="text-xs text-slate-300 italic" />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="shrink-0 self-end sm:self-center flex items-center gap-1.5">
-                      <button
-                        onClick={() => verifySingleSoftware(soft.id)}
-                        disabled={isUpdating}
-                        className="px-2.5 py-1.5 min-h-[32px] bg-[#000055] text-cyan-200 hover:text-white border border-cyan-500 hover:bg-[#000077] text-xs font-bold cursor-pointer"
-                        title="Verificar con repositorio oficial"
-                      >
-                        Verificar
-                      </button>
-
-                      {isUpdating && (
-                        <span className="text-xs text-yellow-300 font-bold flex items-center gap-1">
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin" /> {t('downloading_label')}
-                        </span>
-                      )}
-                      {isUpdated && (
-                        <span className="text-xs text-emerald-300 font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> {t('up_to_date_badge')}
-                        </span>
-                      )}
-                      {isOutdated && (
-                        <button
-                          onClick={() => updateSingleSoftware(soft.id)}
-                          className="px-3.5 py-1.5 min-h-[32px] bg-cyan-400 text-black font-extrabold text-xs hover:bg-cyan-300 active:scale-95 cursor-pointer border border-white"
-                        >
-                          {t('update_single_btn')}
-                        </button>
-                      )}
                     </div>
                   </div>
                 </LiquidGlassCard>

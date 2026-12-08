@@ -53,11 +53,11 @@ Get-ItemProperty "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall
         id = "reg64-" + $_.PSChildName
         name = [string]$_.DisplayName
         publisher = if ($_.Publisher) { [string]$_.Publisher } else { "Microsoft / Third Party" }
-        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "1.0.0" }
+        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
         uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
         installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
         installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
-        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { 25.0 }
+        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { $null }
         isUwp = $false
         packageName = ""
     })
@@ -69,11 +69,11 @@ Get-ItemProperty "HKLM:\\Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersi
         id = "reg32-" + $_.PSChildName
         name = [string]$_.DisplayName
         publisher = if ($_.Publisher) { [string]$_.Publisher } else { "32-Bit Software" }
-        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "1.0.0" }
+        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
         uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
         installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
         installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
-        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { 18.0 }
+        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { $null }
         isUwp = $false
         packageName = ""
     })
@@ -85,11 +85,11 @@ Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall
         id = "regusr-" + $_.PSChildName
         name = [string]$_.DisplayName
         publisher = if ($_.Publisher) { [string]$_.Publisher } else { "User App" }
-        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "1.0.0" }
+        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
         uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
         installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
         installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
-        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { 15.0 }
+        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { $null }
         isUwp = $false
         packageName = ""
     })
@@ -106,7 +106,7 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.NonRemova
         uninstallString = "Remove-AppxPackage -Package " + $_.PackageFullName
         installDate = "UWP System"
         installLocation = [string]$_.InstallLocation
-        sizeMb = 45.0
+        sizeMb = $null
         isUwp = $true
         packageName = [string]$_.PackageFullName
     })
@@ -132,10 +132,11 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                         id: app.id || `app-${Math.random()}`,
                         name: app.name,
                         publisher: app.publisher || 'Desconocido',
-                        version: app.version || '1.0.0',
+                        version: typeof app.version === 'string' ? app.version.trim() : '',
                         uninstallString: app.uninstallString || '',
                         installDate: app.installDate || 'Desconocida',
-                        sizeMb: app.sizeMb || 20.0,
+                        // Sin EstimatedSize no hay tamaño leído: null, no un valor fijo.
+                        sizeMb: typeof app.sizeMb === 'number' ? app.sizeMb : null,
                         isUwp: !!app.isUwp,
                         packageName: app.packageName || '',
                         isBloatware: isBloat,
@@ -161,7 +162,7 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                 // Validate package name: Linux package names are [a-z0-9][a-z0-9+.-]+
                 if (!/^[a-z0-9][a-z0-9+.\-]+$/.test(pkg))
                     return;
-                const sizeKb = parseInt(sizeKbStr, 10) || 1024;
+                const sizeKb = parseInt(sizeKbStr, 10);
                 apps.push({
                     id: `pkg-${pkg}`,
                     name: pkg,
@@ -169,7 +170,7 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                     version: ver,
                     uninstallString: `sudo apt-get remove -y ${pkg}  (ejecutar manualmente en terminal)`,
                     installDate: 'Sistema Linux',
-                    sizeMb: Number((sizeKb / 1024).toFixed(1)) || 1.0,
+                    sizeMb: Number.isFinite(sizeKb) ? Number((sizeKb / 1024).toFixed(1)) : null,
                     isUwp: false,
                     packageName: pkg,
                     isBloatware: false,
@@ -286,7 +287,7 @@ $drvs | ConvertTo-Json -Depth 2 -Compress
                         hardwareId: drv.hardwareId || 'PnP Device',
                         // Solo lo leído: versión y fecha instaladas, y la firma
                         // del catálogo. El host no informa versión disponible.
-                        currentVersion: drv.currentVersion || '1.0.0.0',
+                        currentVersion: typeof drv.currentVersion === 'string' ? drv.currentVersion.trim() : '',
                         releaseDate: typeof drv.releaseDate === 'string' && drv.releaseDate.trim() ? drv.releaseDate : 'Activo',
                         publisher: drv.publisher || 'Microsoft / Fabricante',
                         signature: signature.status,
@@ -464,6 +465,24 @@ export async function getRealStartupItems() {
 $ErrorActionPreference = 'SilentlyContinue'
 $items = [System.Collections.Generic.List[PSCustomObject]]::new()
 
+# Estado real de cada entrada: Windows guarda en StartupApproved\Run un binario
+# por valor; el primer byte impar (03, 07) significa deshabilitada.
+function Read-Approved($hive) {
+    $map = @{}
+    $key = $hive + ':/Software/Microsoft/Windows/CurrentVersion/Explorer/StartupApproved/Run'
+    if (Test-Path $key) {
+        $item = Get-Item -Path $key
+        foreach ($name in $item.Property) {
+            $raw = (Get-ItemProperty -Path $key -Name $name).$name
+            # 02/06/01 = habilitada; 03/07/0B = deshabilitada. Es impar y >= 3.
+            if ($raw -is [byte[]] -and $raw.Length -gt 0) { $map[$name] = ((($raw[0] % 2) -eq 1) -and $raw[0] -ge 3) }
+        }
+    }
+    return $map
+}
+$approvedHkcu = Read-Approved 'HKCU'
+$approvedHklm = Read-Approved 'HKLM'
+
 # HKCU Run
 $hkcuRun = Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 if ($hkcuRun) {
@@ -474,8 +493,7 @@ if ($hkcuRun) {
             publisher = "Registro de Usuario (HKCU)"
             command = [string]$_.Value
             location = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
-            enabled = $true
-            impact = "Medium"
+            enabled = -not ($approvedHkcu.ContainsKey($_.Name) -and $approvedHkcu[$_.Name])
             category = "Aplicación de Usuario"
             regKey = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
             valueName = [string]$_.Name
@@ -493,8 +511,7 @@ if ($hklmRun) {
             publisher = "Registro de Sistema (HKLM)"
             command = [string]$_.Value
             location = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
-            enabled = $true
-            impact = "High"
+            enabled = -not ($approvedHklm.ContainsKey($_.Name) -and $approvedHklm[$_.Name])
             category = "Servicio de Sistema"
             regKey = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
             valueName = [string]$_.Name
@@ -519,7 +536,6 @@ $items | ConvertTo-Json -Depth 2 -Compress
                         command: item.command || '',
                         location: item.location || 'Registro de Windows',
                         enabled: !!item.enabled,
-                        impact: item.impact || 'Medium',
                         category: item.category || 'Startup Item',
                         regKey: item.regKey || '',
                         valueName: item.valueName || ''
@@ -546,7 +562,6 @@ $items | ConvertTo-Json -Depth 2 -Compress
                     command: `systemctl status ${name}`,
                     location: '/etc/systemd/system',
                     enabled: true,
-                    impact: 'Medium',
                     category: 'Servicio Linux'
                 });
             });

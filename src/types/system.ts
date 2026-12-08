@@ -89,18 +89,21 @@ export interface DriverItem {
   signerName?: string | null;
 }
 
+/**
+ * Installed software as the host lists it. The host reports the installed
+ * package only: there is no available version, no update state and no
+ * severity, so none of them is claimed here.
+ */
 export interface SoftwareItem {
   id: string;
   name: string;
   publisher: string;
-  category: 'Browser' | 'Development' | 'Utility' | 'Media' | 'Security' | 'Productivity';
+  /** Host label for the package kind ("Aplicación de Escritorio", "Windows App"…). */
+  category: string;
+  /** Version installed on the machine. */
   currentVersion: string;
-  latestVersion: string;
-  sizeMb: number;
-  releaseNotes: string;
-  vulnerabilitiesFixed: number;
-  status: 'outdated' | 'downloading' | 'installing' | 'updated' | 'ignored';
-  progress?: number;
+  /** Installed size in MB; null when the host does not report it. */
+  sizeMb: number | null;
 }
 
 export interface RegistryItem {
@@ -137,12 +140,10 @@ export interface StartupItem {
   publisher: string;
   location: string;
   category: 'Startup App' | 'Background Service' | 'Scheduled Task' | 'Browser Helper';
-  impact: 'High' | 'Medium' | 'Low' | 'Negligible';
-  bootDelayMs: number;
   enabled: boolean;
-  isDelayed: boolean;
-  delaySeconds: number;
-  recommendation: 'Disable' | 'Delay' | 'Keep Enabled';
+  // Sin `impact`, `bootDelayMs` ni `recommendation`: el host no informa el
+  // costo de cada entrada de arranque, y el impacto que se mostraba era un
+  // literal por hive (High para HKLM, Medium para HKCU), no una medición.
 }
 
 export interface InstalledAppItem {
@@ -150,7 +151,7 @@ export interface InstalledAppItem {
   name: string;
   publisher: string;
   installDate: string;
-  sizeMb: number;
+  sizeMb: number | null;
   version: string;
   uninstallString?: string;
   isUwp?: boolean;

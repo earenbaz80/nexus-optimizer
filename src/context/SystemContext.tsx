@@ -136,8 +136,8 @@ interface SystemContextType {
     driverCount: number;
     /** Devices whose catalog signature is a valid WHQL one. */
     whqlCount: number;
-    /** Software packages the host reports as outdated (the only update state read). */
-    softwareOutdatedCount: number;
+    /** Software packages read from the host. Their update state is not read either. */
+    softwareCount: number;
     lastScanTime: string;
   } | null;
   startManualDriverScan: (mode?: 'quick' | 'deep' | 'custom', customCategories?: string[]) => Promise<void>;
@@ -166,9 +166,6 @@ interface SystemContextType {
   // Real Startup Daemons & Services
   startupItems: StartupItem[];
   toggleStartupItem: (id: string) => void;
-  setStartupDelay: (id: string, delaySeconds: number) => void;
-  autoOptimizeStartup: () => void;
-  estimatedBootTimeSec: number;
   
   // Real Installed Software & Uninstaller
   installedApps: InstalledAppItem[];
@@ -221,6 +218,21 @@ const toProcessItems = (hostProcesses: RealHostProcess[] | null | undefined): Pr
     isSystem: hp.isSystem === true,
     category: hp.category ?? 'App',
     threads: typeof hp.threads === 'number' ? hp.threads : null
+  }));
+
+/**
+ * Host software rows -> UI rows. The host reports the installed package, its
+ * size and its kind; it never reports an available version, an update state or
+ * a severity, so none of those is invented here.
+ */
+const toSoftwareItems = (rows: any[] | null | undefined): SoftwareItem[] =>
+  (rows ?? []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    publisher: s.publisher || '',
+    category: s.category || 'Software del sistema',
+    currentVersion: s.currentVersion || s.version || '',
+    sizeMb: typeof s.sizeMb === 'number' ? s.sizeMb : null
   }));
 
 const SystemContext = createContext<SystemContextType | undefined>(undefined);
@@ -355,7 +367,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     scannedCount: number;
     driverCount: number;
     whqlCount: number;
-    softwareOutdatedCount: number;
+    softwareCount: number;
     lastScanTime: string;
   } | null>(null);
   const driverScanTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -533,7 +545,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     publisher: s.publisher,
     installDate: s.installDate || 'Instalado en el sistema',
     sizeMb: s.sizeMb,
-    version: s.currentVersion || s.version || '1.0.0',
+    version: s.currentVersion || s.version || '',
     uninstallString: s.uninstallString,
     isUwp: s.isUwp,
     packageName: s.packageName,
@@ -550,7 +562,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const readHostInventory = async (): Promise<{ software: any[]; apps: InstalledAppItem[] } | null> => {
     const hostSoftware = await readHostSoftware();
     if (!hostSoftware) return null;
-    return { software: hostSoftware, apps: hostSoftware.map(toInstalledApp) };
+    return { software: toSoftwareItems(hostSoftware), apps: hostSoftware.map(toInstalledApp) };
   };
 
   /**
@@ -689,7 +701,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setDrivers(combinedDrivers);
 
       // Real Software from host
-      setSoftware(hostSoftware);
+      setSoftware(toSoftwareItems(hostSoftware));
 
       // Real Installed Apps (mirrors real software packages for uninstaller view)
       setInstalledApps(hostSoftware.map(toInstalledApp));
@@ -1167,12 +1179,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const driverList = Array.isArray(freshDrivers) ? freshDrivers : [];
     const softwareList = Array.isArray(freshSoftware) ? freshSoftware : [];
     setDrivers(driverList);
-    setSoftware(softwareList);
+    setSoftware(toSoftwareItems(softwareList));
 
-    // Un dispositivo no trae estado de actualización: el host solo informa la
-    // versión instalada y la firma del catálogo, así que el resumen no puede
-    // contar "al día" ni "verificados" por su lado.
-    const softwareOutdated = softwareList.filter((s) => s.status === 'outdated');
+    // Ni dispositivos ni paquetes traen estado de actualización: el host solo
+    // informa la versión instalada (y, en drivers, la firma del catálogo), así
+    // que el resumen no puede contar "al día" ni "verificados".
     const whqlCount = driverList.filter((d) => d.signature === 'whql').length;
     const totalScanned = driverList.length + softwareList.length;
 
@@ -1183,7 +1194,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       scannedCount: totalScanned,
       driverCount: driverList.length,
       whqlCount,
-      softwareOutdatedCount: softwareOutdated.length,
+      softwareCount: softwareList.length,
       lastScanTime: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
     });
     if (soundBeepEnabled) soundEffects.actionSuccess();
@@ -1436,35 +1447,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast(`Elemento de inicio '${item.name}' ${newEnabled ? 'habilitado' : 'deshabilitado'}.`);
   };
 
-  const setStartupDelay = (id: string, delaySeconds: number) => {
-    if (soundBeepEnabled) soundEffects.navClick();
-    setStartupItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              isDelayed: delaySeconds > 0,
-              delaySeconds,
-              bootDelayMs: delaySeconds * 1000
-            }
-          : item
-      )
-    );
-  };
-
-  const autoOptimizeStartup = () => {
-    if (soundBeepEnabled) soundEffects.scanTick();
-    setStartupItems((prev) =>
-      prev.map((item) => {
-        if (item.impact === 'High') {
-          return { ...item, isDelayed: true, delaySeconds: 5, bootDelayMs: 5000 };
-        }
-        return item;
-      })
-    );
-    if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast('Inicio optimizado. Servicios no críticos configurados con retardo.');
-  };
+  // `setStartupDelay` y `autoOptimizeStartup` se eliminaron: solo mutaban estado
+  // local y avisaban que el inicio quedó "optimizado". Retrasar una entrada
+  // requiere escribir DelayedAutostart / StartupApproved en el registro, que no
+  // está implementado; mostrar un selector que no aplica nada era otra mentira.
 
   const uninstallApp = async (id: string) => {
     const app = installedApps.find((a) => a.id === id);
@@ -1604,8 +1590,6 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setAuditLogs((prev) => [newLog, ...prev]);
   };
 
-  const estimatedBootTimeSec = 12;
-
   return (
     <SystemContext.Provider
       value={{
@@ -1678,9 +1662,6 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isPurgingRam,
         startupItems,
         toggleStartupItem,
-        setStartupDelay,
-        autoOptimizeStartup,
-        estimatedBootTimeSec,
         installedApps,
         uninstallApp,
         batchUninstall,

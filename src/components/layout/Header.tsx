@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { 
   Volume2, 
@@ -66,6 +66,26 @@ export const Header: React.FC<HeaderProps> = () => {
   const [isSecurityOpen, setIsSecurityOpen] = useState(false);
   const [isBatteryOpen, setIsBatteryOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const headerActionsRef = useRef<HTMLDivElement>(null);
+
+  // Un contenedor con scroll solo horizontal no se mueve con la rueda: el delta
+  // vertical (rueda) y el horizontal (trackpad) se aplican a scrollLeft. En los
+  // bordes no se intercepta el evento, así el scroll sigue su curso normal.
+  useEffect(() => {
+    const el = headerActionsRef.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || el.scrollWidth <= el.clientWidth + 1) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientWidth : 1;
+      const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (delta === 0) return;
+      const before = el.scrollLeft;
+      el.scrollLeft = before + delta * unit;
+      if (el.scrollLeft !== before) event.preventDefault();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   // Monitor Fullscreen API changes
   useEffect(() => {
@@ -135,7 +155,7 @@ export const Header: React.FC<HeaderProps> = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-[#00aaaa] text-black font-mono border-b-2 border-cyan-300 px-3 py-2 pt-2.5 pb-2 flex items-center justify-between gap-2 transition-all select-none shadow-[0_2px_10px_rgba(0,0,0,0.5)] window-drag-region cursor-grab active:cursor-grabbing">
+      <header className="sticky top-0 z-40 w-full bg-[var(--table-head)] text-black font-mono border-b-2 border-cyan-300 px-3 py-2 pt-2.5 pb-2 flex items-center justify-between gap-2 transition-all select-none shadow-[0_2px_10px_rgba(0,0,0,0.5)] window-drag-region cursor-grab active:cursor-grabbing">
         {/* Zone 1: Window Controls (Esquina Superior Izquierda) & App Identity */}
         <div className="flex items-center gap-2.5 shrink-0">
           {/* Esquina Superior Izquierda: Botones de Ventana (Cerrar, Minimizar, Maximizar) */}
@@ -190,7 +210,7 @@ export const Header: React.FC<HeaderProps> = () => {
 
           {/* Logo & App Title */}
           <div className="flex items-center gap-2 window-no-drag">
-            <div className="h-8 w-8 bg-black text-cyan-300 flex items-center justify-center font-bold border border-cyan-300 shrink-0 shadow-[2px_2px_0px_rgba(0,0,0,0.8)]">
+            <div className="h-8 w-8 bg-[var(--chrome)] text-cyan-300 flex items-center justify-center font-bold border border-cyan-300 shrink-0 shadow-[2px_2px_0px_rgba(0,0,0,0.8)]">
               <Activity className="w-4.5 h-4.5 text-cyan-300 animate-pulse" />
             </div>
 
@@ -205,17 +225,22 @@ export const Header: React.FC<HeaderProps> = () => {
         </div>
 
         {/* Zone 2: Primary Actions Organized in Logical Clusters - Icon Only with Physical Lift-Up Effect */}
-        {/* La zona de acciones se achica y envuelve sus grupos: con todo en una sola
-            fila el header medía 1473 px y en 1360 los últimos cuatro controles
-            quedaban fuera del viewport, sin scroll (body tiene overflow-x: hidden). */}
-        <div className="flex flex-wrap items-center gap-2 py-1 justify-end window-no-drag flex-1 min-w-0">
+        {/* Una sola fila: el título y los botones de ventana quedan fijos y los
+            controles restantes se desplazan en horizontal, sin envolver ni
+            recortarse (el body tiene overflow-x: hidden). */}
+        <div
+          ref={headerActionsRef}
+          className="flex items-center gap-2 py-1 window-no-drag flex-1 min-w-0 overflow-x-auto whitespace-nowrap"
+        >
           
-          {/* Cluster 1: System Audit, Network & Diagnostic Tools */}
-          <div className="flex items-center gap-1.5 shrink-0 bg-black/15 p-1 border border-black/30">
+          {/* Cluster 1: System Audit, Network & Diagnostic Tools.
+              `ml-auto` lo alinea a la derecha cuando sobra lugar y se anula solo
+              cuando no entra, para que el scroll arranque en el primer control. */}
+          <div className="ml-auto flex items-center gap-1.5 shrink-0 bg-black/15 p-1 border border-black/30">
             {/* CLI Terminal Button */}
             <button
               onClick={() => setIsCliOpen(true)}
-              className="w-8 h-8 bg-black text-cyan-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
+              className="w-8 h-8 bg-[var(--chrome)] text-cyan-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('cliTitle')}
               aria-label="CLI Terminal"
             >
@@ -225,7 +250,7 @@ export const Header: React.FC<HeaderProps> = () => {
             {/* Hardware Benchmark Test Button */}
             <button
               onClick={() => setIsBenchmarkOpen(true)}
-              className="w-8 h-8 bg-black text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
+              className="w-8 h-8 bg-[var(--chrome)] text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_benchmark_btn')}
               aria-label="Benchmark Test"
             >
@@ -235,7 +260,7 @@ export const Header: React.FC<HeaderProps> = () => {
             {/* Network Ping & Speed Test Button */}
             <button
               onClick={() => setIsNetOpen(true)}
-              className="w-8 h-8 bg-black text-cyan-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
+              className="w-8 h-8 bg-[var(--chrome)] text-cyan-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_network_btn')}
               aria-label="Network Test"
             >
@@ -245,7 +270,7 @@ export const Header: React.FC<HeaderProps> = () => {
             {/* Privacy Shield Button */}
             <button
               onClick={() => setIsSecurityOpen(true)}
-              className="w-8 h-8 bg-black text-emerald-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
+              className="w-8 h-8 bg-[var(--chrome)] text-emerald-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_privacy_btn')}
               aria-label="Privacy Shield"
             >
@@ -255,7 +280,7 @@ export const Header: React.FC<HeaderProps> = () => {
             {/* Battery & Power Health Button */}
             <button
               onClick={() => setIsBatteryOpen(true)}
-              className="w-8 h-8 bg-black text-lime-400 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
+              className="w-8 h-8 bg-[var(--chrome)] text-lime-400 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_battery_btn')}
               aria-label="Battery Health"
             >
@@ -278,7 +303,7 @@ export const Header: React.FC<HeaderProps> = () => {
                 coverageMany: t('healthCoverageMany'),
                 browserSource: t('ramSourceBrowser')
               })}
-              className="w-8 h-8 bg-black text-emerald-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
+              className="w-8 h-8 bg-[var(--chrome)] text-emerald-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_export_report_btn')}
               aria-label="Download Report"
             >
@@ -286,12 +311,12 @@ export const Header: React.FC<HeaderProps> = () => {
             </button>
           </div>
 
-          <div className="hidden min-[1500px]:block w-[1px] h-6 bg-black/40 shrink-0" />
+          <div className="hidden sm:block w-[1px] h-6 bg-black/40 shrink-0" />
 
           {/* Cluster 2: Performance & Boost Profile Controls */}
           <div className="flex items-center gap-1.5 shrink-0 bg-black/15 p-1 border border-black/30">
             {/* Boost Mode Selector */}
-            <div className="hidden xl:flex items-center gap-1 bg-black p-0.5 border border-cyan-300/60">
+            <div className="hidden xl:flex items-center gap-1 bg-[var(--chrome)] p-0.5 border border-cyan-300/60">
               {boostModes.map((mode) => (
                 <button
                   key={mode.id}
@@ -311,21 +336,21 @@ export const Header: React.FC<HeaderProps> = () => {
             {/* Real-time CPU Usage Indicator */}
             <div className="flex items-center gap-1">
               <div
-                className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-black border border-cyan-300 flex items-center justify-center gap-1.5 shrink-0 hover:border-yellow-300 transition-colors cursor-default"
+                className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-[var(--chrome)] border border-cyan-300 flex items-center justify-center gap-1.5 shrink-0 hover:border-yellow-300 transition-colors cursor-default"
                 title={`Uso de CPU en Tiempo Real: ${displayCpuUsage === null ? t('measurementUnavailable') : `${displayCpuUsage}%`} | ${displayCpuModel} @ ${displayCpuFreq}`}
               >
                 <Cpu className="w-3.5 h-3.5 text-yellow-300 animate-pulse shrink-0" />
-                <span className="text-[9px] text-slate-300 font-extrabold hidden min-[1500px]:inline">CPU:</span>
+                <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">CPU:</span>
                 <span className="tabular-nums font-bold font-orbitron text-yellow-300">
                   {displayCpuUsage === null ? '--' : `${displayCpuUsage}%`}
                 </span>
-                <span className="text-[9px] text-cyan-400 font-mono hidden 2xl:inline opacity-80">[{displayCpuFreq}]</span>
+                <span className="text-[9px] text-cyan-400 font-mono hidden xl:inline opacity-80">[{displayCpuFreq}]</span>
               </div>
             </div>
 
             {/* Health score and the coverage it was computed from */}
             <div
-              className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-black border border-cyan-300 flex items-center justify-center gap-1.5 shrink-0 cursor-default"
+              className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-[var(--chrome)] border border-cyan-300 flex items-center justify-center gap-1.5 shrink-0 cursor-default"
               title={`${t('healthLevel')}: ${formatMeasurement(healthReading, (health) => `${health.score}%`, t('measurementUnavailable'))} · ${formatMeasurement(
                 healthReading,
                 (health) => formatHealthCoverage(health.sampleCount, {
@@ -336,11 +361,11 @@ export const Header: React.FC<HeaderProps> = () => {
               )}`}
             >
               <Activity className={`w-3.5 h-3.5 shrink-0 ${isAvailable(healthReading) && healthReading.value.score > 80 ? 'text-emerald-300' : 'text-yellow-300'}`} />
-              <span className="text-[9px] text-slate-300 font-extrabold hidden min-[1500px]:inline">{t('healthLevel')}:</span>
+              <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">{t('healthLevel')}:</span>
               <span className="tabular-nums font-bold font-orbitron text-emerald-300">
                 {formatMeasurement(healthReading, (health) => `${health.score}%`, t('measurementUnavailable'))}
               </span>
-              <span className="text-[9px] text-cyan-400 font-mono hidden 2xl:inline opacity-90">
+              <span className="text-[9px] text-cyan-400 font-mono hidden xl:inline opacity-90">
                 {formatMeasurement(
                   healthReading,
                   (health) => formatHealthCoverage(health.sampleCount, {
@@ -357,12 +382,12 @@ export const Header: React.FC<HeaderProps> = () => {
               <button
                 onClick={purgeRamNow}
                 disabled={isPurgingRam}
-                className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-black border border-cyan-300 hover:bg-cyan-950 hover:text-white hover:border-yellow-300 header-btn-lift flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+                className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-[var(--chrome)] border border-cyan-300 hover:bg-cyan-950 hover:text-white hover:border-yellow-300 header-btn-lift flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
                 title={`${t('title_ram_purge_btn')} | Memoria Física: ${displayRamUsedGb ?? '—'} / ${displayRamTotalGb ?? '—'} GB (${displayRamPct ?? '—'}%)`}
                 aria-label="Purge RAM"
               >
                 <MemoryStick className={`w-3.5 h-3.5 shrink-0 ${isPurgingRam ? 'animate-spin text-yellow-300' : 'text-cyan-300'}`} />
-                <span className="text-[9px] text-slate-300 font-extrabold hidden min-[1500px]:inline">RAM:</span>
+                <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">RAM:</span>
                 <span className="tabular-nums font-bold font-orbitron text-yellow-300">{displayRamPct ?? '—'}%</span>
                 <span className="text-[9px] text-cyan-400 font-mono hidden lg:inline opacity-90">
                   ({displayRamUsedGb ?? '—'}/{displayRamTotalGb ?? '—'} GB)
@@ -378,12 +403,12 @@ export const Header: React.FC<HeaderProps> = () => {
             </div>
           </div>
 
-          <div className="hidden min-[1500px]:block w-[1px] h-6 bg-black/40 shrink-0" />
+          <div className="hidden sm:block w-[1px] h-6 bg-black/40 shrink-0" />
 
           {/* Cluster 3: System Preferences (Language, Sound, Fullscreen, Help) */}
           <div className="flex items-center gap-1.5 shrink-0 bg-black/15 p-1 border border-black/30">
             {/* Language Selector */}
-            <div className="h-8 flex items-center gap-1 bg-black text-cyan-300 px-1.5 text-[11px] border border-cyan-300 header-btn-lift shrink-0">
+            <div className="h-8 flex items-center gap-1 bg-[var(--chrome)] text-cyan-300 px-1.5 text-[11px] border border-cyan-300 header-btn-lift shrink-0">
               <Globe className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
               <select
                 value={language}
@@ -392,7 +417,7 @@ export const Header: React.FC<HeaderProps> = () => {
                 title={t('title_lang_select')}
               >
                 {Object.entries(LANGUAGE_LABELS).map(([langKey, labelObj]) => (
-                  <option key={langKey} value={langKey} className="bg-black text-cyan-300">
+                  <option key={langKey} value={langKey} className="bg-[var(--chrome)] text-cyan-300">
                     [{labelObj.code}]
                   </option>
                 ))}
@@ -404,7 +429,7 @@ export const Header: React.FC<HeaderProps> = () => {
               onClick={() => setSoundBeepEnabled(!soundBeepEnabled)}
               className={`w-8 h-8 font-bold flex items-center justify-center border cursor-pointer header-btn-lift shrink-0 ${
                 soundBeepEnabled
-                  ? 'bg-black text-yellow-300 border-yellow-300'
+                  ? 'bg-[var(--chrome)] text-yellow-300 border-yellow-300'
                   : 'bg-black/40 text-black/60 border-black/40'
               }`}
               title={soundBeepEnabled ? t('beepOn') : t('beepOff')}
@@ -416,7 +441,7 @@ export const Header: React.FC<HeaderProps> = () => {
             {/* Fullscreen Toggle Button */}
             <button
               onClick={toggleFullscreen}
-              className="w-8 h-8 bg-black text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
+              className="w-8 h-8 bg-[var(--chrome)] text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={isFullscreen ? t('fullscreenOff') : t('fullscreenOn')}
               aria-label="Toggle Fullscreen"
             >
@@ -426,7 +451,7 @@ export const Header: React.FC<HeaderProps> = () => {
             {/* Help Button */}
             <button
               onClick={() => setIsHelpOpen(true)}
-              className="w-8 h-8 bg-black text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
+              className="w-8 h-8 bg-[var(--chrome)] text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_help_btn')}
               aria-label="Help Guide"
             >
