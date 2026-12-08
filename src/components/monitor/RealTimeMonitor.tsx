@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { MeasuredValue } from '../common/MeasuredValue';
 import { DosProgressBar } from '../common/DosProgressBar';
 import { MarqueeText } from '../common/MarqueeText';
 import { 
@@ -33,6 +34,10 @@ import {
 } from 'lucide-react';
 import { BoostProfile } from '../../types/system';
 
+const formatGb = (value: number | null | undefined, digits = 0): string =>
+  typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(digits)} GB` : 'no disponible';
+import { readAudioFromReport } from '../../shared/audioReading';
+
 export const RealTimeMonitor: React.FC = () => {
   const {
     telemetry,
@@ -46,8 +51,19 @@ export const RealTimeMonitor: React.FC = () => {
     hostInfo,
     refreshRealHardwareReport,
     isInspectingHardware,
+    probeAudio,
+    isProbingAudio,
     t
   } = useSystem();
+
+  // Audio is read on demand: nothing opens the output device until the user
+  // asks for it, and until then the card says "no disponible". The reading is
+  // stored in the report, so this card and the exported report show the same
+  // frequency and latency.
+  const audioReading = readAudioFromReport(realReport);
+  const readAudioOutput = () => {
+    void probeAudio();
+  };
 
   const cpuDetails = hostInfo?.cpuDetails || telemetry.cpuDetails;
   const ramDetails = hostInfo?.ramDetails || telemetry.ramDetails;
@@ -413,12 +429,31 @@ export const RealTimeMonitor: React.FC = () => {
                 <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 shrink-0"><Monitor className="w-3.5 h-3.5 text-cyan-300" /> SUBSISTEMA DE AUDIO DSP</span>
-                    <span className="text-[10px] bg-black text-emerald-400 px-1">{realReport.hardware.audioSampleRate} Hz</span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={readAudioOutput}
+                        disabled={isProbingAudio}
+                        className="text-[10px] font-bold bg-black text-cyan-300 border border-cyan-400 px-1 py-0.5 hover:text-white cursor-pointer disabled:opacity-50"
+                        title="Lee el dispositivo de salida creando un AudioContext; hasta entonces no se muestra medición"
+                      >
+                        {isProbingAudio ? 'LEYENDO…' : 'LEER AUDIO'}
+                      </button>
+                      <span className="text-[10px] bg-black text-emerald-400 px-1">
+                        <MeasuredValue reading={audioReading} format={(audio) => `${audio.sampleRate} Hz`} />
+                      </span>
+                    </div>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
-                    <p className="text-white font-bold">DSP Audio: {realReport.hardware.audioSampleRate} Hz ({realReport.hardware.audioOutputLatencyMs}ms latencia)</p>
-                    <p className="text-slate-300 text-[10px]">Dispositivos: <span className="text-emerald-300">{realReport.hardware.speakersCount} Salidas · {realReport.hardware.microphonesCount} Micrófonos</span></p>
-                    <p className="text-slate-300 text-[10px]">Cámaras y Gamepads: <span className="text-yellow-300">{realReport.hardware.camerasCount} Cámaras · {realReport.hardware.gamepadsCount} Gamepads USB</span></p>
+                    <p className="text-white font-bold">
+                      DSP Audio: <MeasuredValue
+                        reading={audioReading}
+                        format={(audio) => `${audio.sampleRate} Hz · Latencia: ${audio.latencyMs !== null ? `${audio.latencyMs} ms` : 'no disponible'}`}
+                        fallback="frecuencia no disponible · Latencia: no disponible"
+                      />
+                    </p>
+                    <p className="text-slate-300 text-[10px]">Dispositivos: <span className="text-emerald-300">{realReport.hardware.speakersCount ?? 'no disponible'} Salidas · {realReport.hardware.microphonesCount ?? 'no disponible'} Micrófonos</span></p>
+                    <p className="text-slate-300 text-[10px]">Cámaras y Gamepads: <span className="text-yellow-300">{realReport.hardware.camerasCount ?? 'no disponible'} Cámaras · {realReport.hardware.gamepadsCount} Gamepads USB</span></p>
                   </div>
                 </div>
 
@@ -457,11 +492,11 @@ export const RealTimeMonitor: React.FC = () => {
                 <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 shrink-0"><HardDrive className="w-3.5 h-3.5 text-cyan-300" /> ALMACENAMIENTO Y CUOTA</span>
-                    <span className="text-[10px] bg-black text-emerald-300 px-1">{realReport.hardware.storageQuotaGb} GB</span>
+                    <span className="text-[10px] bg-black text-emerald-300 px-1">{formatGb(realReport.hardware.storageQuotaGb)}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
-                    <p className="text-white font-bold">Cuota Almacenamiento: {realReport.hardware.storageQuotaGb} GB</p>
-                    <p className="text-slate-300 text-[10px]">Ocupado en Disco: <span className="text-yellow-300">{realReport.hardware.storageUsedGb.toFixed(2)} GB</span></p>
+                    <p className="text-white font-bold">Cuota Almacenamiento: {formatGb(realReport.hardware.storageQuotaGb)}</p>
+                    <p className="text-slate-300 text-[10px]">Ocupado en Disco: <span className="text-yellow-300">{formatGb(realReport.hardware.storageUsedGb, 2)}</span></p>
                     <p className="text-slate-300 text-[10px]">Partición Principal: <span className="text-cyan-300">/ (Montaje Host con sistema de archivos real)</span></p>
                   </div>
                 </div>

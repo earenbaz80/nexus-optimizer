@@ -10,6 +10,10 @@ export interface RealHardwareInfo {
   // CPU
   cpuCores: number;
   cpuArchitecture: string;
+  /** false when the browser did not report a core count and `cpuCores` is the fallback. */
+  cpuCoresDetected?: boolean;
+  /** false when the user agent did not identify the architecture and `cpuArchitecture` is the fallback. */
+  cpuArchitectureDetected?: boolean;
   cpuBenchmarkIpcScore: number; // Measured FLOPS/ms
   
   // GPU
@@ -19,13 +23,15 @@ export interface RealHardwareInfo {
   maxTextureSize: number;
   
   // Memory (RAM)
-  deviceMemoryGb: number;
+  /** null when the browser does not expose navigator.deviceMemory. */
+  deviceMemoryGb: number | null;
   heapMemoryLimitMb?: number;
   heapMemoryUsedMb?: number;
   
   // Storage
-  storageQuotaGb: number;
-  storageUsedGb: number;
+  /** null when the Storage Estimate API did not answer. */
+  storageQuotaGb: number | null;
+  storageUsedGb: number | null;
   
   // Display & Screen (Desktop Monitors)
   screenWidth: number;
@@ -34,6 +40,14 @@ export interface RealHardwareInfo {
   colorDepth: number;
   colorGamutP3: boolean;
   refreshRateHz: number;
+  /** false when window.screen did not report a positive size (width/height are 0). */
+  screenDetected: boolean;
+  /** false when matchMedia is unavailable, so "sRGB" would be a guess. */
+  colorGamutDetected: boolean;
+  /** false when the requestAnimationFrame sample did not produce a rate. */
+  refreshRateDetected: boolean;
+  /** false when WebGL did not expose a real renderer (placeholder strings stay internal). */
+  gpuDetected: boolean;
   
   // Desktop Environment Check
   isDesktop: boolean;
@@ -45,11 +59,13 @@ export interface RealHardwareInfo {
   rttLatencyMs: number;
   
   // Audio & Peripherals
-  audioSampleRate: number;
-  audioOutputLatencyMs: number;
-  microphonesCount: number;
-  speakersCount: number;
-  camerasCount: number;
+  /** null until the output device is probed on demand (an AudioContext at startup is avoided). */
+  audioSampleRate: number | null;
+  audioOutputLatencyMs: number | null;
+  /** null when the device list was not read (enumerateDevices is not called at startup). */
+  microphonesCount: number | null;
+  speakersCount: number | null;
+  camerasCount: number | null;
   gamepadsCount: number;
   
   // Supported Hardware Subsystems
@@ -89,13 +105,20 @@ export interface FullSystemReport {
  */
 export async function inspectRealHardware(): Promise<RealHardwareInfo> {
   // 1. CPU
-  const cpuCores = navigator.hardwareConcurrency || 4;
+  const reportedCores = navigator.hardwareConcurrency;
+  const cpuCoresDetected = typeof reportedCores === 'number' && reportedCores > 0;
+  const cpuCores = cpuCoresDetected ? reportedCores : 0;
   const ua = navigator.userAgent.toLowerCase();
   let cpuArchitecture = 'x86_64';
+  let cpuArchitectureDetected = false;
   if (ua.includes('arm64') || ua.includes('aarch64')) {
     cpuArchitecture = 'ARM64';
-  } else if (ua.includes('x86') && !ua.includes('x64')) {
+    cpuArchitectureDetected = true;
+  } else if (ua.includes('x86') && !ua.includes('x64') && !ua.includes('x86_64')) {
     cpuArchitecture = 'x86 (32-bit)';
+    cpuArchitectureDetected = true;
+  } else if (ua.includes('x64') || ua.includes('win64') || ua.includes('amd64') || ua.includes('x86_64')) {
+    cpuArchitectureDetected = true;
   }
 
   // Measure Real CPU IPC Benchmark on the client
@@ -106,11 +129,12 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
   }
   const endTime = performance.now();
   const elapsedMs = Math.max(0.1, endTime - startTime);
-  const cpuBenchmarkIpcScore = Math.round((1000 / elapsedMs) * (cpuCores / 4) * 10);
+  const cpuBenchmarkIpcScore = Math.round((1000 / elapsedMs) * (Math.max(1, cpuCores) / 4) * 10);
 
   // 2. GPU via WebGL Debug Renderer Info
   let gpuVendor = 'Generic Graphics Adapter';
   let gpuRenderer = 'Standard WebGL Rasterizer';
+  let gpuDetected = false;
   let webglVersion = 'WebGL 1.0';
   let maxTextureSize = 4096;
 
@@ -127,6 +151,7 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
         const renderer = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
         if (vendor) gpuVendor = vendor;
         if (renderer) gpuRenderer = renderer;
+        gpuDetected = typeof renderer === 'string' && renderer.trim().length > 0;
       }
     }
   } catch (err) {
@@ -134,7 +159,8 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
   }
 
   // 3. RAM Memory
-  const deviceMemoryGb = (navigator as { deviceMemory?: number }).deviceMemory || 8;
+  const reportedDeviceMemory = (navigator as { deviceMemory?: number }).deviceMemory;
+  const deviceMemoryGb = typeof reportedDeviceMemory === 'number' && reportedDeviceMemory > 0 ? reportedDeviceMemory : null;
   let heapMemoryLimitMb: number | undefined;
   let heapMemoryUsedMb: number | undefined;
 
@@ -145,27 +171,36 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
   }
 
   // 4. Storage Estimate
-  let storageQuotaGb = 128;
-  let storageUsedGb = 12.4;
+  let storageQuotaGb: number | null = null;
+  let storageUsedGb: number | null = null;
   try {
     if (navigator.storage && navigator.storage.estimate) {
       const estimate = await navigator.storage.estimate();
-      if (estimate.quota) storageQuotaGb = parseFloat((estimate.quota / (1024 * 1024 * 1024)).toFixed(1));
-      if (estimate.usage) storageUsedGb = parseFloat((estimate.usage / (1024 * 1024 * 1024)).toFixed(2));
+      if (typeof estimate.quota === 'number' && estimate.quota > 0) storageQuotaGb = parseFloat((estimate.quota / (1024 * 1024 * 1024)).toFixed(1));
+      if (typeof estimate.usage === 'number' && estimate.usage >= 0) storageUsedGb = parseFloat((estimate.usage / (1024 * 1024 * 1024)).toFixed(2));
     }
   } catch (err) {
     console.warn('Storage estimate:', err);
   }
 
   // 5. Desktop Screen & Display
-  const screenWidth = window.screen.width || 1920;
-  const screenHeight = window.screen.height || 1080;
-  const pixelRatio = window.devicePixelRatio || 1;
-  const colorDepth = window.screen.colorDepth || 24;
-  const colorGamutP3 = window.matchMedia ? window.matchMedia('(color-gamut: p3)').matches : false;
+  // Read, never default: a 1920x1080/24-bit/sRGB fallback printed as a reading
+  // is exactly what this detector must not do. Width/height stay 0 and the
+  // surfaces check `screenDetected`.
+  const reportedScreenWidth = window.screen?.width;
+  const reportedScreenHeight = window.screen?.height;
+  const screenDetected =
+    typeof reportedScreenWidth === 'number' && reportedScreenWidth > 0 &&
+    typeof reportedScreenHeight === 'number' && reportedScreenHeight > 0;
+  const screenWidth = screenDetected ? reportedScreenWidth : 0;
+  const screenHeight = screenDetected ? reportedScreenHeight : 0;
+  const pixelRatio = typeof window.devicePixelRatio === 'number' && window.devicePixelRatio > 0 ? window.devicePixelRatio : 0;
+  const colorDepth = typeof window.screen?.colorDepth === 'number' ? window.screen.colorDepth : 0;
+  const colorGamutDetected = typeof window.matchMedia === 'function';
+  const colorGamutP3 = colorGamutDetected ? window.matchMedia('(color-gamut: p3)').matches : false;
 
   // Screen Refresh Rate estimation
-  let refreshRateHz = 60;
+  let refreshRateHz = 0;
   try {
     refreshRateHz = await new Promise<number>((resolve) => {
       let frames = 0;
@@ -183,8 +218,9 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
       requestAnimationFrame(checkFrame);
     });
   } catch {
-    refreshRateHz = 60;
+    refreshRateHz = 0;
   }
+  const refreshRateDetected = refreshRateHz > 0;
 
   // 6. Network Telemetry
   const networkOnline = navigator.onLine;
@@ -195,34 +231,16 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
   const rttLatencyMs = conn ? (conn.rtt || 20) : 20;
 
   // 7. Audio & Media Peripherals
-  let audioSampleRate = 48000;
-  let audioOutputLatencyMs = 10;
-  try {
-    const AudioCtx = window.AudioContext || (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (AudioCtx) {
-      const ctx = new AudioCtx();
-      audioSampleRate = ctx.sampleRate || 48000;
-      audioOutputLatencyMs = Math.round((ctx.outputLatency || 0.01) * 1000);
-      ctx.close();
-    }
-  } catch (err) {
-    console.warn('AudioContext check error:', err);
-  }
-
-  let microphonesCount = 0;
-  let speakersCount = 0;
-  let camerasCount = 0;
-
-  try {
-    if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      microphonesCount = devices.filter((d) => d.kind === 'audioinput').length;
-      speakersCount = devices.filter((d) => d.kind === 'audiooutput').length;
-      camerasCount = devices.filter((d) => d.kind === 'videoinput').length;
-    }
-  } catch (err) {
-    console.warn('Media devices error:', err);
-  }
+  // Nothing audio-related is read at startup. Creating an AudioContext opens
+  // the output device and keeps Chromium's audio service alive, the same kind
+  // of cost enumerateDevices() has (it starts the Video Capture service, one of
+  // the heaviest utility processes at idle). These fields stay null and render
+  // as "no disponible" until an on-demand probe reads them.
+  const audioSampleRate: number | null = null;
+  const audioOutputLatencyMs: number | null = null;
+  const microphonesCount: number | null = null;
+  const speakersCount: number | null = null;
+  const camerasCount: number | null = null;
 
   // Gamepads / USB Controllers
   let gamepadsCount = 0;
@@ -248,6 +266,8 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
   return {
     cpuCores,
     cpuArchitecture,
+    cpuCoresDetected,
+    cpuArchitectureDetected,
     cpuBenchmarkIpcScore,
     gpuVendor,
     gpuRenderer,
@@ -264,6 +284,10 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
     colorDepth,
     colorGamutP3,
     refreshRateHz,
+    screenDetected,
+    colorGamutDetected,
+    refreshRateDetected,
+    gpuDetected,
     isDesktop,
     networkOnline,
     connectionType,
@@ -385,8 +409,8 @@ export async function getFullSystemReport(): Promise<FullSystemReport> {
   const software = inspectRealSoftware();
 
   const isRealHardwareDetected =
-    hardware.cpuCores > 0 &&
-    hardware.screenWidth > 0 &&
+    hardware.cpuCoresDetected === true &&
+    hardware.screenDetected === true &&
     hardware.maxTextureSize > 0;
 
   const isSupportedDesktop = software.isSupportedOS && hardware.isDesktop;

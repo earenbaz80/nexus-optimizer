@@ -18,6 +18,13 @@ import { soundEffects } from '../utils/audioBeep';
 import { Language, TRANSLATIONS } from '../i18n/translations';
 import { getFullSystemReport, FullSystemReport } from '../utils/hardwareDetector';
 import {
+  carryAudioReading,
+  probeAudioOutput,
+  withAudioReading,
+  type AudioOutputReading
+} from '../shared/audioReading';
+import { isAvailable, type Measurement } from '../shared/measurement';
+import {
   auditRealClientStorage,
   executeRealPurge,
   fetchRealHostInfo,
@@ -71,6 +78,12 @@ interface SystemContextType {
   isAdmin: boolean | null;
   refreshRealHardwareReport: () => Promise<void>;
   isInspectingHardware: boolean;
+  /**
+   * Explicit user action: opens an AudioContext, reads frequency and latency,
+   * closes it and stores the result in the report. Nothing does this at startup.
+   */
+  probeAudio: () => Promise<Measurement<AudioOutputReading>>;
+  isProbingAudio: boolean;
   isSupportedOS: boolean;
   isRealHardwareDetected: boolean;
   isDesktopEnvironment: boolean;
@@ -429,6 +442,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [crtTheme]);
 
   const [realReport, setRealReport] = useState<FullSystemReport | null>(null);
+  const [isProbingAudio, setIsProbingAudio] = useState(false);
   const [hostInfo, setHostInfo] = useState<RealHostInfo | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 
@@ -533,6 +547,22 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return true;
   };
 
+  // Audio is measured only when the user asks for it: the probe opens the
+  // output device, and its result is written into the report so the monitor
+  // and the exported report agree. A failed probe leaves the report as it was.
+  const probeAudio = useCallback(async () => {
+    setIsProbingAudio(true);
+    try {
+      const reading = await probeAudioOutput();
+      if (isAvailable(reading)) {
+        setRealReport((prev) => withAudioReading(prev, reading));
+      }
+      return reading;
+    } finally {
+      setIsProbingAudio(false);
+    }
+  }, []);
+
   // Refresh Hardware, Storage and Processes with 100% REAL data
   const refreshRealHardwareReport = useCallback(async () => {
     setIsInspectingHardware(true);
@@ -559,7 +589,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         measureRealPing()
       ]);
 
-      setRealReport(report);
+      // A fresh inspection re-reads everything but audio: keep the frequency
+      // and latency the user probed, instead of dropping them back to null.
+      setRealReport((prev) => carryAudioReading(report, prev));
       setHostInfo(host);
 
       // Verify Operating System: strictly Windows or Linux
@@ -1581,6 +1613,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         hostInfo,
         refreshRealHardwareReport,
         isInspectingHardware,
+        probeAudio,
+        isProbingAudio,
         isSupportedOS,
         isRealHardwareDetected,
         isDesktopEnvironment,
