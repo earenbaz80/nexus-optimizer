@@ -310,7 +310,7 @@ export const RealTimeMonitor: React.FC = () => {
                         <span key={i} className="px-1.5 py-0.5 bg-[var(--panel-deep)] text-cyan-300 border border-cyan-500/40 font-mono">
                           {inst}
                         </span>
-                      )) : <span className="text-slate-500 text-[9px]">{t('measurementUnavailable')}</span>}
+                      )) : <span className="text-[var(--muted-ink)] text-[9px]">{t('measurementUnavailable')}</span>}
                     </div>
                   </div>
 
@@ -893,7 +893,7 @@ export const RealTimeMonitor: React.FC = () => {
                         <button
                           onClick={() => killProcess(proc.pid)}
                           aria-label="Terminate selected process"
-                          className="px-3 py-1.5 min-h-[36px] bg-rose-500 text-white font-bold hover:bg-rose-400 active:scale-95 cursor-pointer text-[11px]"
+                          className="px-3 py-1.5 min-h-[36px] bg-[var(--danger-fill)] text-white font-bold hover:bg-[var(--danger-fill-hover)] active:scale-95 cursor-pointer text-[11px]"
                         >
                           [ KILL ]
                         </button>
@@ -923,7 +923,7 @@ export const RealTimeMonitor: React.FC = () => {
                   <button
                     aria-label="Terminate selected process"
                     onClick={() => killProcess(proc.pid)}
-                    className="px-3 py-1.5 bg-rose-500 text-white font-bold hover:bg-rose-400 active:scale-95 cursor-pointer text-xs shrink-0 border border-white"
+                    className="px-3 py-1.5 bg-[var(--danger-fill)] text-white font-bold hover:bg-[var(--danger-fill-hover)] active:scale-95 cursor-pointer text-xs shrink-0 border border-white"
                   >
                     [ KILL ]
                   </button>

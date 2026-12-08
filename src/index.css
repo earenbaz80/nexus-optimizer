@@ -24,6 +24,13 @@
     --panel-border-hi: #72ffff;
     --panel-border-lo: #008888;
 
+    /* Relleno de los botones de peligro con texto blanco, y texto apagado:
+       sobre el azul de los paneles el rose-500 de Tailwind quedaba en 3,75:1
+       y el slate-500 en 3,36:1, por debajo de AA. */
+    --danger-fill: #e11d48;         /* blanco encima: 4,7:1 */
+    --danger-fill-hover: #be123c;   /* blanco encima: 6,3:1 */
+    --muted-ink: #94a3b8;           /* sobre --panel-bar: 5,2:1 */
+
     /* Gráficos (Recharts/SVG): trazo, relleno y tooltip por tema */
     --chart-ink: #00ffff;
     --chart-cpu: #00ffff;
@@ -71,6 +78,12 @@
     --chart-net: #8f2a7a;
     --chart-tooltip-bg: #eef4fa;
     --chart-tooltip-ink: #1a1a2e;
+
+    /* El tema claro conserva los colores que ya tenía: rose-500/rose-400 de
+       Tailwind y el slate-500 que usa para el texto apagado. */
+    --danger-fill: oklch(64.5% 0.246 16.439);
+    --danger-fill-hover: oklch(71.2% 0.194 13.428);
+    --muted-ink: #4d5866;
 
     --navy-commander: #003366;
     --navy-commander-dark: var(--panel-deep);

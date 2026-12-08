@@ -61,7 +61,7 @@ export const PresetsPanel: React.FC = () => {
                 <div className="text-[10px] text-slate-400">{preset.description}</div>
                 <div className="text-[10px] text-cyan-300 mt-1">{preset.tweakIds.length} tweaks incluidos</div>
                 <details className="mt-1">
-                  <summary className="text-[10px] text-slate-500 cursor-pointer hover:text-slate-300">Ver tweaks</summary>
+                  <summary className="text-[10px] text-[var(--muted-ink)] cursor-pointer hover:text-slate-300">Ver tweaks</summary>
                   <ul className="text-[10px] text-slate-400 mt-1 list-disc list-inside">
                     {preset.tweakIds.map((id) => (
                       <li key={id}>{id}</li>

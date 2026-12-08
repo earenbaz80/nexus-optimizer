@@ -116,7 +116,7 @@ export const StartupOptimizer: React.FC = () => {
                     onClick={() => toggleStartupItem(item.id)}
                     className={`px-3.5 py-2 min-h-[40px] font-bold text-xs cursor-pointer active:scale-95 flex items-center justify-center ${
                       item.enabled
-                        ? 'bg-rose-500 text-white hover:bg-rose-400'
+                        ? 'bg-[var(--danger-fill)] text-white hover:bg-[var(--danger-fill-hover)]'
                         : 'bg-emerald-400 text-black hover:bg-emerald-300'
                     }`}
                   >
