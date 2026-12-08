@@ -269,9 +269,9 @@ export const DriverSoftwareUpdater: React.FC = () => {
                       {/* Solo lo leído: versión y fecha instaladas; el host no
                           informa qué versión hay disponible. */}
                       <div className="text-[10px] text-slate-300 flex items-center gap-2 flex-wrap">
-                        <span>{t('current_ver')} <span className="text-slate-100 font-mono">{driver.currentVersion || 'no informada'}</span></span>
+                        <span>{t('current_ver')} <span className="text-slate-100 font-mono">{driver.currentVersion || t('version_unknown')}</span></span>
                         <span>· {driver.releaseDate}</span>
-                        <span className="text-amber-300">· actualización: no verificable</span>
+                        <span className="text-amber-300">· {t('update_unverifiable')}</span>
                       </div>
 
                       {/* Technical Details Preview */}
@@ -370,9 +370,9 @@ export const DriverSoftwareUpdater: React.FC = () => {
                       {/* Solo lo leído: la versión y el tamaño que informa el host. Cuando
                           no los informa se dice, en vez de dejar el campo vacío. */}
                       <div className="text-xs text-slate-300 flex items-center gap-2 flex-wrap">
-                        <span>{t('current_ver')} <span className="text-slate-100 font-mono">{soft.currentVersion || 'no informada'}</span></span>
-                        <span>· {soft.sizeMb != null ? `${soft.sizeMb} MB` : 'tamaño no informado'}</span>
-                        <span className="text-amber-300">· actualización: no verificable</span>
+                        <span>{t('current_ver')} <span className="text-slate-100 font-mono">{soft.currentVersion || t('version_unknown')}</span></span>
+                        <span>· {soft.sizeMb != null ? `${soft.sizeMb} MB` : t('size_unknown')}</span>
+                        <span className="text-amber-300">· {t('update_unverifiable')}</span>
                       </div>
                     </div>
                   </div>
