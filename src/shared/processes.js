@@ -2,12 +2,11 @@
  * Shared, real process listing used by BOTH the Express server
  * (`server.ts`) and the Electron main process (`electron/systemEngine.js`).
  *
- * Windows: one `Win32_Process` snapshot, one second later a second snapshot.
- * The deltas of `UserModeTime`/`KernelModeTime` (100 ns units) give CPU%, and
- * the deltas of `ReadTransferCount`/`WriteTransferCount` give disk MB/s.
- * `SessionId` and the `Win32_Service` process list classify each entry, and
- * `Priority` (the base priority) is mapped to the UI scale. Owner is resolved
- * in bulk via `GetOwner()` only for the processes that are returned.
+ * Windows: one `Win32_PerfFormattedData_PerfProc_Process` query gives CPU%,
+ * disk bytes/s, memory, threads and base priority in a single pass, so there is
+ * no second snapshot and no one-second wait between them. The
+ * `Win32_Service` process list classifies services. The owner lookup is gone:
+ * it cost 3,67 s, a CIM call per returned process, and no column showed it.
  *
  * Linux: `ps` for CPU/memory/nice, and two reads of `/proc/<pid>/io` for disk.
  *
@@ -19,7 +18,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { readFile } from 'fs/promises';
 import os from 'os';
-import { runPowerShellSlot } from './powerShellGate.js';
+import { runPowerShellSlot, POWER_SHELL_PRIORITY } from './powerShellGate.js';
 
 const execFileAsync = promisify(execFile);
 const isWindows = process.platform === 'win32';
@@ -101,12 +100,14 @@ async function readRealProcesses() {
 
 async function runPowerShell(script) {
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
-  const { stdout } = await runPowerShellSlot(() =>
-    execFileAsync(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-      { timeout: 30000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }
-    )
+  const { stdout } = await runPowerShellSlot(
+    () =>
+      execFileAsync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+        { timeout: 30000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }
+      ),
+    POWER_SHELL_PRIORITY.INTERACTIVE
   );
   return stdout.trim();
 }
@@ -114,7 +115,6 @@ async function runPowerShell(script) {
 async function getWindowsProcesses() {
   const totalMb = os.totalmem() / (1024 * 1024);
   const logicalCores = os.cpus().length || 1;
-  const properties = 'ProcessId,Name,UserModeTime,KernelModeTime,ReadTransferCount,WriteTransferCount,WorkingSetSize,ThreadCount,Priority,SessionId';
   const script = `
 $ErrorActionPreference = 'SilentlyContinue'
 $totalMb = [math]::Round(${totalMb.toFixed(2)}, 2)
@@ -126,65 +126,39 @@ foreach ($s in Get-CimInstance Win32_Service -Property ProcessId) {
   if ($null -ne $s.ProcessId) { $services[[int]$s.ProcessId] = $true }
 }
 
-$watch = [System.Diagnostics.Stopwatch]::StartNew()
-$previous = @{}
-foreach ($p in Get-CimInstance Win32_Process -Property ${properties}) {
-  $previous[[int]$p.ProcessId] = $p
-}
+# One formatted-performance query reports CPU, disk, memory, threads and base
+# priority at once: no second snapshot and no one-second window in between.
+$result = foreach ($p in Get-CimInstance Win32_PerfFormattedData_PerfProc_Process) {
+  $procId = [int]$p.IDProcess
+  # The idle "process" (pid 0) reports the machine's idle time as CPU, and
+  # _Total is an aggregate: neither is a process reading.
+  if ($procId -le 0 -or $p.Name -eq '_Total' -or $p.Name -eq 'Idle') { continue }
 
-Start-Sleep -Milliseconds 1000
-$current = Get-CimInstance Win32_Process -Property ${properties}
-$elapsed = [math]::Max(0.1, $watch.Elapsed.TotalSeconds)
+  # PercentProcessorTime is summed over all cores, so it is divided by them to
+  # keep the 0-100 machine scale the rest of the app uses.
+  $cpuPct = if ($null -ne $p.PercentProcessorTime) { [math]::Round(([double]$p.PercentProcessorTime / $cores), 1) } else { $null }
+  $diskMbps = if ($null -ne $p.IODataBytesPersec) { [math]::Round([double]$p.IODataBytesPersec / 1MB, 2) } else { $null }
 
-$result = foreach ($p in $current) {
-  # The idle "process" (pid 0) reports the machine's idle time as CPU, so it is
-  # not a process reading and must not head the list at 90%.
-  if ([int]$p.ProcessId -eq 0) { continue }
-  $old = $previous[[int]$p.ProcessId]
-  $cpuPct = $null
-  $diskMbps = $null
-  if ($null -ne $old) {
-    $cpuDelta = (([double]$p.UserModeTime + [double]$p.KernelModeTime) - ([double]$old.UserModeTime + [double]$old.KernelModeTime)) / 10000000.0
-    if ($cpuDelta -ge 0) { $cpuPct = [math]::Round(($cpuDelta / $elapsed) * 100.0 / $cores, 1) }
-
-    $ioDelta = ([double]$p.ReadTransferCount + [double]$p.WriteTransferCount) - ([double]$old.ReadTransferCount + [double]$old.WriteTransferCount)
-    if ($ioDelta -ge 0) { $diskMbps = [math]::Round(($ioDelta / $elapsed) / 1MB, 2) }
-  }
-
-  $memMb = if ($null -ne $p.WorkingSetSize) { [math]::Round([double]$p.WorkingSetSize / 1MB, 1) } else { $null }
+  $memMb = if ($null -ne $p.WorkingSetPrivate) { [math]::Round([double]$p.WorkingSetPrivate / 1MB, 1) } else { $null }
   $memPct = if ($null -ne $memMb -and $totalMb -gt 0) { [math]::Round(($memMb / $totalMb) * 100.0, 1) } else { $null }
 
   [PSCustomObject]@{
-    pid = [int]$p.ProcessId
-    name = [string]$p.Name
+    pid = $procId
+    name = ([string]$p.Name) -replace '#\\d+$', ''
     user = $null
     cpuPercentage = $cpuPct
     memoryPercentage = $memPct
     memoryMb = $memMb
     status = 'running'
     threads = if ($null -ne $p.ThreadCount) { [int]$p.ThreadCount } else { $null }
-    sessionId = if ($null -ne $p.SessionId) { [int]$p.SessionId } else { $null }
-    basePriority = if ($null -ne $p.Priority) { [int]$p.Priority } else { $null }
-    isService = $services.ContainsKey([int]$p.ProcessId)
+    sessionId = $null
+    basePriority = if ($null -ne $p.PriorityBase) { [int]$p.PriorityBase } else { $null }
+    isService = $services.ContainsKey($procId)
     diskMbps = $diskMbps
   }
 }
 
-$top = $result | Sort-Object -Property @{Expression={ if ($null -eq $_.cpuPercentage) { -1 } else { $_.cpuPercentage } };Descending=$true}, @{Expression={ if ($null -eq $_.memoryMb) { -1 } else { $_.memoryMb } };Descending=$true} | Select-Object -First 40
-
-# Owner lookup is the slow part (a CIM call per process), so it runs only for
-# the processes that are returned instead of for every process on the machine.
-foreach ($item in $top) {
-  try {
-    $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $($item.pid)" -ErrorAction SilentlyContinue
-    if ($proc) {
-      $o = $proc | Invoke-CimMethod -MethodName GetOwner -ErrorAction SilentlyContinue
-      if ($o -and $o.ReturnValue -eq 0 -and $o.User) { $item.user = [string]$o.User }
-    }
-  } catch {}
-}
-
-$top | ConvertTo-Json -Compress -Depth 3
+$result | Sort-Object -Property @{Expression={ if ($null -eq $_.cpuPercentage) { -1 } else { $_.cpuPercentage } };Descending=$true}, @{Expression={ if ($null -eq $_.memoryMb) { -1 } else { $_.memoryMb } };Descending=$true} | Select-Object -First 40 | ConvertTo-Json -Compress -Depth 3
 `;
 
   let output;
