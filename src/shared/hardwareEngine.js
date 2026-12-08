@@ -2,6 +2,7 @@ import os from 'os';
 import fs from 'fs';
 import { exec } from 'child_process';
 import { promisify } from 'util';
+import { runPowerShellSlot } from './powerShellGate.js';
 
 const execAsync = promisify(exec);
 
@@ -42,10 +43,12 @@ $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorActi
 } | ConvertTo-Json -Depth 3 -Compress
 `;
     const b64 = Buffer.from(psScript, 'utf16le').toString('base64');
-    const { stdout } = await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${b64}`, {
-      maxBuffer: 1024 * 1024 * 10,
-      timeout: 12000
-    });
+    const { stdout } = await runPowerShellSlot(() =>
+      execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${b64}`, {
+        maxBuffer: 1024 * 1024 * 10,
+        timeout: 12000
+      })
+    );
     if (stdout && stdout.trim()) {
       cachedWinHw = JSON.parse(stdout.trim());
       lastWinHwFetchTime = now;

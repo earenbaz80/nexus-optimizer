@@ -4,6 +4,7 @@
  */
 import { exec, execFile } from 'child_process';
 import { runPrivileged } from './privileges.js';
+import { runPowerShellSlot } from './powerShellGate.js';
 import { classifyDriverSignature } from './driverSignature.js';
 import { promisify } from 'util';
 import os from 'os';
@@ -22,10 +23,10 @@ async function runPowerShell(command) {
         const tmpFile = path.join(os.tmpdir(), `nexus-ps-${Date.now()}-${Math.random().toString(36).slice(2)}.ps1`);
         fs.writeFileSync(tmpFile, command, 'utf8');
         try {
-            const { stdout } = await execAsync(`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${tmpFile}"`, {
+            const { stdout } = await runPowerShellSlot(() => execAsync(`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${tmpFile}"`, {
                 maxBuffer: 1024 * 1024 * 10,
                 timeout: 30000
-            });
+            }));
             return stdout.trim();
         }
         finally {

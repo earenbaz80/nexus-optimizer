@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import os from 'os';
+import { runPowerShellSlot } from './powerShellGate.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -34,7 +35,9 @@ Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -eq 3 } | ForEac
   [PSCustomObject]@{ mount=[string]$_.DeviceID; totalBytes=[double]$_.Size; freeBytes=[double]$_.FreeSpace }
 } | ConvertTo-Json -Compress`;
       const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
-      const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { timeout: 15000, windowsHide: true });
+      const { stdout } = await runPowerShellSlot(() =>
+        execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { timeout: 15000, windowsHide: true })
+      );
       if (stdout.trim()) {
         const parsed = JSON.parse(stdout.trim());
         const list = Array.isArray(parsed) ? parsed : [parsed];

@@ -19,6 +19,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { readFile } from 'fs/promises';
 import os from 'os';
+import { runPowerShellSlot } from './powerShellGate.js';
 
 const execFileAsync = promisify(execFile);
 const isWindows = process.platform === 'win32';
@@ -74,9 +75,25 @@ function classifyCategory({ isService, sessionId, user }) {
 }
 
 /**
+ * Telemetry and the monitor ask for the process list on their own schedules.
+ * While one read is in flight the callers share it instead of spawning another
+ * `powershell.exe` for the same snapshot.
+ * @type {Promise<ProcessInfo[]> | null}
+ */
+let inFlightRead = null;
+
+/**
  * @returns {Promise<ProcessInfo[]>}
  */
 export async function getRealProcesses() {
+  if (inFlightRead) return inFlightRead;
+  inFlightRead = readRealProcesses().finally(() => {
+    inFlightRead = null;
+  });
+  return inFlightRead;
+}
+
+async function readRealProcesses() {
   if (isWindows) return getWindowsProcesses();
   if (isLinux) return getLinuxProcesses();
   return [];
@@ -84,10 +101,12 @@ export async function getRealProcesses() {
 
 async function runPowerShell(script) {
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
-  const { stdout } = await execFileAsync(
-    'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-    { timeout: 30000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }
+  const { stdout } = await runPowerShellSlot(() =>
+    execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+      { timeout: 30000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }
+    )
   );
   return stdout.trim();
 }

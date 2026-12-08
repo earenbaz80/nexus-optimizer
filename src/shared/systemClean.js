@@ -21,6 +21,7 @@ import { promisify } from 'util';
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
+import { runPowerShellSlot } from './powerShellGate.js';
 
 const execFileAsync = promisify(execFile);
 const isWindows = process.platform === 'win32';
@@ -46,10 +47,12 @@ export const WINDOWS_CLEAN_DIRS = {
  */
 export async function runPowerShellScript(script) {
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
-  const { stdout } = await execFileAsync(
-    'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-    { timeout: 120000, maxBuffer: 4 * 1024 * 1024, windowsHide: true }
+  const { stdout } = await runPowerShellSlot(() =>
+    execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+      { timeout: 120000, maxBuffer: 4 * 1024 * 1024, windowsHide: true }
+    )
   );
   return stdout.trim();
 }
