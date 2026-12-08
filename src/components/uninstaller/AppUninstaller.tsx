@@ -108,7 +108,7 @@ export const AppUninstaller: React.FC = () => {
             {selectedAppIds.length > 0 && (
               <button
                 onClick={handleBatchUninstall}
-                className="px-3 py-1.5 min-h-[36px] bg-rose-500 text-white font-extrabold text-xs flex items-center gap-1 border border-white hover:bg-rose-400 cursor-pointer shrink-0"
+                className="px-3 py-1.5 min-h-[36px] bg-[var(--danger-fill)] text-white font-extrabold text-xs flex items-center gap-1 border border-white hover:bg-[var(--danger-fill-hover)] cursor-pointer shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{t('batch_uninstall_btn')} ({selectedAppIds.length})</span>
@@ -206,7 +206,7 @@ export const AppUninstaller: React.FC = () => {
                     </div>
 
                     <div className="text-xs text-slate-300 flex items-center gap-2 flex-wrap">
-                      <span>{app.version}</span>
+                      <span>{app.version?.trim() ? app.version : 'no informada'}</span>
                       {app.sizeMb != null && <span>· {app.sizeMb} MB</span>}
                       <span>· {app.installDate}</span>
                       {app.frequency && (
@@ -224,7 +224,7 @@ export const AppUninstaller: React.FC = () => {
                   ) : (
                     <button
                       onClick={() => uninstallApp(app.id)}
-                      className="px-3.5 py-2 min-h-[40px] bg-rose-500 text-white font-extrabold text-xs hover:bg-rose-400 cursor-pointer active:scale-95 flex items-center justify-center gap-1"
+                      className="px-3.5 py-2 min-h-[40px] bg-[var(--danger-fill)] text-white font-extrabold text-xs hover:bg-[var(--danger-fill-hover)] cursor-pointer active:scale-95 flex items-center justify-center gap-1"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{t('uninstall_btn')}</span>
