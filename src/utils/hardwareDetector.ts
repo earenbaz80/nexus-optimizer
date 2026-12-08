@@ -54,9 +54,13 @@ export interface RealHardwareInfo {
   
   // Network Hardware
   networkOnline: boolean;
+  /** Empty / 0 until the Network Information API reports them. */
   connectionType: string;
+  connectionTypeDetected: boolean;
   downlinkSpeedMbps: number;
+  downlinkSpeedDetected: boolean;
   rttLatencyMs: number;
+  rttDetected: boolean;
   
   // Audio & Peripherals
   /** null until the output device is probed on demand (an AudioContext at startup is avoided). */
@@ -226,9 +230,18 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
   const networkOnline = navigator.onLine;
   const nav = navigator as { connection?: { effectiveType?: string; type?: string; downlink?: number; rtt?: number }; mozConnection?: { effectiveType?: string; type?: string; downlink?: number; rtt?: number }; webkitConnection?: { effectiveType?: string; type?: string; downlink?: number; rtt?: number } };
   const conn = nav.connection || nav.mozConnection || nav.webkitConnection;
-  const connectionType = conn ? (conn.effectiveType || conn.type || 'ethernet').toUpperCase() : 'Ethernet / LAN';
-  const downlinkSpeedMbps = conn ? (conn.downlink || 50) : 50;
-  const rttLatencyMs = conn ? (conn.rtt || 20) : 20;
+  // Read, never default: without the Network Information API these fields
+  // stay empty and the surfaces check their detected flags.
+  const reportedConnectionType = conn ? (conn.effectiveType || conn.type || '') : '';
+  const connectionType = reportedConnectionType.toUpperCase();
+  const connectionTypeDetected = connectionType.length > 0;
+  const reportedDownlink = conn?.downlink;
+  const downlinkSpeedDetected =
+    typeof reportedDownlink === 'number' && Number.isFinite(reportedDownlink) && reportedDownlink > 0;
+  const downlinkSpeedMbps = downlinkSpeedDetected ? reportedDownlink : 0;
+  const reportedRtt = conn?.rtt;
+  const rttDetected = typeof reportedRtt === 'number' && Number.isFinite(reportedRtt) && reportedRtt >= 0;
+  const rttLatencyMs = rttDetected ? reportedRtt : 0;
 
   // 7. Audio & Media Peripherals
   // Nothing audio-related is read at startup. Creating an AudioContext opens
@@ -291,8 +304,11 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
     isDesktop,
     networkOnline,
     connectionType,
+    connectionTypeDetected,
     downlinkSpeedMbps,
+    downlinkSpeedDetected,
     rttLatencyMs,
+    rttDetected,
     audioSampleRate,
     audioOutputLatencyMs,
     microphonesCount,

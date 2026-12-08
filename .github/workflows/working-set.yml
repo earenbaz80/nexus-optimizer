@@ -1,0 +1,57 @@
+name: Working set
+
+# Packaging + GUI launch is heavy, so it runs on demand and weekly instead of on
+# every PR (the PR workflow deliberately avoids downloading the Electron binary).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  working-set:
+    name: Idle working set (median of 3 runs)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # Idle working set budget for the packaged app. The last measured median
+      # was 407.6 MB (runs: 410.4, 407.6, 407.2) after waiting for the renderer
+      # dashboard signal; the step fails above 550 MB. See docs/working-set.md.
+      WORKING_SET_BUDGET_MB: '550'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+      - name: Package (unpacked)
+        run: npx electron-builder --win --dir
+
+      - name: Measure idle working set
+        run: node scripts/measure-working-set.mjs --exe "dist-electron-build/win-unpacked/Nexus Optimizer.exe" --runs 3 --samples 8 --interval 5 --json working-set.json
+
+      - name: Check working set budget
+        run: node scripts/check-working-set-budget.mjs working-set.json "$env:WORKING_SET_BUDGET_MB"
+
+      - name: Upload result
+        # Keep the measurement even when the budget step fails.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: working-set
+          path: working-set.json

@@ -10,7 +10,7 @@
 
 import { FullSystemReport } from './hardwareDetector';
 import { formatHealthCoverage, readHealthScore } from '../shared/healthReading';
-import { isAvailable } from '../shared/measurement';
+import { UNAVAILABLE_TEXT, isAvailable } from '../shared/measurement';
 import { readTotalRam } from '../shared/ramReading';
 
 export interface AuditReportData {
@@ -35,10 +35,8 @@ export interface ReportText {
   browserSource: string;
 }
 
-const NO_DATA = 'no disponible';
-
 export const SPANISH_REPORT_TEXT: ReportText = {
-  unavailable: NO_DATA,
+  unavailable: UNAVAILABLE_TEXT,
   coverageOne: '1 lectura',
   coverageMany: '{count} lecturas',
   browserSource: '(navegador)'
@@ -109,12 +107,17 @@ function readScreen(hw: FullSystemReport['hardware'] | undefined, text: ReportTe
 }
 
 function readConnection(hw: FullSystemReport['hardware'] | undefined, text: ReportText): string {
-  const type = typeof hw?.connectionType === 'string' ? hw.connectionType.trim() : '';
+  const type =
+    hw?.connectionTypeDetected === true && typeof hw.connectionType === 'string' ? hw.connectionType.trim() : '';
   const named = type && type.toLowerCase() !== 'unknown' ? type : '';
-  const numbers =
-    typeof hw?.downlinkSpeedMbps === 'number' && typeof hw?.rttLatencyMs === 'number'
-      ? `(${hw.downlinkSpeedMbps} Mbps, ${hw.rttLatencyMs} ms RTT)`
-      : '';
+  const downlink =
+    hw?.downlinkSpeedDetected === true && typeof hw.downlinkSpeedMbps === 'number'
+      ? `${hw.downlinkSpeedMbps} Mbps`
+      : null;
+  const rtt =
+    hw?.rttDetected === true && typeof hw.rttLatencyMs === 'number' ? `${hw.rttLatencyMs} ms RTT` : null;
+  const rates = [downlink, rtt].filter(Boolean).join(', ');
+  const numbers = rates ? `(${rates})` : '';
 
   return named || numbers ? [named, numbers].filter(Boolean).join(' ') : text.unavailable;
 }
@@ -214,7 +217,7 @@ export function generateAsciiReport(
           typeof hw.audioOutputLatencyMs === 'number' ? `Latencia: ${hw.audioOutputLatencyMs} ms` : null
         ],
         text,
-        ','
+        ', '
       )
     : text.unavailable;
 
@@ -334,8 +337,8 @@ Categoría / Tier       : ${params.tierLabel}
 -------------------------------------------------------------------------------
 [2] CONFIGURACIÓN DE HARDWARE DETECTADA
 -------------------------------------------------------------------------------
-* CPU Núcleos Físicos : ${hw && hw.cpuCoresDetected === true && typeof hw.cpuCores === 'number' ? hw.cpuCores : NO_DATA}
-* Arquitectura CPU     : ${hw && hw.cpuArchitectureDetected === true ? readText(hw.cpuArchitecture, SPANISH_REPORT_TEXT) : NO_DATA}
+* CPU Núcleos Físicos : ${hw && hw.cpuCoresDetected === true && typeof hw.cpuCores === 'number' ? hw.cpuCores : UNAVAILABLE_TEXT}
+* Arquitectura CPU     : ${hw && hw.cpuArchitectureDetected === true ? readText(hw.cpuArchitecture, SPANISH_REPORT_TEXT) : UNAVAILABLE_TEXT}
 * GPU Modelo / Shaders : ${readText(hw?.gpuRenderer, SPANISH_REPORT_TEXT)}
 * Versión WebGL        : ${readText(hw?.webglVersion, SPANISH_REPORT_TEXT)}
 * RAM informada por el navegador : ${readNumber(hw?.deviceMemoryGb, 'GB', SPANISH_REPORT_TEXT)}
