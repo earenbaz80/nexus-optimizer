@@ -4,8 +4,12 @@ import { useSystem } from '../../context/SystemContext';
 import { Sparkles } from 'lucide-react';
 
 /**
- * Aviso de estado. Vive en el flujo del layout (debajo del área de trabajo),
- * así nunca se superpone a botones; además no captura clicks.
+ * Aviso de estado.
+ *
+ * La región tiene una altura fija y el aviso se dibuja en posición absoluta
+ * dentro de ella: aparecer y desaparecer no cambia el layout, así que el área
+ * de trabajo no se achica ni el scroll se mueve. La franja vive debajo del
+ * workspace, por lo que tampoco se superpone a botones, y no captura clicks.
  * La región viva queda siempre montada para que el lector de pantalla anuncie
  * el texto cuando cambia.
  */
@@ -21,7 +25,7 @@ export const NotificationToast: React.FC = () => {
       aria-live="polite"
       aria-atomic="true"
       data-testid="notification-toast-region"
-      className="shrink-0 w-full pointer-events-none font-mono select-none"
+      className="relative shrink-0 w-full h-[46px] pointer-events-none font-mono select-none"
     >
       <AnimatePresence>
         {toastMessage && (
@@ -30,14 +34,14 @@ export const NotificationToast: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="w-full flex justify-end px-1.5 pb-1.5"
+            className="absolute inset-0 flex items-center justify-end px-1.5"
           >
-            <div className="flex items-center gap-3 max-w-md px-3 py-2 bg-[var(--panel-bar)] border-2 border-yellow-300 text-white text-xs font-bold shadow-[2px_2px_0px_rgba(0,0,0,0.8)]">
+            <div className="flex items-center gap-2 max-w-md px-2.5 py-1.5 bg-[var(--panel-bar)] border-2 border-yellow-300 text-white text-xs font-bold shadow-[2px_2px_0px_rgba(0,0,0,0.8)]">
               <div
                 aria-hidden="true"
-                className="w-6 h-6 bg-[var(--chrome)] border border-cyan-300 flex items-center justify-center shrink-0 text-yellow-300"
+                className="w-5 h-5 bg-[var(--chrome)] border border-cyan-300 flex items-center justify-center shrink-0 text-yellow-300"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-3 h-3" />
               </div>
               <p className="text-slate-100 flex-1 leading-snug">{cleanMessage || toastMessage}</p>
             </div>
