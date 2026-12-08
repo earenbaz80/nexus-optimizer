@@ -590,36 +590,36 @@ export const RealTimeMonitor: React.FC = () => {
               <AreaChart data={sparklineData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorCpu" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#00ffff" stopOpacity={0.6} />
-                    <stop offset="95%" stopColor="#00ffff" stopOpacity={0.05} />
+                    <stop offset="5%" stopColor="var(--chart-cpu)" stopOpacity={0.6} />
+                    <stop offset="95%" stopColor="var(--chart-cpu)" stopOpacity={0.05} />
                   </linearGradient>
                   <linearGradient id="colorRam" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ffff55" stopOpacity={0.6} />
-                    <stop offset="95%" stopColor="#ffff55" stopOpacity={0.05} />
+                    <stop offset="5%" stopColor="var(--chart-ram)" stopOpacity={0.6} />
+                    <stop offset="95%" stopColor="var(--chart-ram)" stopOpacity={0.05} />
                   </linearGradient>
                 </defs>
 
                 <XAxis 
                   dataKey="time" 
-                  stroke="#00ffff" 
-                  tick={{ fill: '#00ffff', fontSize: 10, fontFamily: 'monospace' }} 
-                  axisLine={{ stroke: '#00ffff' }}
+                  stroke="var(--chart-ink)" 
+                  tick={{ fill: 'var(--chart-ink)', fontSize: 10, fontFamily: 'monospace' }} 
+                  axisLine={{ stroke: 'var(--chart-ink)' }}
                   tickLine={false}
                 />
                 <YAxis 
                   domain={[0, 100]} 
-                  stroke="#00ffff" 
-                  tick={{ fill: '#00ffff', fontSize: 10, fontFamily: 'monospace' }}
-                  axisLine={{ stroke: '#00ffff' }}
+                  stroke="var(--chart-ink)" 
+                  tick={{ fill: 'var(--chart-ink)', fontSize: 10, fontFamily: 'monospace' }}
+                  axisLine={{ stroke: 'var(--chart-ink)' }}
                   tickLine={false}
                   unit="%"
                 />
                 <Tooltip 
                   contentStyle={{ 
-                    backgroundColor: '#000080', 
-                    borderColor: '#00ffff', 
+                    backgroundColor: 'var(--chart-tooltip-bg)', 
+                    borderColor: 'var(--chart-ink)', 
                     borderRadius: '0px',
-                    color: '#ffffff',
+                    color: 'var(--chart-tooltip-ink)',
                     fontSize: '11px',
                     fontFamily: 'monospace'
                   }}
@@ -633,7 +633,7 @@ export const RealTimeMonitor: React.FC = () => {
                 <Area 
                   type="monotone" 
                   dataKey="cpu" 
-                  stroke="#00ffff" 
+                  stroke="var(--chart-ink)" 
                   strokeWidth={2}
                   fillOpacity={1} 
                   fill="url(#colorCpu)" 
@@ -641,7 +641,7 @@ export const RealTimeMonitor: React.FC = () => {
                 <Area 
                   type="monotone" 
                   dataKey="ram" 
-                  stroke="#ffff55" 
+                  stroke="var(--chart-ram)" 
                   strokeWidth={2}
                   fillOpacity={1} 
                   fill="url(#colorRam)" 
@@ -663,19 +663,19 @@ export const RealTimeMonitor: React.FC = () => {
             <AreaChart data={sparklineData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorDisk" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#55ff55" stopOpacity={0.6} />
-                  <stop offset="95%" stopColor="#55ff55" stopOpacity={0.05} />
+                  <stop offset="5%" stopColor="var(--chart-disk)" stopOpacity={0.6} />
+                  <stop offset="95%" stopColor="var(--chart-disk)" stopOpacity={0.05} />
                 </linearGradient>
                 <linearGradient id="colorNet" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#ff55ff" stopOpacity={0.6} />
-                  <stop offset="95%" stopColor="#ff55ff" stopOpacity={0.05} />
+                  <stop offset="5%" stopColor="var(--chart-net)" stopOpacity={0.6} />
+                  <stop offset="95%" stopColor="var(--chart-net)" stopOpacity={0.05} />
                 </linearGradient>
               </defs>
-              <XAxis dataKey="time" stroke="#00ffff" tick={{ fill: '#00ffff', fontSize: 10, fontFamily: 'monospace' }} axisLine={{ stroke: '#00ffff' }} tickLine={false} />
-              <YAxis domain={[0, 'auto']} stroke="#00ffff" tick={{ fill: '#00ffff', fontSize: 10, fontFamily: 'monospace' }} axisLine={{ stroke: '#00ffff' }} tickLine={false} />
-              <Tooltip contentStyle={{ backgroundColor: '#000080', borderColor: '#00ffff', borderRadius: '0px', color: '#ffffff', fontSize: '11px', fontFamily: 'monospace' }} formatter={(val: any, name: any) => [`${val}`, name === 'disk' ? 'Disco' : 'Red']} labelFormatter={(label) => `T: ${label}`} />
-              <Area type="monotone" dataKey="disk" stroke="#55ff55" strokeWidth={2} fillOpacity={1} fill="url(#colorDisk)" />
-              <Area type="monotone" dataKey="net" stroke="#ff55ff" strokeWidth={2} fillOpacity={1} fill="url(#colorNet)" />
+              <XAxis dataKey="time" stroke="var(--chart-ink)" tick={{ fill: 'var(--chart-ink)', fontSize: 10, fontFamily: 'monospace' }} axisLine={{ stroke: 'var(--chart-ink)' }} tickLine={false} />
+              <YAxis domain={[0, 'auto']} stroke="var(--chart-ink)" tick={{ fill: 'var(--chart-ink)', fontSize: 10, fontFamily: 'monospace' }} axisLine={{ stroke: 'var(--chart-ink)' }} tickLine={false} />
+              <Tooltip contentStyle={{ backgroundColor: 'var(--chart-tooltip-bg)', borderColor: 'var(--chart-ink)', borderRadius: '0px', color: 'var(--chart-tooltip-ink)', fontSize: '11px', fontFamily: 'monospace' }} formatter={(val: any, name: any) => [`${val}`, name === 'disk' ? 'Disco' : 'Red']} labelFormatter={(label) => `T: ${label}`} />
+              <Area type="monotone" dataKey="disk" stroke="var(--chart-disk)" strokeWidth={2} fillOpacity={1} fill="url(#colorDisk)" />
+              <Area type="monotone" dataKey="net" stroke="var(--chart-net)" strokeWidth={2} fillOpacity={1} fill="url(#colorNet)" />
             </AreaChart>
           </ResponsiveContainer>
         </div>

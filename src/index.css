@@ -24,6 +24,15 @@
     --panel-border-hi: #72ffff;
     --panel-border-lo: #008888;
 
+    /* Gráficos (Recharts/SVG): trazo, relleno y tooltip por tema */
+    --chart-ink: #00ffff;
+    --chart-cpu: #00ffff;
+    --chart-ram: #ffff55;
+    --chart-disk: #55ff55;
+    --chart-net: #ff55ff;
+    --chart-tooltip-bg: #000080;
+    --chart-tooltip-ink: #ffffff;
+
     /* nombres históricos, se mantienen como alias */
     --navy-commander: var(--panel-bar);
     --navy-commander-dark: var(--panel-deep);
@@ -54,6 +63,14 @@
     --panel-border: #3f6f95;
     --panel-border-hi: #6f9ec2;
     --panel-border-lo: #2a4f6d;
+
+    --chart-ink: #0b3d59;
+    --chart-cpu: #046a80;
+    --chart-ram: #7a3f00;
+    --chart-disk: #1f6b3a;
+    --chart-net: #8f2a7a;
+    --chart-tooltip-bg: #eef4fa;
+    --chart-tooltip-ink: #1a1a2e;
 
     --navy-commander: #003366;
     --navy-commander-dark: var(--panel-deep);
@@ -217,6 +234,19 @@
 
 :root[data-theme="light"] .hover\:bg-yellow-200:hover {
   background-color: #6d3b00 !important;
+}
+
+/* El fósforo CRT es un efecto del tema noche: en claro no debe oscurecer el fondo */
+:root[data-theme="light"] body.theme-green,
+:root[data-theme="light"] body.theme-amber,
+:root[data-theme="light"] body.theme-cyber {
+  background-color: #e8e8f0 !important;
+  background-image: linear-gradient(to bottom, #f0f0f8, #e0e0f0) !important;
+}
+
+:root[data-theme="light"] input::placeholder,
+:root[data-theme="light"] textarea::placeholder {
+  color: #55606d !important;
 }
 
 /* capas negras translúcidas (chips, separadores, sub-paneles): en claro pasan a tinte azul suave */
