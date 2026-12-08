@@ -787,10 +787,15 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const currentVisibility = () =>
       typeof document === 'undefined' ? undefined : document.visibilityState;
 
+    // A sample can take longer than the poll interval when the host is busy.
+    // Without this guard the interval stacked overlapping reads, which is how
+    // six process/host reads ended up in flight at once.
+    let sampling = false;
     const sampleHost = async () => {
       // A hidden window (minimized, on another desktop, in the background) is
       // not sampled: the series only holds measurements taken while visible.
-      if (isCancelled || !isTelemetryVisible(currentVisibility())) return;
+      if (sampling || isCancelled || !isTelemetryVisible(currentVisibility())) return;
+      sampling = true;
 
       try {
         const [host, pingRes] = await Promise.all([
@@ -923,6 +928,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         });
       } catch (err) {
         console.warn('Telemetry poll error:', err);
+      } finally {
+        sampling = false;
       }
     };
 
