@@ -30,6 +30,13 @@ import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 import { normalizeRegistryType } from './src/shared/registryType.js';
 import { runPrivileged, detectAdmin } from './src/shared/privileges.js';
 import { wrapPowerShellScript } from './src/shared/powerShellScript.js';
+import {
+  POWER_PROFILE_IDS,
+  PROFILE_SCHEME_LABEL,
+  parsePowerSchemeList,
+  matchProfilePlan,
+  describeProfiles
+} from './src/shared/powerPlan.js';
 import { APP_CATALOG, getAppsByCategory } from './src/shared/appCatalog.js';
 import { PRESETS } from './src/shared/presets.js';
 import {
@@ -692,23 +699,66 @@ export async function createApp() {
 
   // Power plan: the boost profiles used to be a UI label only. These are the
   // built-in Windows schemes; changing one is a real system change.
-  const POWER_PLANS: Record<string, { guid: string; label: string }> = {
-    gaming: { guid: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', label: 'Alto rendimiento' },
-    balanced: { guid: '381b4222-f694-41f0-9685-ff5bb260df2e', label: 'Equilibrado' },
-    eco: { guid: 'a1841308-3541-4fab-bc81-f71556f20b4a', label: 'Ahorro de energía' }
+  /**
+   * The performance profiles are Windows power schemes, and the list comes from
+   * the host (`powercfg /list`). No GUID is assumed: MAX used to point at a
+   * scheme this machine does not have, so it failed while the button stayed
+   * highlighted. Now a profile without a scheme reports itself as unavailable.
+   */
+  const readPowerSchemes = async () => {
+    const { stdout } = await execAdmin('powercfg.exe', ['/list'], { timeout: 10000, windowsHide: true });
+    return parsePowerSchemeList(stdout);
   };
+
+  app.get('/api/system/power-plan', async (_req, res) => {
+    if (!isWindows) {
+      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+    }
+    try {
+      const { schemes, active } = await readPowerSchemes();
+      res.json({ success: true, active, profiles: describeProfiles(schemes) });
+    } catch (err) {
+      res.status(500).json({ success: false, message: `No se pudo leer el plan de energía: ${(err as Error).message}` });
+    }
+  });
 
   app.post('/api/system/power-plan', async (req, res) => {
     const profile = String(req.body?.profile || '');
-    const plan = POWER_PLANS[profile];
-    if (!plan) {
+    if (!POWER_PROFILE_IDS.includes(profile)) {
       return res.status(400).json({ success: false, message: `Perfil de energía desconocido: ${profile}` });
     }
+    if (!isWindows) {
+      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+    }
     try {
+      const { schemes } = await readPowerSchemes();
+      const plan = matchProfilePlan(schemes, profile);
+      if (!plan) {
+        return res.status(409).json({
+          success: false,
+          profile,
+          message: `Este equipo no tiene el plan "${PROFILE_SCHEME_LABEL[profile as keyof typeof PROFILE_SCHEME_LABEL]}"; no se cambió nada.`
+        });
+      }
       await execAdmin('powercfg.exe', ['/setactive', plan.guid], { timeout: 10000, windowsHide: true });
-      res.json({ success: true, profile, message: `Plan de energía de Windows: ${plan.label}.` });
+      // Read the active scheme back: the label only moves when Windows agrees.
+      const after = await readPowerSchemes();
+      if (!after.active || after.active.guid !== plan.guid) {
+        return res.status(500).json({
+          success: false,
+          profile,
+          message: `Windows no confirmó el cambio: el plan activo sigue siendo ${after.active ? `"${after.active.name}"` : 'desconocido'}.`
+        });
+      }
+      res.json({
+        success: true,
+        profile,
+        plan,
+        active: after.active,
+        message: `Plan de energía activo: ${after.active.name}.`
+      });
     } catch (err) {
-      res.status(500).json({ success: false, message: `No se pudo activar el plan ${plan.label}: ${(err as Error).message}` });
+      res.status(500).json({ success: false, message: `No se pudo cambiar el plan de energía: ${(err as Error).message}` });
     }
   });
 

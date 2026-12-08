@@ -18,13 +18,29 @@ import { COMMAND_IDS } from '../shared/commandCatalog.js';
 
 const STUB_STDOUT = 'stub-output';
 
+/**
+ * `powercfg /list` is the one call whose output the handler parses before it
+ * answers, so the stub feeds it a real-looking scheme list instead of the
+ * generic text. Without it the power-plan route would answer 409 (no matching
+ * scheme) and look like a gate failure.
+ */
+const STUB_POWERCFG_LIST = [
+  'Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced) *',
+  'Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (High performance)',
+  'Power Scheme GUID: a1841308-3541-4fab-bc81-f71556f20b4a  (Power saver)'
+].join('\n');
+
 vi.mock('child_process', () => {
   // promisify() wraps exec/execFile and appends its callback last.
   const stub = (...args: unknown[]) => {
+    const command = String(args[0] ?? '');
+    const commandArgs = Array.isArray(args[1]) ? (args[1] as string[]) : [];
+    const stdout =
+      command.includes('powercfg') && commandArgs.includes('/list') ? STUB_POWERCFG_LIST : 'stub-output';
     const callback = args[args.length - 1];
     if (typeof callback === 'function') {
       (callback as (error: Error | null, result: unknown) => void)(null, {
-        stdout: 'stub-output',
+        stdout,
         stderr: ''
       });
     }

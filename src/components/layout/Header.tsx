@@ -41,6 +41,8 @@ export const Header: React.FC<HeaderProps> = () => {
     setActiveTab, 
     boostProfile, 
     setBoostProfile, 
+    powerProfiles,
+    activePowerPlan,
     purgeRamNow, 
     isPurgingRam,
     telemetry,
@@ -326,7 +328,12 @@ export const Header: React.FC<HeaderProps> = () => {
                       ? 'bg-yellow-300 text-black font-extrabold shadow-[0_2px_6px_rgba(0,0,0,0.6)]'
                       : 'text-cyan-300 hover:text-white'
                   }`}
-                  title={`${t('title_boost_profile')} ${mode.label}`}
+                  title={(() => {
+                    const info = powerProfiles.find((p) => p.id === mode.id);
+                    if (!info) return `${t('title_boost_profile')} ${mode.label} — plan de energía de Windows`;
+                    if (!info.available) return `${t('title_boost_profile')} ${mode.label} — este equipo no tiene el plan ${info.expected}`;
+                    return `${t('title_boost_profile')} ${mode.label} — plan ${info.plan?.name}${activePowerPlan && info.plan?.name === activePowerPlan ? ' (activo)' : ''}`;
+                  })()}
                 >
                   {mode.label}
                 </button>

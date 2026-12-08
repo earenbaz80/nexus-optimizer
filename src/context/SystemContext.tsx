@@ -62,11 +62,26 @@ import {
   isTelemetryVisible
 } from '../shared/telemetry';
 
+/**
+ * One performance profile and the real Windows power scheme it drives.
+ * `available` is false when this host has no matching scheme, and then
+ * selecting the profile changes nothing.
+ */
+export interface PowerProfileInfo {
+  id: BoostProfile;
+  available: boolean;
+  plan: { guid: string; name: string } | null;
+  expected: string;
+}
+
 interface SystemContextType {
   activeTab: NavigationTab;
   setActiveTab: (tab: NavigationTab) => void;
   boostProfile: BoostProfile;
   setBoostProfile: (profile: BoostProfile) => void;
+  powerProfiles: PowerProfileInfo[];
+  /** Name of the scheme Windows reports as active, or null if unreadable. */
+  activePowerPlan: string | null;
   telemetry: TelemetryData;
   healthScore: number;
   lastOptimizationDate: string;
@@ -240,6 +255,8 @@ const SystemContext = createContext<SystemContextType | undefined>(undefined);
 export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTabState, setActiveTabState] = useState<NavigationTab>('dashboard');
   const [boostProfile, setBoostProfileState] = useState<BoostProfile>('balanced');
+  const [powerProfiles, setPowerProfiles] = useState<PowerProfileInfo[]>([]);
+  const [activePowerPlan, setActivePowerPlan] = useState<string | null>(null);
   
   // Language Multi-language with localStorage persistence
   const [language, setLanguageState] = useState<Language>(() => {
@@ -966,6 +983,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!data.success) throw new Error(data.message || 'el host rechazó el cambio');
 
       setBoostProfileState(profile);
+      if (data.active?.name) setActivePowerPlan(data.active.name);
       const log: AuditLog = {
         id: `log-${Date.now()}`,
         timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
@@ -980,6 +998,29 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       showToast(`No se pudo cambiar el plan de energía: ${(err as Error).message}`);
     }
   };
+
+  // The header highlights one profile; it has to be the scheme Windows has
+  // active, not a default. The list also tells which profiles this host can
+  // actually apply (MAX needs the Ultimate Performance scheme installed).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch('/api/system/power-plan');
+        const data = await res.json();
+        if (cancelled || !data.success) return;
+        setPowerProfiles(Array.isArray(data.profiles) ? data.profiles : []);
+        setActivePowerPlan(data.active?.name ?? null);
+        const current = (data.profiles || []).find((p: PowerProfileInfo) => p.plan && data.active && p.plan.guid === data.active.guid);
+        if (current) setBoostProfileState(current.id);
+      } catch {
+        // A host that cannot report its schemes leaves the profiles unlabelled.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleScanCategory = (id: string) => {
     if (soundBeepEnabled) soundEffects.navClick();
@@ -1604,6 +1645,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setActiveTab,
         boostProfile,
         setBoostProfile,
+        powerProfiles,
+        activePowerPlan,
         telemetry,
         healthScore,
         lastOptimizationDate,
