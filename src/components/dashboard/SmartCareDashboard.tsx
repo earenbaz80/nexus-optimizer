@@ -24,6 +24,10 @@ import {
   Gamepad2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MeasuredValue } from '../common/MeasuredValue';
+import { formatHealthCoverage, readHealthScore } from '../../shared/healthReading';
+import { formatMeasurement, isAvailable } from '../../shared/measurement';
+import { readTotalRam } from '../../shared/ramReading';
 import { readCpuIdentity } from '../../shared/cpuReading';
 
 export const SmartCareDashboard: React.FC = () => {
@@ -43,11 +47,23 @@ export const SmartCareDashboard: React.FC = () => {
     setActiveTab,
     telemetry,
     realReport,
+    hostInfo,
+    registryItems,
+    startupItems,
     t
   } = useSystem();
 
   const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null);
 
+  // Health is only a measurement when the host answered and there were items to
+  // score; the coverage says how many readings it came from.
+  const healthReading = readHealthScore({
+    hostInfo,
+    healthScore,
+    healthSampleCount: registryItems.length + startupItems.length
+  });
+  const healthValue = isAvailable(healthReading) ? healthReading.value.score : 0;
+  const ramReading = readTotalRam({ hostInfo, deviceMemoryGb: realReport?.hardware.deviceMemoryGb });
   // A core count or architecture without its detected flag is a default, not a reading.
   const cpuIdentity = readCpuIdentity(realReport?.hardware);
   const cpuSummary =
@@ -96,13 +112,25 @@ export const SmartCareDashboard: React.FC = () => {
                         text={t('tooltip_health_text')}
                       />
                     </div>
-                    <span className="text-3xl sm:text-4xl font-black text-cyan-300 font-orbitron tracking-wider crt-glow-cyan">{healthScore}%</span>
+                    <span className="text-3xl sm:text-4xl font-black text-cyan-300 font-orbitron tracking-wider crt-glow-cyan">
+                      <MeasuredValue reading={healthReading} format={(health) => `${health.score}%`} fallback={t('measurementUnavailable')} />
+                    </span>
+                    <span className="block text-[10px] text-slate-300 font-mono">
+                      {formatMeasurement(
+                        healthReading,
+                        (health) => formatHealthCoverage(health.sampleCount, {
+                          one: t('healthCoverageOne'),
+                          many: t('healthCoverageMany')
+                        }),
+                        t('healthNoCoverage')
+                      )}
+                    </span>
                   </div>
 
                   <DosProgressBar
-                    value={healthScore}
+                    value={healthValue}
                     totalBlocks={18}
-                    color={healthScore > 80 ? 'emerald' : 'yellow'}
+                    color={healthValue > 80 ? 'emerald' : 'yellow'}
                     size="md"
                     showPercentage={false}
                   />
@@ -200,11 +228,23 @@ export const SmartCareDashboard: React.FC = () => {
                 <div className="flex flex-col items-center w-full space-y-3">
                   <div className="text-center space-y-1">
                     <span className="text-xs text-emerald-300 font-bold block crt-glow-emerald font-chakra">{t('scanClean')}</span>
-                    <span className="text-4xl font-black text-emerald-300 font-orbitron tracking-wider crt-glow-emerald">{healthScore}%</span>
+                    <span className="text-4xl font-black text-emerald-300 font-orbitron tracking-wider crt-glow-emerald">
+                      <MeasuredValue reading={healthReading} format={(health) => `${health.score}%`} fallback={t('measurementUnavailable')} />
+                    </span>
+                    <span className="block text-[10px] text-slate-300 font-mono">
+                      {formatMeasurement(
+                        healthReading,
+                        (health) => formatHealthCoverage(health.sampleCount, {
+                          one: t('healthCoverageOne'),
+                          many: t('healthCoverageMany')
+                        }),
+                        t('healthNoCoverage')
+                      )}
+                    </span>
                   </div>
 
                   <DosProgressBar
-                    value={healthScore}
+                    value={healthValue}
                     totalBlocks={18}
                     color="emerald"
                     size="md"
@@ -252,7 +292,7 @@ export const SmartCareDashboard: React.FC = () => {
                 <span className="inline-flex items-center gap-1.5"><Laptop className="w-4 h-4 text-cyan-300 shrink-0" /><strong className="text-white text-xs sm:text-[13px]">{realReport.software.osName} {realReport.software.osVersion}</strong></span>
                 <span className="inline-flex items-center gap-1.5"><Zap className="w-4 h-4 text-yellow-300 shrink-0" /><strong className="text-cyan-300 text-xs sm:text-[13px]">{telemetry.cpuDetails?.modelName || cpuSummary}</strong></span>
                 <span className="inline-flex items-center gap-1.5"><Gamepad2 className="w-4 h-4 text-rose-300 shrink-0" /><strong className="text-yellow-300 text-xs sm:text-[13px]">{telemetry.gpuDetails?.name || realReport.hardware.gpuRenderer}</strong></span>
-                <span className="inline-flex items-center gap-1.5"><Cpu className="w-4 h-4 text-emerald-300 shrink-0" /><strong className="text-emerald-300 text-xs sm:text-[13px]">{telemetry.ramTotalGb || realReport.hardware.deviceMemoryGb} GB RAM</strong></span>
+                <span className="inline-flex items-center gap-1.5"><Cpu className="w-4 h-4 text-emerald-300 shrink-0" /><strong className="text-emerald-300 text-xs sm:text-[13px]"><MeasuredValue reading={ramReading} format={(ram) => `${ram.gb} GB RAM`} fallback={`RAM ${t('measurementUnavailable')}`} /></strong></span>
               </div>
             )}
 
@@ -288,7 +328,7 @@ export const SmartCareDashboard: React.FC = () => {
                   <HelpTooltip title="Carga del Procesador" text="Uso en tiempo real de los núcleos del procesador físico." />
                 </div>
                 <span className="text-yellow-300 font-extrabold text-sm sm:text-base font-orbitron crt-glow-yellow block mt-0.5">
-                  {telemetry.cpuTotal}%
+                  {telemetry.cpuTotal === null ? t('measurementUnavailable') : `${telemetry.cpuTotal}%`}
                 </span>
               </div>
               <div>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
 
 interface Preset {
@@ -45,9 +46,16 @@ export const PresetsPanel: React.FC = () => {
         <p className="text-xs text-slate-300 mb-3">
           Aplica configuraciones predefinidas sin seleccion manual.
         </p>
+        <CollapsibleSection
+          id="presets-list"
+          title="Configuraciones listas"
+          badge={presets.length}
+          contentClassName="space-y-2"
+        >
         <div className="space-y-2">
           {presets.map((preset) => (
-            <LiquidGlassCard key={preset.id} className="p-3 flex items-center justify-between gap-3">
+            <LiquidGlassCard key={preset.id} className="p-3">
+              <div className="flex items-center justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-bold text-white">{preset.name}</div>
                 <div className="text-[10px] text-slate-400">{preset.description}</div>
@@ -68,9 +76,11 @@ export const PresetsPanel: React.FC = () => {
               >
                 {applying === preset.id ? 'Aplicando...' : 'Aplicar'}
               </button>
+              </div>
             </LiquidGlassCard>
           ))}
         </div>
+        </CollapsibleSection>
       </LiquidGlassCard>
     </div>
   );

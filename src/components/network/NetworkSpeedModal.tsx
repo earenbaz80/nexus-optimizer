@@ -224,9 +224,9 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
                 className="w-full h-24 border border-cyan-500/50 bg-[#000028] rounded-none"
               />
               <div className="flex justify-between text-[11px] text-slate-300">
-                <span>Tipo Conexión: <strong className="text-yellow-300">{realReport?.hardware?.connectionType || 'WiFi / Fibra'}</strong></span>
-                <span>Enlace Teórico: <strong className="text-emerald-300">{realReport?.hardware?.downlinkSpeedMbps || 50} Mbps</strong></span>
-                <span>RTT Base: <strong className="text-cyan-300">{realReport?.hardware?.rttLatencyMs || 25} ms</strong></span>
+                <span>Tipo Conexión: <strong className="text-yellow-300">{realReport?.hardware?.connectionTypeDetected ? realReport.hardware.connectionType : t('measurementUnavailable')}</strong></span>
+                <span>Enlace Teórico: <strong className="text-emerald-300">{realReport?.hardware?.downlinkSpeedDetected ? `${realReport.hardware.downlinkSpeedMbps} Mbps` : t('measurementUnavailable')}</strong></span>
+                <span>RTT Base: <strong className="text-cyan-300">{realReport?.hardware?.rttDetected ? `${realReport.hardware.rttLatencyMs} ms` : t('measurementUnavailable')}</strong></span>
               </div>
             </div>
           </LiquidGlassCard>

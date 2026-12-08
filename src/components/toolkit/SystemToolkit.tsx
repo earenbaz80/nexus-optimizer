@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { voiceSynthesizer } from '../../utils/voiceSynthesizer';
 import { NativeScriptGenerator } from './NativeScriptGenerator';
 import { PowerBatteryModal } from '../power/PowerBatteryModal';
@@ -45,14 +46,12 @@ export const SystemToolkit: React.FC = () => {
   return (
     <div className="space-y-2.5 font-mono">
       {/* Network & Low-Level Tuning Tools */}
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2 px-1">
-          <Wrench className="w-4 h-4 text-cyan-400" />
-          <h3 className="text-xs font-bold text-white tracking-tight uppercase">
-            {t('toolkit_network_title')}
-          </h3>
-        </div>
-
+      <CollapsibleSection
+        id="toolkit-network"
+        title={t('toolkit_network_title')}
+        icon={<Wrench className="w-3.5 h-3.5" />}
+        contentClassName="pt-2"
+      >
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2">
           <LiquidGlassCard className="p-2 flex flex-col justify-between space-y-2">
             <div className="flex items-start gap-2">
@@ -147,7 +146,7 @@ export const SystemToolkit: React.FC = () => {
             </button>
           </LiquidGlassCard>
         </div>
-      </div>
+      </CollapsibleSection>
 
       {/* Progressive Web App (PWA) Offline & Android Installation Card */}
       <PWAInstallButton variant="card" />
@@ -156,16 +155,13 @@ export const SystemToolkit: React.FC = () => {
       <NativeScriptGenerator />
 
       {/* System Restore (honest: opens Windows System Restore UI) */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <h3 className="text-sm font-bold text-white tracking-tight">
-              {t('restore_points_title')}
-            </h3>
-          </div>
-        </div>
-
+      <CollapsibleSection
+        id="toolkit-restore"
+        title={t('restore_points_title')}
+        icon={<ShieldCheck className="w-3.5 h-3.5" />}
+        defaultOpen={false}
+        contentClassName="pt-2"
+      >
         <LiquidGlassCard className="p-4 space-y-2">
           <p className="text-xs text-slate-300">
             Los puntos de restauracion reales se gestionan desde Restaurar sistema de Windows.
@@ -179,18 +175,17 @@ export const SystemToolkit: React.FC = () => {
             <span>Abrir Restaurar sistema de Windows</span>
           </button>
         </LiquidGlassCard>
-      </div>
+      </CollapsibleSection>
 
       {/* Audit Logs & Action History */}
-      <div className="space-y-3 pt-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-sm font-bold text-white tracking-tight">
-              {t('audit_logs_title')}
-            </h3>
-          </div>
-
+      <CollapsibleSection
+        id="toolkit-audit-log"
+        title={t('audit_logs_title')}
+        icon={<FileText className="w-3.5 h-3.5" />}
+        badge={filteredLogs.length}
+        className="pt-2"
+        contentClassName="pt-2"
+        actions={
           <div className="relative w-full sm:w-60">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -201,8 +196,8 @@ export const SystemToolkit: React.FC = () => {
               className="w-full bg-[#071330]/80 border border-cyan-500/20 rounded pl-8 pr-2.5 py-1 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
             />
           </div>
-        </div>
-
+        }
+      >
         <LiquidGlassCard className="p-0 overflow-hidden">
           <div className="divide-y divide-cyan-500/10">
             {filteredLogs.map((log) => (
@@ -228,7 +223,7 @@ export const SystemToolkit: React.FC = () => {
             ))}
           </div>
         </LiquidGlassCard>
-      </div>
+      </CollapsibleSection>
 
       <PowerBatteryModal isOpen={isBatteryModalOpen} onClose={() => setIsBatteryModalOpen(false)} />
     </div>

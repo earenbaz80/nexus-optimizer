@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
 
 interface App {
@@ -90,6 +91,12 @@ export const AppInstallerPanel: React.FC = () => {
         <p className="text-xs text-slate-300 mb-3">
           Instala aplicaciones via Windows Package Manager (winget). Requiere winget instalado.
         </p>
+        <CollapsibleSection
+          id="appinstaller-catalog"
+          title="Catálogo de aplicaciones"
+          badge={apps.length}
+          contentClassName="space-y-2"
+        >
         <input
           type="text"
           placeholder="Filtrar apps..."
@@ -138,6 +145,7 @@ export const AppInstallerPanel: React.FC = () => {
             </div>
           );
         })}
+        </CollapsibleSection>
       </LiquidGlassCard>
     </div>
   );

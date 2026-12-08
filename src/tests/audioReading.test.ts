@@ -68,6 +68,29 @@ describe('probeAudioOutput', () => {
     expect(instances[0].closed).toBe(true);
   });
 
+  it('waits for outputLatency to settle after resuming a suspended context', async () => {
+    // Electron/Chromium report 0 at construction and the device value only
+    // after resume; reading immediately used to drop the latency.
+    class SuspendedAudioContext {
+      sampleRate = 48000;
+      state = 'suspended';
+      outputLatency = 0;
+      async resume() {
+        setTimeout(() => {
+          this.state = 'running';
+          this.outputLatency = 0.057;
+        }, 25);
+      }
+      async close() {}
+    }
+    installAudioContext(SuspendedAudioContext);
+
+    expect(await probeAudioOutput()).toEqual({
+      available: true,
+      value: { sampleRate: 48000, latencyMs: 57 }
+    });
+  });
+
   it('keeps the sample rate but reports no latency when outputLatency is missing', async () => {
     class NoLatencyAudioContext {
       sampleRate = 44100;

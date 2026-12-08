@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { 
-  Sparkles, 
   Volume2, 
   VolumeX, 
   Globe, 
   HelpCircle, 
   Maximize2, 
   Minimize2, 
-  Menu, 
   X,
   Minus,
   Square,
@@ -23,6 +21,9 @@ import {
   Activity
 } from 'lucide-react';
 import { BoostProfile } from '../../types/system';
+import { formatHealthCoverage, readHealthScore } from '../../shared/healthReading';
+import { formatMeasurement, isAvailable } from '../../shared/measurement';
+import { readTotalRam } from '../../shared/ramReading';
 import { LANGUAGE_LABELS, Language } from '../../i18n/translations';
 import { HelpTooltip } from '../common/HelpTooltip';
 import { HelpSystemModal } from '../common/HelpSystemModal';
@@ -32,7 +33,6 @@ import { NetworkSpeedModal } from '../network/NetworkSpeedModal';
 import { PrivacySecurityModal } from '../security/PrivacySecurityModal';
 import { PowerBatteryModal } from '../power/PowerBatteryModal';
 import { downloadAsciiReport } from '../../utils/reportExporter';
-import { MarqueeText } from '../common/MarqueeText';
 
 interface HeaderProps {}
 
@@ -52,6 +52,8 @@ export const Header: React.FC<HeaderProps> = () => {
     realReport,
     hostInfo,
     healthScore,
+    registryItems,
+    startupItems,
     totalSpaceFreedMb,
     totalIssuesRepaired,
     lastOptimizationDate
@@ -118,8 +120,17 @@ export const Header: React.FC<HeaderProps> = () => {
     ? Number((hostInfo.usedMemMb / 1024).toFixed(1))
     : hasRamReading ? telemetry.ramUsedGb : null;
 
-  const displayRamTotalGb: number | null = hostInfo?.totalMemMb
-    ? Number((hostInfo.totalMemMb / 1024).toFixed(1))
+  const healthReading = readHealthScore({
+    hostInfo,
+    healthScore,
+    healthSampleCount: registryItems.length + startupItems.length
+  });
+
+  // Host reading first; navigator.deviceMemory is only a labelled fallback.
+  const ramReading = readTotalRam({ hostInfo, deviceMemoryGb: realReport?.hardware.deviceMemoryGb });
+
+  const displayRamTotalGb: number | null = isAvailable(ramReading)
+    ? ramReading.value.gb
     : telemetry.ramTotalGb > 0 ? telemetry.ramTotalGb : null;
 
   return (
@@ -194,7 +205,10 @@ export const Header: React.FC<HeaderProps> = () => {
         </div>
 
         {/* Zone 2: Primary Actions Organized in Logical Clusters - Icon Only with Physical Lift-Up Effect */}
-        <div className="flex items-center gap-2 overflow-visible py-1 justify-end window-no-drag">
+        {/* La zona de acciones se achica y envuelve sus grupos: con todo en una sola
+            fila el header medía 1473 px y en 1360 los últimos cuatro controles
+            quedaban fuera del viewport, sin scroll (body tiene overflow-x: hidden). */}
+        <div className="flex flex-wrap items-center gap-2 py-1 justify-end window-no-drag flex-1 min-w-0">
           
           {/* Cluster 1: System Audit, Network & Diagnostic Tools */}
           <div className="flex items-center gap-1.5 shrink-0 bg-black/15 p-1 border border-black/30">
@@ -252,11 +266,17 @@ export const Header: React.FC<HeaderProps> = () => {
             <button
               onClick={() => downloadAsciiReport({
                 healthScore,
+                healthSampleCount: registryItems.length + startupItems.length,
                 totalSpaceFreedMb,
                 totalIssuesRepaired,
                 lastOptimizationDate,
                 report: realReport,
                 hostInfo
+              }, {
+                unavailable: t('measurementUnavailable'),
+                coverageOne: t('healthCoverageOne'),
+                coverageMany: t('healthCoverageMany'),
+                browserSource: t('ramSourceBrowser')
               })}
               className="w-8 h-8 bg-black text-emerald-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_export_report_btn')}
@@ -266,7 +286,7 @@ export const Header: React.FC<HeaderProps> = () => {
             </button>
           </div>
 
-          <div className="hidden sm:block w-[1px] h-6 bg-black/40 shrink-0" />
+          <div className="hidden min-[1500px]:block w-[1px] h-6 bg-black/40 shrink-0" />
 
           {/* Cluster 2: Performance & Boost Profile Controls */}
           <div className="flex items-center gap-1.5 shrink-0 bg-black/15 p-1 border border-black/30">
@@ -292,13 +312,44 @@ export const Header: React.FC<HeaderProps> = () => {
             <div className="flex items-center gap-1">
               <div
                 className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-black border border-cyan-300 flex items-center justify-center gap-1.5 shrink-0 hover:border-yellow-300 transition-colors cursor-default"
-                title={`Uso de CPU en Tiempo Real: ${displayCpuUsage}% | ${displayCpuModel} @ ${displayCpuFreq}`}
+                title={`Uso de CPU en Tiempo Real: ${displayCpuUsage === null ? t('measurementUnavailable') : `${displayCpuUsage}%`} | ${displayCpuModel} @ ${displayCpuFreq}`}
               >
                 <Cpu className="w-3.5 h-3.5 text-yellow-300 animate-pulse shrink-0" />
-                <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">CPU:</span>
-                <span className="tabular-nums font-bold font-orbitron text-yellow-300">{displayCpuUsage}%</span>
-                <span className="text-[9px] text-cyan-400 font-mono hidden xl:inline opacity-80">[{displayCpuFreq}]</span>
+                <span className="text-[9px] text-slate-300 font-extrabold hidden min-[1500px]:inline">CPU:</span>
+                <span className="tabular-nums font-bold font-orbitron text-yellow-300">
+                  {displayCpuUsage === null ? '--' : `${displayCpuUsage}%`}
+                </span>
+                <span className="text-[9px] text-cyan-400 font-mono hidden 2xl:inline opacity-80">[{displayCpuFreq}]</span>
               </div>
+            </div>
+
+            {/* Health score and the coverage it was computed from */}
+            <div
+              className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-black border border-cyan-300 flex items-center justify-center gap-1.5 shrink-0 cursor-default"
+              title={`${t('healthLevel')}: ${formatMeasurement(healthReading, (health) => `${health.score}%`, t('measurementUnavailable'))} · ${formatMeasurement(
+                healthReading,
+                (health) => formatHealthCoverage(health.sampleCount, {
+                  one: t('healthCoverageOne'),
+                  many: t('healthCoverageMany')
+                }),
+                t('healthNoCoverage')
+              )}`}
+            >
+              <Activity className={`w-3.5 h-3.5 shrink-0 ${isAvailable(healthReading) && healthReading.value.score > 80 ? 'text-emerald-300' : 'text-yellow-300'}`} />
+              <span className="text-[9px] text-slate-300 font-extrabold hidden min-[1500px]:inline">{t('healthLevel')}:</span>
+              <span className="tabular-nums font-bold font-orbitron text-emerald-300">
+                {formatMeasurement(healthReading, (health) => `${health.score}%`, t('measurementUnavailable'))}
+              </span>
+              <span className="text-[9px] text-cyan-400 font-mono hidden 2xl:inline opacity-90">
+                {formatMeasurement(
+                  healthReading,
+                  (health) => formatHealthCoverage(health.sampleCount, {
+                    one: t('healthCoverageOne'),
+                    many: t('healthCoverageMany')
+                  }),
+                  t('healthNoCoverage')
+                )}
+              </span>
             </div>
 
             {/* RAM Purge Button with MemoryStick RAM Icon */}
@@ -311,7 +362,7 @@ export const Header: React.FC<HeaderProps> = () => {
                 aria-label="Purge RAM"
               >
                 <MemoryStick className={`w-3.5 h-3.5 shrink-0 ${isPurgingRam ? 'animate-spin text-yellow-300' : 'text-cyan-300'}`} />
-                <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">RAM:</span>
+                <span className="text-[9px] text-slate-300 font-extrabold hidden min-[1500px]:inline">RAM:</span>
                 <span className="tabular-nums font-bold font-orbitron text-yellow-300">{displayRamPct ?? '—'}%</span>
                 <span className="text-[9px] text-cyan-400 font-mono hidden lg:inline opacity-90">
                   ({displayRamUsedGb ?? '—'}/{displayRamTotalGb ?? '—'} GB)
@@ -327,7 +378,7 @@ export const Header: React.FC<HeaderProps> = () => {
             </div>
           </div>
 
-          <div className="hidden sm:block w-[1px] h-6 bg-black/40 shrink-0" />
+          <div className="hidden min-[1500px]:block w-[1px] h-6 bg-black/40 shrink-0" />
 
           {/* Cluster 3: System Preferences (Language, Sound, Fullscreen, Help) */}
           <div className="flex items-center gap-1.5 shrink-0 bg-black/15 p-1 border border-black/30">

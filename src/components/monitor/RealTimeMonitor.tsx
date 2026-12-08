@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
-import { MeasuredValue } from '../common/MeasuredValue';
+import { CollapsibleSection, readStoredSectionOpen } from '../common/CollapsibleSection';
+import { MemoryPanel } from './MemoryPanel';
 import { DosProgressBar } from '../common/DosProgressBar';
 import { MarqueeText } from '../common/MarqueeText';
 import { 
@@ -33,9 +34,7 @@ import {
   Gauge
 } from 'lucide-react';
 import { BoostProfile } from '../../types/system';
-
-const formatGb = (value: number | null | undefined, digits = 0): string =>
-  typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(digits)} GB` : 'no disponible';
+import { MeasuredValue } from '../common/MeasuredValue';
 import { readAudioFromReport } from '../../shared/audioReading';
 import { readCpuIdentity } from '../../shared/cpuReading';
 
@@ -52,6 +51,8 @@ export const RealTimeMonitor: React.FC = () => {
     hostInfo,
     refreshRealHardwareReport,
     isInspectingHardware,
+    refreshProcesses,
+    isRefreshingProcesses,
     probeAudio,
     isProbingAudio,
     t
@@ -65,6 +66,9 @@ export const RealTimeMonitor: React.FC = () => {
   const readAudioOutput = () => {
     void probeAudio();
   };
+
+  const formatGb = (value: number | null | undefined, digits = 0): string =>
+    typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(digits)} GB` : t('measurementUnavailable');
 
   const cpuDetails = hostInfo?.cpuDetails || telemetry.cpuDetails;
   const ramDetails = hostInfo?.ramDetails || telemetry.ramDetails;
@@ -98,7 +102,8 @@ export const RealTimeMonitor: React.FC = () => {
     architecture: detectedArch ?? null
   };
 
-  const totalRamMb = hostInfo?.totalMemMb || ramDetails?.totalMb || ((realReport?.hardware.deviceMemoryGb || 8) * 1024);
+  const detectedDeviceMemoryGb = realReport?.hardware.deviceMemoryGb;
+  const totalRamMb = hostInfo?.totalMemMb || ramDetails?.totalMb || (typeof detectedDeviceMemoryGb === 'number' ? detectedDeviceMemoryGb * 1024 : 0);
   const usedRamMb = hostInfo?.usedMemMb || Math.round(telemetry.ramUsedGb * 1024);
   const freeRamMb = hostInfo?.freeMemMb || Math.max(0, totalRamMb - usedRamMb);
   const usedRamPct = hostInfo?.memPercentage || telemetry.ramPercentage;
@@ -108,7 +113,7 @@ export const RealTimeMonitor: React.FC = () => {
     totalBytes: ramDetails?.totalBytes ?? (totalRamMb * 1024 * 1024),
     totalKb: ramDetails?.totalKb ?? (totalRamMb * 1024),
     totalMb: totalRamMb,
-    totalGb: ramDetails?.totalGb ?? Number((totalRamMb / 1024).toFixed(2)),
+    totalGb: ramDetails?.totalGb ?? (totalRamMb > 0 ? Number((totalRamMb / 1024).toFixed(2)) : null),
     freeMb: freeRamMb,
     availableMb: ramDetails?.availableMb ?? freeRamMb,
     usedMb: usedRamMb,
@@ -129,12 +134,25 @@ export const RealTimeMonitor: React.FC = () => {
 
   const [searchProcess, setSearchProcess] = useState('');
   const [selectedProcessCategory, setSelectedProcessCategory] = useState<'all' | 'App' | 'Background Service' | 'System'>('all');
+  const PROCESSES_SECTION_ID = 'monitor-processes';
+  const [processesOpen, setProcessesOpen] = useState(() => readStoredSectionOpen(PROCESSES_SECTION_ID, false));
+
+  // Re-reads the process table only, and leaves the section open so the fresh
+  // rows are visible: the full hardware re-scan takes 34 s warm / 118 s cold.
+  const refreshProcessList = () => {
+    setProcessesOpen(true);
+    void refreshProcesses();
+  };
 
   const filteredProcesses = processes.filter((proc) => {
     const matchesCategory = selectedProcessCategory === 'all' || proc.category === selectedProcessCategory;
     const matchesSearch = proc.name.toLowerCase().includes(searchProcess.toLowerCase()) || proc.pid.toString().includes(searchProcess);
     return matchesCategory && matchesSearch;
   });
+
+  // A process value the host did not report is shown as missing, not as zero.
+  const formatProcessValue = (value: number | null, suffix: string) =>
+    value === null ? t('measurementUnavailable') : `${value}${suffix}`;
 
   const profiles: { id: BoostProfile; title: string; desc: string; icon: React.ReactNode; color: string }[] = [
     {
@@ -180,8 +198,8 @@ export const RealTimeMonitor: React.FC = () => {
       net: telemetry.history.net[idx] ?? 0,
       diskRead: telemetry.diskReadMbps ?? 0,
       diskWrite: telemetry.diskWriteMbps ?? 0,
-      netDown: telemetry.netDownMbps ?? 0,
-      netUp: telemetry.netUpMbps ?? 0
+      netDown: telemetry.netDownMbps,
+      netUp: telemetry.netUpMbps
     };
   });
 
@@ -284,7 +302,7 @@ export const RealTimeMonitor: React.FC = () => {
                         <Zap className="w-3 h-3 text-yellow-300" /> Banderas e Instrucciones SIMD:
                       </span>
                       <span className="text-cyan-300 text-[9px]">
-                        {resolvedCpu.allFlagsCount != null ? `${resolvedCpu.allFlagsCount} banderas de microcódigo` : 'no disponible'}
+                        {resolvedCpu.allFlagsCount != null ? `${resolvedCpu.allFlagsCount} banderas de microcódigo` : t('measurementUnavailable')}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1 text-[9px]">
@@ -292,7 +310,7 @@ export const RealTimeMonitor: React.FC = () => {
                         <span key={i} className="px-1.5 py-0.5 bg-[#000040] text-cyan-300 border border-cyan-500/40 font-mono">
                           {inst}
                         </span>
-                      )) : <span className="text-slate-500 text-[9px]">no disponible</span>}
+                      )) : <span className="text-slate-500 text-[9px]">{t('measurementUnavailable')}</span>}
                     </div>
                   </div>
 
@@ -313,7 +331,7 @@ export const RealTimeMonitor: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <span className="text-[10px] bg-black text-emerald-300 px-1.5 py-0.5 border border-emerald-400 font-bold">
-                        {resolvedRam.totalMb} MB ({resolvedRam.totalGb} GB)
+                        {resolvedRam.totalMb > 0 ? `${resolvedRam.totalMb} MB (${resolvedRam.totalGb} GB)` : t('measurementUnavailable')}
                       </span>
                       <span className="text-[10px] bg-black text-yellow-300 px-1.5 py-0.5 border border-yellow-400 font-bold">
                         {resolvedRam.usedPercentage}% USADA
@@ -419,11 +437,11 @@ export const RealTimeMonitor: React.FC = () => {
                 <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 shrink-0"><Monitor className="w-3.5 h-3.5 text-cyan-300" /> PANTALLA Y MONITOR PC</span>
-                    <span className="text-[10px] bg-black text-yellow-300 px-1">{realReport.hardware.refreshRateHz} Hz</span>
+                    <span className="text-[10px] bg-black text-yellow-300 px-1">{realReport.hardware.refreshRateDetected ? `${realReport.hardware.refreshRateHz} Hz` : t('measurementUnavailable')}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
-                    <p className="text-white font-bold">{realReport.hardware.screenWidth} × {realReport.hardware.screenHeight} px ({realReport.hardware.pixelRatio}x Ratio)</p>
-                    <p className="text-slate-300 text-[10px]">Gama de Color: <span className="text-cyan-300">{realReport.hardware.colorGamutP3 ? 'P3 Ancho / HDR' : 'sRGB'}</span> ({realReport.hardware.colorDepth}-Bit)</p>
+                    <p className="text-white font-bold">{realReport.hardware.screenDetected ? `${realReport.hardware.screenWidth} × ${realReport.hardware.screenHeight} px (${realReport.hardware.pixelRatio}x Ratio)` : `resolución ${t('measurementUnavailable')}`}</p>
+                    <p className="text-slate-300 text-[10px]">Gama de Color: <span className="text-cyan-300">{realReport.hardware.colorGamutDetected ? (realReport.hardware.colorGamutP3 ? 'P3 Ancho / HDR' : 'sRGB') : t('measurementUnavailable')}</span> {realReport.hardware.screenDetected ? `(${realReport.hardware.colorDepth}-Bit)` : ''}</p>
                     <p className="text-slate-300 text-[10px]">Tipo de Monitor: <span className="text-yellow-300">Pantalla de Escritorio</span></p>
                   </div>
                 </div>
@@ -443,7 +461,11 @@ export const RealTimeMonitor: React.FC = () => {
                         {isProbingAudio ? 'LEYENDO…' : 'LEER AUDIO'}
                       </button>
                       <span className="text-[10px] bg-black text-emerald-400 px-1">
-                        <MeasuredValue reading={audioReading} format={(audio) => `${audio.sampleRate} Hz`} />
+                        <MeasuredValue
+                          reading={audioReading}
+                          format={(audio) => `${audio.sampleRate} Hz`}
+                          fallback={t('measurementUnavailable')}
+                        />
                       </span>
                     </div>
                   </div>
@@ -451,12 +473,12 @@ export const RealTimeMonitor: React.FC = () => {
                     <p className="text-white font-bold">
                       DSP Audio: <MeasuredValue
                         reading={audioReading}
-                        format={(audio) => `${audio.sampleRate} Hz · Latencia: ${audio.latencyMs !== null ? `${audio.latencyMs} ms` : 'no disponible'}`}
-                        fallback="frecuencia no disponible · Latencia: no disponible"
+                        format={(audio) => `${audio.sampleRate} Hz · Latencia: ${audio.latencyMs !== null ? `${audio.latencyMs} ms` : t('measurementUnavailable')}`}
+                        fallback={`frecuencia ${t('measurementUnavailable')} · Latencia: ${t('measurementUnavailable')}`}
                       />
                     </p>
-                    <p className="text-slate-300 text-[10px]">Dispositivos: <span className="text-emerald-300">{realReport.hardware.speakersCount ?? 'no disponible'} Salidas · {realReport.hardware.microphonesCount ?? 'no disponible'} Micrófonos</span></p>
-                    <p className="text-slate-300 text-[10px]">Cámaras y Gamepads: <span className="text-yellow-300">{realReport.hardware.camerasCount ?? 'no disponible'} Cámaras · {realReport.hardware.gamepadsCount} Gamepads USB</span></p>
+                    <p className="text-slate-300 text-[10px]">Dispositivos: <span className="text-emerald-300">{realReport.hardware.speakersCount ?? t('measurementUnavailable')} Salidas · {realReport.hardware.microphonesCount ?? t('measurementUnavailable')} Micrófonos</span></p>
+                    <p className="text-slate-300 text-[10px]">Cámaras y Gamepads: <span className="text-yellow-300">{realReport.hardware.camerasCount ?? t('measurementUnavailable')} Cámaras · {realReport.hardware.gamepadsCount} Gamepads USB</span></p>
                   </div>
                 </div>
 
@@ -464,10 +486,12 @@ export const RealTimeMonitor: React.FC = () => {
                 <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 shrink-0"><Wifi className="w-3.5 h-3.5 text-cyan-300" /> RED Y ALIMENTACIÓN</span>
-                    <span className="text-[10px] bg-black text-emerald-300 px-1">{realReport.hardware.connectionType}</span>
+                    <span className="text-[10px] bg-black text-emerald-300 px-1">{realReport.hardware.connectionTypeDetected ? realReport.hardware.connectionType : t('measurementUnavailable')}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
-                    <p className="text-white font-bold">Red: {realReport.hardware.downlinkSpeedMbps} Mbps / Latencia: {realReport.hardware.rttLatencyMs} ms</p>
+                    <p className="text-white font-bold">
+                      Red: {realReport.hardware.downlinkSpeedDetected ? `${realReport.hardware.downlinkSpeedMbps} Mbps` : t('measurementUnavailable')} / Latencia: {realReport.hardware.rttDetected ? `${realReport.hardware.rttLatencyMs} ms` : t('measurementUnavailable')}
+                    </p>
                     <p className="text-slate-300 text-[10px]">Alimentación: <span className="text-yellow-300">CA Red Eléctrica Continua (Desktop PC)</span></p>
                     <p className="text-slate-300 text-[10px]">APIs Hardware: <span className="text-emerald-300">{[
                       realReport.hardware.hasWebAssembly && 'WASM',
@@ -510,19 +534,13 @@ export const RealTimeMonitor: React.FC = () => {
       </LiquidGlassCard>
 
       {/* Turbo Boost Profiles Selector */}
-      <div className="space-y-1">
-        <div className="flex items-center justify-between px-1 bg-[#000080] border border-cyan-400 p-1">
-          <div className="flex items-center gap-2">
-            <Zap className="w-4 h-4 text-yellow-300" />
-            <h3 className="text-xs font-bold text-white tracking-tight">
-              PERFILES DE POTENCIA Y ACELERACIÓN DEL SISTEMA
-            </h3>
-          </div>
-          <span className="text-xs text-yellow-300 font-bold crt-glow-yellow">
-            MODO ACTIVO: {boostProfile.toUpperCase()}
-          </span>
-        </div>
-
+      <CollapsibleSection
+        id="monitor-power-profiles"
+        title="PERFILES DE POTENCIA Y ACELERACIÓN DEL SISTEMA"
+        icon={<Zap className="w-3.5 h-3.5" />}
+        badge={boostProfile.toUpperCase()}
+        contentClassName="pt-2"
+      >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {profiles.map((p) => {
             const isActive = boostProfile === p.id;
@@ -548,7 +566,7 @@ export const RealTimeMonitor: React.FC = () => {
             );
           })}
         </div>
-      </div>
+      </CollapsibleSection>
 
       {/* Recharts 60-Second CPU & RAM Telemetry Sparkline Chart */}
       <LiquidGlassCard variant="elevated" title="MONITOR DE ONDA CRÍTICA: 60 SEGUNDOS TELEMETRÍA DE CARGA" aria-live="polite">
@@ -560,7 +578,9 @@ export const RealTimeMonitor: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-3 text-[11px]">
-              <span className="text-cyan-300 font-bold crt-glow-cyan">■ CPU ({telemetry.cpuTotal}%)</span>
+              <span className="text-cyan-300 font-bold crt-glow-cyan">
+                ■ CPU ({telemetry.cpuTotal === null ? t('measurementUnavailable') : `${telemetry.cpuTotal}%`})
+              </span>
               <span className="text-yellow-300 font-bold crt-glow-yellow">■ RAM ({telemetry.ramPercentage}%)</span>
             </div>
           </div>
@@ -683,9 +703,9 @@ export const RealTimeMonitor: React.FC = () => {
           </div>
 
           <DosProgressBar
-            value={telemetry.cpuTotal}
+            value={telemetry.cpuTotal ?? 0}
             totalBlocks={14}
-            color={telemetry.cpuTotal > 75 ? 'yellow' : 'cyan'}
+            color={(telemetry.cpuTotal ?? 0) > 75 ? 'yellow' : 'cyan'}
             size="md"
           />
 
@@ -705,7 +725,7 @@ export const RealTimeMonitor: React.FC = () => {
             <span className="text-cyan-300 flex items-center gap-1">
               <Activity className="w-3.5 h-3.5 text-yellow-300" /> RAM: DDR FÍSICA
             </span>
-            <span className="text-yellow-300 font-bold">{resolvedRam.usedMb} / {resolvedRam.totalMb} MB</span>
+            <span className="text-yellow-300 font-bold">{resolvedRam.totalMb > 0 ? `${resolvedRam.usedMb} / ${resolvedRam.totalMb} MB` : t('measurementUnavailable')}</span>
           </div>
 
           <div className="space-y-0.5">
@@ -796,33 +816,50 @@ export const RealTimeMonitor: React.FC = () => {
             <span className="text-cyan-300 flex items-center gap-1">
               <Wifi className="w-3.5 h-3.5" /> ENLACE RED
             </span>
-            <span className="text-cyan-300">{telemetry.netDownMbps} Mbps</span>
+            <span className="text-cyan-300">
+              {telemetry.netDownMbps === null ? t('measurementUnavailable') : `${telemetry.netDownMbps} Mbps`}
+            </span>
           </div>
         </LiquidGlassCard>
       </div>
 
+      {/* Real memory: top host processes with a confirmed kill */}
+      <MemoryPanel />
+
       {/* Live Process Killer & Task Manager */}
-      <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#000080] border border-cyan-400 p-1.5">
-          <div className="flex items-center gap-2">
-            <Activity className="w-4 h-4 text-cyan-300" />
-            <h3 className="text-xs font-bold text-white">
-              GESTOR DE PROCESOS E HILOS DE EJECUCIÓN
-            </h3>
+      <CollapsibleSection
+        id={PROCESSES_SECTION_ID}
+        title="GESTOR DE PROCESOS E HILOS DE EJECUCIÓN"
+        icon={<Activity className="w-3.5 h-3.5" />}
+        badge={processes.length}
+        open={processesOpen}
+        onOpenChange={setProcessesOpen}
+        contentClassName="pt-2"
+        actions={
+          <div className="flex items-center gap-1.5 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={refreshProcessList}
+              disabled={isRefreshingProcesses}
+              title="Relee solo la lista de procesos, sin repetir el escaneo completo de hardware"
+              className="flex items-center gap-1 shrink-0 px-2 py-0.5 min-h-[28px] text-[11px] font-bold bg-[#000066] text-cyan-200 border border-cyan-400 hover:text-white hover:bg-[#000088] disabled:opacity-60 disabled:cursor-wait cursor-pointer"
+            >
+              <RefreshCw className={`w-3 h-3 ${isRefreshingProcesses ? 'animate-spin' : ''}`} />
+              {isRefreshingProcesses ? 'LEYENDO…' : 'RE-LEER PROCESOS'}
+            </button>
+            <div className="relative w-full sm:w-60">
+              <Search className="w-3.5 h-3.5 text-cyan-300 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Buscar PID o proceso..."
+                value={searchProcess}
+                onChange={(e) => setSearchProcess(e.target.value)}
+                className="w-full bg-[#000066] border border-cyan-400 pl-7 pr-2 py-0.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
+              />
+            </div>
           </div>
-
-          <div className="relative w-full sm:w-60">
-            <Search className="w-3.5 h-3.5 text-cyan-300 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Buscar PID o proceso..."
-              value={searchProcess}
-              onChange={(e) => setSearchProcess(e.target.value)}
-              className="w-full bg-[#000066] border border-cyan-400 pl-7 pr-2 py-0.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
-            />
-          </div>
-        </div>
-
+        }
+      >
         {/* Table & Mobile Cards */}
         <LiquidGlassCard className="p-0 overflow-hidden">
           {/* Desktop Table */}
@@ -849,9 +886,9 @@ export const RealTimeMonitor: React.FC = () => {
                         </div>
                       </td>
                       <td className="py-2 px-2 text-yellow-300 tabular-nums">{proc.pid}</td>
-                      <td className="py-2 px-2 text-right text-cyan-300 font-bold tabular-nums">{proc.cpuPercentage}%</td>
-                      <td className="py-2 px-2 text-right text-slate-100 tabular-nums">{proc.memoryMb} MB</td>
-                      <td className="py-2 px-2 text-right text-slate-300 tabular-nums">{proc.diskMbps} MB/s</td>
+                      <td className="py-2 px-2 text-right text-cyan-300 font-bold tabular-nums">{formatProcessValue(proc.cpuPercentage, '%')}</td>
+                      <td className="py-2 px-2 text-right text-slate-100 tabular-nums">{formatProcessValue(proc.memoryMb, ' MB')}</td>
+                      <td className="py-2 px-2 text-right text-slate-300 tabular-nums">{formatProcessValue(proc.diskMbps, ' MB/s')}</td>
                       <td className="py-2 px-3 text-center">
                         <button
                           onClick={() => killProcess(proc.pid)}
@@ -895,22 +932,22 @@ export const RealTimeMonitor: React.FC = () => {
                 <div className="grid grid-cols-3 gap-1 text-[10px] bg-[#000040] p-1.5 border border-cyan-600/40 text-center">
                   <div>
                     <span className="text-slate-400 block">CPU</span>
-                    <span className="text-cyan-300 font-bold tabular-nums">{proc.cpuPercentage}%</span>
+                    <span className="text-cyan-300 font-bold tabular-nums">{formatProcessValue(proc.cpuPercentage, '%')}</span>
                   </div>
                   <div>
                     <span className="text-slate-400 block">RAM</span>
-                    <span className="text-slate-100 font-bold tabular-nums">{proc.memoryMb} MB</span>
+                    <span className="text-slate-100 font-bold tabular-nums">{formatProcessValue(proc.memoryMb, ' MB')}</span>
                   </div>
                   <div>
                     <span className="text-slate-400 block">DISCO</span>
-                    <span className="text-slate-300 font-bold tabular-nums">{proc.diskMbps} MB/s</span>
+                    <span className="text-slate-300 font-bold tabular-nums">{formatProcessValue(proc.diskMbps, ' MB/s')}</span>
                   </div>
                 </div>
               </div>
             ))}
           </div>
         </LiquidGlassCard>
-      </div>
+      </CollapsibleSection>
     </div>
   );
 };

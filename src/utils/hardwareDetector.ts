@@ -204,22 +204,32 @@ export async function inspectRealHardware(): Promise<RealHardwareInfo> {
   const colorGamutP3 = colorGamutDetected ? window.matchMedia('(color-gamut: p3)').matches : false;
 
   // Screen Refresh Rate estimation
+  // `requestAnimationFrame` never runs while the window does not composite
+  // (occluded, minimized, background tab), and startup awaits this call: with
+  // no deadline the boot promise never settled and the app stayed on the POST.
+  // One second without a frame is an unmeasured rate, not a 0 Hz display.
   let refreshRateHz = 0;
   try {
     refreshRateHz = await new Promise<number>((resolve) => {
       let frames = 0;
       const start = performance.now();
+      let animationId = 0;
+      const deadline = window.setTimeout(() => {
+        if (animationId) cancelAnimationFrame(animationId);
+        resolve(0);
+      }, 1000);
       function checkFrame() {
         frames++;
         const now = performance.now();
         if (now - start >= 250) {
+          window.clearTimeout(deadline);
           const fps = Math.round((frames * 1000) / (now - start));
           resolve(fps > 115 ? 120 : fps > 80 ? 90 : fps > 55 ? 60 : fps);
         } else {
-          requestAnimationFrame(checkFrame);
+          animationId = requestAnimationFrame(checkFrame);
         }
       }
-      requestAnimationFrame(checkFrame);
+      animationId = requestAnimationFrame(checkFrame);
     });
   } catch {
     refreshRateHz = 0;

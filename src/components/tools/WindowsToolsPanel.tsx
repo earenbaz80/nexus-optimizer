@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
 
 interface DnsPreset {
@@ -120,6 +121,11 @@ export const WindowsToolsPanel: React.FC = () => {
   return (
     <div className="space-y-3 font-mono">
       <LiquidGlassCard variant="elevated" title="Windows Tools (DNS, AppX, Features)">
+        <CollapsibleSection
+          id="wintools-tools"
+          title="Herramientas disponibles"
+          contentClassName="space-y-2"
+        >
         <div className="flex items-center gap-2 mb-3">
           {(['dns', 'appx', 'features'] as const).map((t) => (
             <button
@@ -211,6 +217,7 @@ export const WindowsToolsPanel: React.FC = () => {
             </div>
           </div>
         )}
+        </CollapsibleSection>
       </LiquidGlassCard>
     </div>
   );

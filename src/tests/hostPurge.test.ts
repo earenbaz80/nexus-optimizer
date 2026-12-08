@@ -1,106 +1,38 @@
 import { describe, it, expect } from 'vitest';
-import { buildHostPurgeResult, sumWorkingSetKb } from '../shared/hostPurge';
+import { buildHostPurgeResult, HOST_PURGE_NOT_MEASURED_MESSAGE } from '../shared/hostPurge';
 
 /**
- * The Electron purge measured `os.freemem()` around a GC that never runs and
- * always said success. These tests pin the replacement: only the app's own
- * working set is measured, a purge that could not be measured says so, and a
- * failed trim is a failure.
+ * The host purge used to trim the app working set through PowerShell and report
+ * the drop as freed RAM. That drop was cosmetic: the pages went to standby, the
+ * host reading did not move and the app paged the same memory back. The host
+ * purge now answers "not measured" with the reason, and the JS buffers/caches
+ * purge is the only measured action.
  */
 
-describe('sumWorkingSetKb', () => {
-  it('adds the working set of every process the app reports', () => {
-    const metrics = [
-      { pid: 1, memory: { workingSetSize: 120_000 } },
-      { pid: 2, memory: { workingSetSize: 80_000 } }
-    ];
-
-    expect(sumWorkingSetKb(metrics)).toBe(200_000);
-  });
-
-  it('skips metrics without a usable reading instead of counting them as zero', () => {
-    const metrics = [
-      { pid: 1, memory: { workingSetSize: 1000 } },
-      { pid: 2, memory: null },
-      { pid: 3, memory: { workingSetSize: Number.NaN } },
-      { pid: 4 }
-    ];
-
-    expect(sumWorkingSetKb(metrics)).toBe(1000);
-    expect(sumWorkingSetKb([])).toBe(0);
-  });
-});
-
 describe('buildHostPurgeResult', () => {
-  it('reports the measured drop of the app working set', () => {
-    const result = buildHostPurgeResult({
-      platform: 'win32',
-      trim: { ok: true },
-      beforeKb: 921_600, // 900 MB
-      afterKb: 634_880 // 620 MB
-    });
-
-    expect(result.success).toBe(true);
-    expect(result.measured).toBe(true);
-    expect(result.scope).toBe('app');
-    expect(result.freedMb).toBe(280);
-    expect(result.message).toContain('900 MB -> 620 MB');
-    expect(result.message).toContain('280 MB');
-  });
-
-  it('never turns a working set that grew into freed megabytes', () => {
-    const result = buildHostPurgeResult({
-      platform: 'win32',
-      trim: { ok: true },
-      beforeKb: 600_000,
-      afterKb: 700_000
-    });
-
-    expect(result.success).toBe(true);
-    expect(result.measured).toBe(true);
-    expect(result.freedMb).toBe(0);
-    expect(result.message).toContain('sin cambios medibles');
-  });
-
-  it('is a failure when the trim did not run', () => {
-    const result = buildHostPurgeResult({
-      platform: 'win32',
-      trim: { ok: false, message: 'powershell.exe no está disponible' },
-      beforeKb: 900_000,
-      afterKb: 900_000
-    });
+  it('reports the host purge as not measured, with no megabytes', () => {
+    const result = buildHostPurgeResult();
 
     expect(result.success).toBe(false);
     expect(result.measured).toBe(false);
+    expect(result.scope).toBeNull();
     expect(result.freedMb).toBe(0);
-    expect(result.message).toContain('powershell.exe no está disponible');
   });
 
-  it('says it was not measured when the readings are missing', () => {
-    const result = buildHostPurgeResult({
-      platform: 'win32',
-      trim: { ok: true },
-      beforeKb: null,
-      afterKb: 900_000
-    });
+  it('explains why it does not run and which action is measured', () => {
+    const result = buildHostPurgeResult();
 
-    expect(result.success).toBe(true);
-    expect(result.measured).toBe(false);
-    expect(result.freedMb).toBe(0);
-    expect(result.message).toContain('no se pudo medir');
+    expect(result.message).toBe(HOST_PURGE_NOT_MEASURED_MESSAGE);
+    expect(result.message).toContain('no se ejecuta ni se mide');
+    expect(result.message).toContain('búferes JS y cachés');
   });
 
-  it('refuses to claim a purge on a platform where it cannot run', () => {
-    const result = buildHostPurgeResult({
-      platform: 'linux',
-      trim: { ok: true },
-      beforeKb: 900_000,
-      afterKb: 500_000
-    });
+  it('never claims working set, host memory or a freed amount', () => {
+    const result = buildHostPurgeResult();
 
-    expect(result.success).toBe(false);
-    expect(result.measured).toBe(false);
-    expect(result.freedMb).toBe(0);
-    expect(result.message).toContain('linux');
+    expect(result.message).not.toContain('Working set de la app:');
+    expect(result.message).not.toMatch(/\d+ MB liberados/);
+    expect(result.scope).not.toBe('app');
+    expect(result.scope).not.toBe('host');
   });
 });

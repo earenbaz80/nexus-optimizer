@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
 
 interface Tweak {
@@ -65,6 +66,12 @@ export const TweaksPanel: React.FC = () => {
         <p className="text-xs text-slate-300 mb-3">
           Optimizaciones de registro, servicios y scripts para Windows.
         </p>
+        <CollapsibleSection
+          id="tweaks-categories"
+          title="Categorías de optimización"
+          badge={tweaks.length}
+          contentClassName="space-y-2"
+        >
         {categories.map((cat) => (
           <div key={cat} className="mb-4">
             <h3 className="text-sm font-bold text-cyan-300 mb-2">{cat}</h3>
@@ -72,7 +79,8 @@ export const TweaksPanel: React.FC = () => {
               {tweaks
                 .filter((t) => t.category === cat)
                 .map((tweak) => (
-                  <LiquidGlassCard key={tweak.id} className="p-3 flex items-center justify-between gap-3">
+                  <LiquidGlassCard key={tweak.id} className="p-3">
+                    <div className="flex items-center justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-bold text-white">{tweak.name}</div>
                       <div className="text-[10px] text-slate-400">{tweak.description}</div>
@@ -96,11 +104,13 @@ export const TweaksPanel: React.FC = () => {
                         </button>
                       )}
                     </div>
+                    </div>
                   </LiquidGlassCard>
                 ))}
             </div>
           </div>
         ))}
+        </CollapsibleSection>
       </LiquidGlassCard>
     </div>
   );

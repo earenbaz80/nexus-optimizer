@@ -102,6 +102,20 @@ export default defineConfig(({ command, mode }) => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Charts and animation land in their own files so the shell does not
+          // pay to parse them and the browser can cache them separately.
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('recharts') || id.includes('/d3-')) return 'vendor-charts';
+            if (id.includes('/motion/') || id.includes('framer-motion')) return 'vendor-motion';
+            return undefined;
+          },
+        },
+      },
+    },
     logLevel: 'silent',
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

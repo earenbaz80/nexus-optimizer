@@ -25,6 +25,12 @@ export const playTerminalBeep = (
   volume: number = 0.08
 ) => {
   try {
+    // Nothing opens the audio device before the user interacts: Chromium blocks
+    // autoplay anyway, and a startup telemetry alert used to create an
+    // AudioContext during the BIOS/POST inspection.
+    const activation = typeof navigator !== 'undefined' ? navigator.userActivation : undefined;
+    if (activation && activation.hasBeenActive === false) return;
+
     const ctx = getAudioContext();
     if (!ctx) return;
 

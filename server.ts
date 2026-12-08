@@ -24,6 +24,7 @@ import {
 } from './src/shared/commandCatalog.js';
 import { getRealProcesses } from './src/shared/processes.js';
 import { getRealDisks } from './src/shared/disks.js';
+import { readNetworkThroughput } from './src/shared/networkStats.js';
 import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw } from './src/shared/hardwareEngine.js';
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 import { normalizeRegistryType } from './src/shared/registryType.js';
@@ -219,6 +220,7 @@ export async function createApp() {
       writeMbps: cachedWinHw?.disk?.DiskWriteBytesPerSec ? Number((cachedWinHw.disk.DiskWriteBytesPerSec / (1024 * 1024)).toFixed(1)) : null,
       diskTimePercent: cachedWinHw?.disk?.PercentDiskTime ?? null
     };
+    const netStats = await readNetworkThroughput();
 
     res.json({
       platform,
@@ -244,7 +246,8 @@ export async function createApp() {
       cpuDetails,
       ramDetails,
       gpuDetails,
-      diskStats
+      diskStats,
+      netStats
     });
   });
 
@@ -480,7 +483,7 @@ export async function createApp() {
       scope: null,
       freedMb: 0,
       message:
-        'El backend local no puede medir ni ejecutar una purga de memoria; la app de escritorio la hace por el canal IPC de Electron.'
+        'La purga de memoria del host no se mide: el backend local no ejecuta ni puede verificar una liberación de RAM. La purga de búferes JS y cachés del renderer es la única acción medida.'
     });
   });
 
@@ -684,6 +687,28 @@ export async function createApp() {
       res.json({ success, message, applied, failed });
     } catch (err) {
       res.status(500).json({ success: false, message: (err as Error).message });
+    }
+  });
+
+  // Power plan: the boost profiles used to be a UI label only. These are the
+  // built-in Windows schemes; changing one is a real system change.
+  const POWER_PLANS: Record<string, { guid: string; label: string }> = {
+    gaming: { guid: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', label: 'Alto rendimiento' },
+    balanced: { guid: '381b4222-f694-41f0-9685-ff5bb260df2e', label: 'Equilibrado' },
+    eco: { guid: 'a1841308-3541-4fab-bc81-f71556f20b4a', label: 'Ahorro de energía' }
+  };
+
+  app.post('/api/system/power-plan', async (req, res) => {
+    const profile = String(req.body?.profile || '');
+    const plan = POWER_PLANS[profile];
+    if (!plan) {
+      return res.status(400).json({ success: false, message: `Perfil de energía desconocido: ${profile}` });
+    }
+    try {
+      await execAdmin('powercfg.exe', ['/setactive', plan.guid], { timeout: 10000, windowsHide: true });
+      res.json({ success: true, profile, message: `Plan de energía de Windows: ${plan.label}.` });
+    } catch (err) {
+      res.status(500).json({ success: false, message: `No se pudo activar el plan ${plan.label}: ${(err as Error).message}` });
     }
   });
 

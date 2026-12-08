@@ -332,7 +332,7 @@ Categoría / Tier       : ${params.tierLabel}
 -------------------------------------------------------------------------------
 * Gráficos WebGL 3D   : ${params.gpuFps} FPS (${params.gpuScore} puntos de render)
 * Procesador MultiCore : ${params.cpuIpcScore} FLOPS/ms (Cálculo coma flotante)
-* Velocidad Memoria RAM: ${params.ramSpeedMb} MB/s (Transferencia I/O)
+* Velocidad Memoria RAM: ${params.ramSpeedMb} MB/s (copia en memoria: lectura + escritura)
 
 -------------------------------------------------------------------------------
 [2] CONFIGURACIÓN DE HARDWARE DETECTADA

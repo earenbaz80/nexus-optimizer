@@ -36,11 +36,11 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
   const { realReport, boostProfile, setBoostProfile, showToast, soundBeepEnabled, t } = useSystem();
   const modalRef = useModalA11y(isOpen, onClose);
 
-  const [batterySupported, setBatterySupported] = useState<boolean>(false);
-  const [levelPct, setLevelPct] = useState<number>(100);
-  const [isCharging, setIsCharging] = useState<boolean>(true);
-  const [chargingTime, setChargingTime] = useState<number>(0);
-  const [dischargingTime, setDischargingTime] = useState<number>(Infinity);
+  // null means "not read": a desktop without a battery must not look full or charging.
+  const [batterySupported, setBatterySupported] = useState<boolean | null>(null);
+  const [levelPct, setLevelPct] = useState<number | null>(null);
+  const [isCharging, setIsCharging] = useState<boolean | null>(null);
+  const [dischargingTime, setDischargingTime] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,27 +56,33 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
           if (cancelled) return;
           batteryObj = battery;
           setBatterySupported(true);
-          setLevelPct(Math.round(battery.level * 100));
-          setIsCharging(battery.charging);
-          setChargingTime(battery.chargingTime || 0);
-          setDischargingTime(battery.dischargingTime || Infinity);
 
           updateAll = () => {
-            setLevelPct(Math.round(battery.level * 100));
-            setIsCharging(battery.charging);
-            setChargingTime(battery.chargingTime || 0);
-            setDischargingTime(battery.dischargingTime || Infinity);
+            setLevelPct(Number.isFinite(battery.level) ? Math.round(battery.level * 100) : null);
+            setIsCharging(typeof battery.charging === 'boolean' ? battery.charging : null);
+            setDischargingTime(
+              typeof battery.dischargingTime === 'number' &&
+                Number.isFinite(battery.dischargingTime) &&
+                battery.dischargingTime > 0
+                ? battery.dischargingTime
+                : null
+            );
           };
+          updateAll();
 
           battery.addEventListener('chargingchange', updateAll);
           battery.addEventListener('levelchange', updateAll);
-          battery.addEventListener('chargingtimechange', updateAll);
           battery.addEventListener('dischargingtimechange', updateAll);
         } else {
           if (!cancelled) setBatterySupported(false);
         }
       } catch {
         if (!cancelled) setBatterySupported(false);
+      }
+      if (!cancelled && !batteryObj) {
+        setLevelPct(null);
+        setIsCharging(null);
+        setDischargingTime(null);
       }
     };
 
@@ -89,7 +95,6 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
       if (batteryObj && updateAll) {
         batteryObj.removeEventListener('chargingchange', updateAll);
         batteryObj.removeEventListener('levelchange', updateAll);
-        batteryObj.removeEventListener('chargingtimechange', updateAll);
         batteryObj.removeEventListener('dischargingtimechange', updateAll);
       }
     };
@@ -97,15 +102,10 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
 
   if (!isOpen) return null;
 
-  // Format seconds to hours and minutes
-  const formatTime = (seconds: number) => {
-    if (!seconds || seconds === Infinity || isNaN(seconds)) {
-      // Calculate realistic estimate based on level and profile
-      const factor = boostProfile === 'gaming' ? 2.2 : boostProfile === 'eco' ? 6.5 : 4.0;
-      const totalMinutes = Math.round((levelPct / 100) * factor * 60);
-      const h = Math.floor(totalMinutes / 60);
-      const m = totalMinutes % 60;
-      return `${h}h ${m}m (estimado)`;
+  // Only a finite reading from the battery API counts; never estimate from the profile.
+  const formatTime = (seconds: number | null) => {
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {
+      return t('measurementUnavailable');
     }
     const h = Math.floor(seconds / 3600);
     const m = Math.floor((seconds % 3600) / 60);
@@ -113,14 +113,10 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
   };
 
   const handleApplyEco = () => {
-    setBoostProfile('eco');
-    if (soundBeepEnabled) soundEffects.actionSuccess();
-    voiceSynthesizer.speak("Modo Eco activado para máxima autonomía de batería.");
-    showToast("Modo Eco activado: Ahorro energético en tiempo real.");
+    // The plan is applied by the host; the toast reports success or failure.
+    void setBoostProfile('eco');
+    if (soundBeepEnabled) soundEffects.scanTick();
   };
-
-  // Battery health classification
-  const healthStatus = levelPct > 80 ? 'optimal' : levelPct > 40 ? 'good' : 'moderate';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/80 backdrop-blur-sm animate-fadeIn">
@@ -153,15 +149,15 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
                   
                   {Array.from({ length: 6 }).map((_, idx) => {
                     const stepThreshold = (idx + 1) * 16.6;
-                    const isFilled = levelPct >= stepThreshold;
+                    const isFilled = levelPct !== null && levelPct >= stepThreshold;
                     return (
                       <div
                         key={idx}
                         className={`flex-1 h-full transition-all ${
                           isFilled
-                            ? isCharging
+                            ? isCharging === true
                               ? 'bg-yellow-300 animate-pulse'
-                              : levelPct > 20
+                              : (levelPct ?? 0) > 20
                               ? 'bg-emerald-400'
                               : 'bg-rose-500'
                             : 'bg-slate-900 border border-slate-800'
@@ -173,8 +169,14 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
 
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-2xl font-black text-white">{levelPct}%</span>
-                    {isCharging ? (
+                    <span className="text-2xl font-black text-white">
+                      {levelPct !== null ? `${levelPct}%` : t('measurementUnavailable')}
+                    </span>
+                    {isCharging === null ? (
+                      <span className="text-[10px] text-slate-300 bg-[#000080] border border-slate-500 px-1.5 py-0.2 font-bold">
+                        {t('measurementUnavailable')}
+                      </span>
+                    ) : isCharging ? (
                       <span className="text-[10px] text-yellow-300 bg-yellow-950 border border-yellow-500 px-1.5 py-0.2 font-bold flex items-center gap-1">
                         <Zap className="w-3 h-3 text-yellow-400 fill-current" /> CARGANDO
                       </span>
@@ -185,7 +187,11 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
                     )}
                   </div>
                   <p className="text-[11px] text-slate-300">
-                    {batterySupported ? (isCharging ? t('pluggedInMains') : t('onBattery')) : t('pluggedInMains')}
+                    {batterySupported === true && isCharging !== null
+                      ? isCharging
+                        ? t('pluggedInMains')
+                        : t('onBattery')
+                      : t('measurementUnavailable')}
                   </p>
                 </div>
               </div>
@@ -208,96 +214,43 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
             <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('batteryStatus')}</span>
               <span className="text-sm font-bold text-yellow-300 block">
-                {isCharging ? 'Conectado AC' : 'En Batería'}
+                {isCharging === null ? t('measurementUnavailable') : isCharging ? 'Conectado AC' : 'En Batería'}
               </span>
               <span className="text-[9px] text-cyan-300">
-                {batterySupported ? 'Sensor API WHQL' : 'Equipo Fijo (Mains)'}
+                {batterySupported === true ? 'Sensor API del navegador' : t('measurementUnavailable')}
               </span>
             </div>
 
             <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('batteryHealth')}</span>
               <span className="text-sm font-bold text-emerald-300 block">
-                {healthStatus === 'optimal' ? t('batteryOptimal') : t('batteryGood')}
+                {t('measurementUnavailable')}
               </span>
               <span className="text-[9px] text-white">
-                Celdas de Ión-Litio
+                La API del navegador no expone salud
               </span>
             </div>
 
             <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('dischargingTime')}</span>
               <span className="text-sm font-bold text-cyan-300 block">
-                {isCharging ? 'Carga Completa' : formatTime(dischargingTime)}
+                {isCharging === true ? 'Carga Completa' : formatTime(dischargingTime)}
               </span>
               <span className="text-[9px] text-slate-300">
-                Basado en perfil activo
+                Lectura del sistema, sin estimaciones
               </span>
             </div>
 
             <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('powerRate')}</span>
               <span className="text-sm font-bold text-yellow-300 block">
-                {boostProfile === 'gaming' ? '~45W Peak' : boostProfile === 'eco' ? '~12W Eco' : '~24W Media'}
+                {t('measurementUnavailable')}
               </span>
               <span className="text-[9px] text-emerald-300">
                 Perfil: {boostProfile.toUpperCase()}
               </span>
             </div>
           </div>
-
-          {/* Profile Runtime Comparison Simulator */}
-          <LiquidGlassCard title="SIMULADOR DE AUTONOMÍA SEGÚN PERFIL DE ENERGÍA">
-            <div className="space-y-2 text-xs">
-              {[
-                { 
-                  id: 'eco', 
-                  title: 'Modo Silencioso / Eco', 
-                  watts: '12W', 
-                  runtime: `${Math.round((levelPct / 100) * 6.5 * 10) / 10} horas`, 
-                  icon: <Leaf className="w-3.5 h-3.5 text-emerald-300" />,
-                  isActive: boostProfile === 'eco' 
-                },
-                { 
-                  id: 'balanced', 
-                  title: 'Modo Equilibrado Estándar', 
-                  watts: '24W', 
-                  runtime: `${Math.round((levelPct / 100) * 4.2 * 10) / 10} horas`, 
-                  icon: <Activity className="w-3.5 h-3.5 text-cyan-300" />,
-                  isActive: boostProfile === 'balanced' 
-                },
-                { 
-                  id: 'gaming', 
-                  title: 'Modo Turbo Gaming Pro', 
-                  watts: '48W', 
-                  runtime: `${Math.round((levelPct / 100) * 2.2 * 10) / 10} horas`, 
-                  icon: <Flame className="w-3.5 h-3.5 text-yellow-300" />,
-                  isActive: boostProfile === 'gaming' 
-                }
-              ].map(item => (
-                <div 
-                  key={item.id}
-                  className={`p-2 border flex items-center justify-between gap-2 ${
-                    item.isActive ? 'bg-[#000080] border-cyan-400' : 'bg-black/30 border-cyan-500/20 text-slate-400'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    {item.icon}
-                    <span className={`font-bold ${item.isActive ? 'text-white' : 'text-slate-300'}`}>
-                      {item.title}
-                    </span>
-                    {item.isActive && (
-                      <span className="text-[9px] bg-cyan-400 text-black px-1 font-bold">ACTIVO</span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3 text-right">
-                    <span className="text-yellow-300 font-bold">{item.watts}</span>
-                    <span className="text-emerald-300 font-bold w-20">{item.runtime}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </LiquidGlassCard>
 
           {/* Conservation Advice */}
           <div className="bg-[#000028] border border-cyan-500/40 p-2.5 text-[11px] text-slate-300 space-y-1">

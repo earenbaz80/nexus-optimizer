@@ -65,20 +65,28 @@ export interface ScanCategory {
   details: string[];
 }
 
+/**
+ * A device driver as the host reports it. Only installed facts live here: the
+ * host never says which version is available, so there is no `latestVersion`,
+ * no update status and no package size to show.
+ */
 export interface DriverItem {
   id: string;
   name: string;
   deviceCategory: 'GPU' | 'CPU' | 'Audio' | 'Network' | 'Chipset' | 'Storage' | 'Peripheral' | 'Bluetooth';
   hardwareId: string;
+  /** Version of the package installed on the device. */
   currentVersion: string;
-  latestVersion: string;
+  /** Date the host reports for the installed package; not an update check. */
   releaseDate: string;
-  sizeMb: number;
-  whqlCertified: boolean;
-  severity: 'critical' | 'recommended' | 'optional';
-  status: 'outdated' | 'downloading' | 'installing' | 'updated' | 'ignored';
-  progress?: number;
-  downloadSpeed?: string;
+  /**
+   * Signature state read from the driver catalog: `whql` only with a valid
+   * catalog signed by the Windows Hardware Compatibility publisher;
+   * `unverified` means no catalog could be read (it is not "unsigned").
+   */
+  signature: 'whql' | 'vendor' | 'unsigned' | 'unverified';
+  /** Common name of the catalog signer; null when there is no signature to read. */
+  signerName?: string | null;
 }
 
 export interface SoftwareItem {
@@ -110,13 +118,17 @@ export interface ProcessItem {
   pid: number;
   name: string;
   category: 'App' | 'Background Service' | 'System';
-  cpuPercentage: number;
-  memoryMb: number;
-  diskMbps: number;
-  networkKbps: number;
-  priority: 'Realtime' | 'High' | 'Normal' | 'Low';
+  cpuPercentage: number | null;
+  memoryMb: number | null;
+  /** Measured from the host's per-process IO counters; null when unreadable. */
+  diskMbps: number | null;
+  /** No per-process network counter exists without ETW/eBPF: always null. */
+  networkKbps: number | null;
+  /** Base priority reported by the host; null when it was not reported. */
+  priority: 'Realtime' | 'High' | 'Normal' | 'Low' | null;
   isSystem: boolean;
-  threads: number;
+  /** Thread count reported by the host; null when it was not reported. */
+  threads: number | null;
 }
 
 export interface StartupItem {
@@ -144,7 +156,8 @@ export interface InstalledAppItem {
   isUwp?: boolean;
   packageName?: string;
   isBloatware: boolean;
-  frequency: 'Frequently' | 'Rarely' | 'Never' | 'Daily';
+  /** Usage frequency is not measured by the host, so it is absent, not "Daily". */
+  frequency?: 'Frequently' | 'Rarely' | 'Never' | 'Daily';
   residualFiles: string[];
   residualRegistry: string[];
   uninstallStatus: 'idle' | 'uninstalling' | 'scanning_residuals' | 'cleaned';
@@ -238,7 +251,8 @@ export interface RealGpuDetailed {
 }
 
 export interface TelemetryData {
-  cpuTotal: number;
+  /** null until the host reports CPU usage: 0 would be a reading, not a gap. */
+  cpuTotal: number | null;
   cpuCores: number[];
   cpuTemp: number | null;
   ramUsedGb: number;
@@ -251,8 +265,9 @@ export interface TelemetryData {
   gpuTemp: number | null;
   gpuMemoryUsedGb: number;
   gpuMemoryTotalGb: number;
-  netDownMbps: number;
-  netUpMbps: number;
+  /** Measured throughput of the host interfaces; null when it was not sampled. */
+  netDownMbps: number | null;
+  netUpMbps: number | null;
   historyTimeSeries: TelemetryPoint[];
   history: {
     cpu: number[];

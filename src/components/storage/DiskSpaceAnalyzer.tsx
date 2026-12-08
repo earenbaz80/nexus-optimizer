@@ -159,9 +159,12 @@ export const DiskSpaceAnalyzer: React.FC = () => {
           const totalUsed = disks.reduce((acc, d) => acc + (d.usedMb / 1024), 0);
           setTotalUsedGb(Number(totalUsed.toFixed(1)));
           setScannedFilesCount(Math.round(totalUsed * 420));
-        } else if (realReport?.hardware.storageQuotaGb) {
+        } else if (
+          typeof realReport?.hardware.storageQuotaGb === 'number' &&
+          typeof realReport.hardware.storageUsedGb === 'number'
+        ) {
           const quota = realReport.hardware.storageQuotaGb;
-          const used = realReport.hardware.storageUsedGb || Math.round(quota * 0.4);
+          const used = realReport.hardware.storageUsedGb;
           const fallbackTree: TreemapItem = {
             id: 'root',
             name: `Almacenamiento del Sistema (${quota} GB)`,

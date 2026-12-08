@@ -24,7 +24,7 @@ import {
 import { getCommandById, COMMAND_IDS } from '../src/shared/commandCatalog.js';
 import { detectAdmin } from '../src/shared/privileges.js';
 import { executeDeepSystemClean } from '../src/shared/systemClean.js';
-import { buildHostPurgeResult, sumWorkingSetKb } from '../src/shared/hostPurge.js';
+import { buildHostPurgeResult } from '../src/shared/hostPurge.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -33,9 +33,12 @@ const __dirname = path.dirname(__filename);
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 let mainWindow = null;
-// The packaged app has no backend of its own: the API runs in this process on
-// an ephemeral port and the window is loaded from that same origin, so the
-// session cookie and the same-origin gate work exactly as they do on the web.
+// The packaged app has no backend of its own: the API runs in this process and
+// the window is loaded from that same origin, so the session cookie and the
+// same-origin gate work exactly as they do on the web. The port is stable so
+// the origin (and with it localStorage: theme, language, collapsed sections)
+// survives a restart; if it is taken, the ephemeral fallback still works.
+const STABLE_API_PORT = 41837;
 let apiServer = null;
 let apiBase = null;
 
@@ -50,7 +53,12 @@ async function startLocalApi() {
   process.env.NEXUS_DIST_DIR = path.join(app.getAppPath(), 'dist');
 
   const mod = await import(pathToFileURL(entry).href);
-  const handle = await mod.startApiServer(0);
+  let handle;
+  try {
+    handle = await mod.startApiServer(STABLE_API_PORT);
+  } catch {
+    handle = await mod.startApiServer(0);
+  }
   apiServer = handle;
   apiBase = `http://127.0.0.1:${handle.port}`;
   console.log(`[Nexus Optimizer] API local en ${apiBase}`);
@@ -236,67 +244,8 @@ ipcMain.handle('system:get-disks', async () => {
   return await getRealDisks();
 });
 
-/** Working set of Nexus' own processes, in KB; null when Electron cannot report it. */
-function appWorkingSetKb() {
-  try {
-    return sumWorkingSetKb(app.getAppMetrics());
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Trims the working set of this app's processes, not the whole host. The PIDs
- * are the ones Electron reports for itself, so no other program is touched.
- */
-async function trimAppWorkingSets() {
-  const pids = app.getAppMetrics()
-    .map((metric) => metric.pid)
-    .filter((pid) => Number.isInteger(pid) && pid > 0);
-
-  if (pids.length === 0) {
-    return { ok: false, message: 'Electron no reportó los procesos de la app' };
-  }
-
-  const script = [
-    "$ErrorActionPreference = 'SilentlyContinue'",
-    "Add-Type -Namespace Nexus -Name Psapi -MemberDefinition '[DllImport(\"psapi.dll\", SetLastError = true)] public static extern bool EmptyWorkingSet(IntPtr hProcess);'",
-    `foreach ($target in @(${pids.join(',')})) {`,
-    '  $proc = Get-Process -Id $target',
-    '  if ($proc) { [void][Nexus.Psapi]::EmptyWorkingSet($proc.Handle) }',
-    '}'
-  ].join('\n');
-
-  await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-    timeout: 15000,
-    windowsHide: true
-  });
-
-  // Let the OS update the working-set counters before reading them again.
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  return { ok: true };
-}
-
-ipcMain.handle('system:purge-ram', async () => {
-  const beforeKb = appWorkingSetKb();
-
-  let trim = { ok: false };
-  if (process.platform === 'win32') {
-    try {
-      trim = await trimAppWorkingSets();
-    } catch (err) {
-      trim = { ok: false, message: err.message };
-    }
-  }
-
-  // Only what was really measured; the result says when it could not measure.
-  return buildHostPurgeResult({
-    platform: process.platform,
-    trim,
-    beforeKb,
-    afterKb: appWorkingSetKb()
-  });
-});
+// The host purge neither runs nor measures anything: it answers "not measured".
+ipcMain.handle('system:purge-ram', async () => buildHostPurgeResult());
 
 ipcMain.handle('system:kill-process', async (event, pid) => {
   return await executeKillProcess(pid);

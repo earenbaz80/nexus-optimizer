@@ -128,7 +128,7 @@ const { systemMock } = vi.hoisted(() => ({
     refreshRealHardwareReport: () => {},
     isInspectingHardware: false,
     hostInfo: null,
-    t: (key: string) => key,
+    t: (key: string) => (key === 'measurementUnavailable' ? 'no disponible' : key),
     probeAudio: async () => ({ available: false as const }),
     isProbingAudio: false,
     realReport: {

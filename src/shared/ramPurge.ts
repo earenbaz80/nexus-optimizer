@@ -4,8 +4,12 @@
  * It used to subtract the megabytes it claimed to free from the RAM reading in
  * the UI, so the panel always showed a drop even when the host had freed
  * nothing, and a purge that never reached the host still said `success: true`
- * with 0 MB. Here the megabytes are only what each purge reported and the RAM
- * after the purge is only the host re-read; a purge that failed is a failure.
+ * with 0 MB. Here the megabytes are only what the purge really measured and the
+ * RAM after the purge is only the host re-read; a purge that failed is a failure.
+ *
+ * Only the JS buffers/caches purge is measured. The host purge answers "not
+ * measured" by design, so its explanation goes to the details and never adds
+ * megabytes or a failure.
  */
 
 /** Fields of the renderer-side purge (JS heap and web caches). */
@@ -42,8 +46,6 @@ export interface RamPurgeSummary {
   applied: string[];
   failed: string[];
   details: string[];
-  /** Which channel measured the host purge; null when it did not say. */
-  hostTransport: 'ipc' | 'http' | null;
   beforeRamUsedGb: number | null;
   beforeRamPct: number | null;
   /** Only what the host said when it was read again after the purge. */
@@ -75,8 +77,6 @@ export function summarizeRamPurge(params: {
   const failed: string[] = [];
   const details: string[] = [];
   let freedMb = 0;
-  const hostTransport =
-    hostPurge?.transport === 'ipc' ? 'ipc' : hostPurge?.transport === 'http' ? 'http' : null;
 
   const heapFreed = finiteOrNull(purge?.freedMb);
   if (heapFreed !== null) {
@@ -89,42 +89,17 @@ export function summarizeRamPurge(params: {
     failed.push('La purga de búferes JS no reportó megabytes medidos.');
   }
 
-  // Solo cuenta como acción completada lo que el host midió: una purga que
-  // corrió sin medir no puede reportar megabytes.
-  const hostFreed = finiteOrNull(hostPurge?.freedMb);
-  const hostMeasured = hostPurge?.measured === true && hostFreed !== null;
-  const hostScope = hostPurge?.scope === 'app' ? 'app' : hostPurge?.scope === 'host' ? 'host' : null;
-
-  if (hostPurge?.success === true && hostMeasured) {
-    const measuredMb = Math.max(0, hostFreed ?? 0);
-    applied.push(
-      `${hostScope === 'app' ? 'purga de memoria de la app' : 'purga de memoria del host'} (${round1(measuredMb)} MB)`
-    );
-    freedMb += measuredMb;
-    if (hostPurge.message) details.push(hostPurge.message);
-    // El log tiene que poder decir qué transporte midió: IPC y backend miden
-    // por caminos distintos y, si el IPC falló, el reintento por HTTP no puede
-    // quedar registrado como si el IPC hubiera respondido.
-    const warnings = Array.isArray(hostPurge.warnings)
-      ? hostPurge.warnings.filter((w): w is string => typeof w === 'string' && w.length > 0)
-      : [];
-    if (hostTransport === 'ipc') {
-      details.push('Memoria del host medida vía IPC de Electron.');
-    } else if (hostTransport === 'http') {
-      details.push(
-        warnings.length > 0
-          ? 'Memoria del host medida vía backend HTTP local (el IPC de Electron falló).'
-          : 'Memoria del host medida vía backend HTTP local.'
-      );
-      details.push(...warnings);
-    }
-  } else {
-    failed.push(
-      hostPurge?.message ||
-        (hostPurge?.success === true
-          ? 'La purga de memoria no reportó una medición.'
-          : 'El host no confirmó la purga de memoria.')
-    );
+  // El host no mide: su respuesta es una explicación, no una acción. No suma
+  // megabytes ni convierte la corrida en un fallo, porque lo único que se mide
+  // es la purga de búferes JS y cachés.
+  if (typeof hostPurge?.message === 'string' && hostPurge.message.trim()) {
+    details.push(hostPurge.message.trim());
+  }
+  const warnings = Array.isArray(hostPurge?.warnings)
+    ? hostPurge.warnings.filter((w): w is string => typeof w === 'string' && w.length > 0)
+    : [];
+  for (const warning of warnings) {
+    if (!details.includes(warning)) details.push(warning);
   }
 
   return {
@@ -133,7 +108,6 @@ export function summarizeRamPurge(params: {
     applied,
     failed,
     details,
-    hostTransport,
     beforeRamUsedGb: gbFromMb(beforeHost),
     beforeRamPct: finiteOrNull(beforeHost?.memPercentage),
     afterRamUsedGb: gbFromMb(afterHost),

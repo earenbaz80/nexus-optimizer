@@ -44,8 +44,10 @@ export const TWEAKS = [
     // `reg add … /d "" /f` escribe "/f" como dato: PowerShell descarta el argumento
     // vacío y `reg` toma el siguiente modificador como valor. New-ItemProperty
     // escribe el REG_SZ vacío de verdad.
-    applyScript: 'New-ItemProperty -Path "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" -Name PauseFeatureUpdatesStartTime -Value "" -PropertyType String -Force; New-ItemProperty -Path "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" -Name PauseQualityUpdatesStartTime -Value "" -PropertyType String -Force',
-    undoScript: 'reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseFeatureUpdatesStartTime /f; reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseQualityUpdatesStartTime /f',
+    // Windows pauses by expiry dates, not by an empty start value: the old
+    // script wrote "" and the UI still claimed 35 days. Compute the real window.
+    applyScript: '$s = (Get-Date).ToUniversalTime(); $e = $s.AddDays(35); $fmt = "yyyy-MM-ddTHH:mm:ssZ"; $path = "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings"; New-ItemProperty -Path $path -Name PauseFeatureUpdatesStartTime -Value $s.ToString($fmt) -PropertyType String -Force | Out-Null; New-ItemProperty -Path $path -Name PauseFeatureUpdatesEndTime -Value $e.ToString($fmt) -PropertyType String -Force | Out-Null; New-ItemProperty -Path $path -Name PauseQualityUpdatesStartTime -Value $s.ToString($fmt) -PropertyType String -Force | Out-Null; New-ItemProperty -Path $path -Name PauseQualityUpdatesEndTime -Value $e.ToString($fmt) -PropertyType String -Force | Out-Null; New-ItemProperty -Path $path -Name PauseUpdatesExpiryTime -Value $e.ToString($fmt) -PropertyType String -Force | Out-Null',
+    undoScript: 'reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseFeatureUpdatesStartTime /f; reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseFeatureUpdatesEndTime /f; reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseQualityUpdatesStartTime /f; reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseQualityUpdatesEndTime /f; reg delete "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings" /v PauseUpdatesExpiryTime /f',
   },
   // === PRIVACY & TELEMETRY ===
   {

@@ -7,6 +7,9 @@ dist-electron-build/
 release/
 coverage/
 .DS_Store
+# Salidas locales: medición del working set y capturas de verificación
+working-set.json
+verification/
 *.log
 *.exe
 *.msi

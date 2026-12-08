@@ -4,6 +4,7 @@
  */
 import { exec, execFile } from 'child_process';
 import { runPrivileged } from './privileges.js';
+import { classifyDriverSignature } from './driverSignature.js';
 import { promisify } from 'util';
 import os from 'os';
 import fs from 'fs';
@@ -138,8 +139,7 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                         isUwp: !!app.isUwp,
                         packageName: app.packageName || '',
                         isBloatware: isBloat,
-                        category: app.isUwp ? 'Windows App' : 'Aplicación de Escritorio',
-                        frequency: 'Normal'
+                        category: app.isUwp ? 'Windows App' : 'Aplicación de Escritorio'
                     });
                 });
             }
@@ -173,8 +173,7 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                     isUwp: false,
                     packageName: pkg,
                     isBloatware: false,
-                    category: section ? section.charAt(0).toUpperCase() + section.slice(1) : 'Paquete Linux',
-                    frequency: 'Diario'
+                    category: section ? section.charAt(0).toUpperCase() + section.slice(1) : 'Paquete Linux'
                 });
             });
         }
@@ -193,20 +192,58 @@ export async function getRealDrivers() {
         const psScript = `
 $ErrorActionPreference = 'SilentlyContinue'
 $drvs = [System.Collections.Generic.List[PSCustomObject]]::new()
+$driverStore = Join-Path $env:windir 'System32\\DriverStore\\FileRepository'
+
+# Índice de catálogos del DriverStore por nombre de archivo (~160 entradas, medio
+# segundo): los paquetes publicados viven ahí aunque su INF sea un oemNN.inf.
+$catalogIndex = @{}
+foreach ($catFile in (Get-ChildItem -LiteralPath $driverStore -Filter *.cat -Recurse -File -ErrorAction SilentlyContinue)) {
+    $catKey = $catFile.Name.ToLower()
+    if (-not $catalogIndex.ContainsKey($catKey)) { $catalogIndex[$catKey] = $catFile.FullName }
+}
+$signatureCache = @{}
 
 $raw = Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue
 if (-not $raw) { $raw = Get-WmiObject Win32_PnPSignedDriver -ErrorAction SilentlyContinue }
 $raw | Where-Object { $_.DeviceName -and $_.DriverVersion } | Select-Object -First 60 | ForEach-Object {
+    # Firma del paquete: su INF declara el catálogo y el catálogo se verifica
+    # criptográficamente. Sin catálogo que leer no hay firma que afirmar.
+    $infName = [string]$_.InfName
+    $catalogStatus = $null
+    $signerSubject = $null
+    if ($infName) {
+        $catalogName = $null
+        $infPath = Join-Path $env:windir ('INF\\' + $infName)
+        if (Test-Path -LiteralPath $infPath) {
+            $catalogLine = Select-String -LiteralPath $infPath -Pattern '^\\s*CatalogFile\\s*=\\s*([^\\s;]+)' -List
+            if ($catalogLine) { $catalogName = $catalogLine.Matches[0].Groups[1].Value.Trim() }
+        }
+        if ($catalogName) {
+            $catalogPath = $catalogIndex[$catalogName.ToLower()]
+            if ($catalogPath) {
+                if (-not $signatureCache.ContainsKey($catalogPath)) {
+                    $sig = Get-AuthenticodeSignature -LiteralPath $catalogPath
+                    $signatureCache[$catalogPath] = [PSCustomObject]@{
+                        status = [string]$sig.Status
+                        subject = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { $null }
+                    }
+                }
+                $catalogStatus = $signatureCache[$catalogPath].status
+                $signerSubject = $signatureCache[$catalogPath].subject
+            }
+        }
+    }
     $drvs.Add([PSCustomObject]@{
         id = "drv-" + ($_.DeviceID -replace '[^a-zA-Z0-9]', '_')
         name = [string]$_.DeviceName
         deviceCategory = if ($_.DeviceClass) { [string]$_.DeviceClass } else { "System" }
         hardwareId = if ($_.HardWareID) { [string]$_.HardWareID } else { [string]$_.DeviceID }
+        infName = $infName
         currentVersion = [string]$_.DriverVersion
-        latestVersion = [string]$_.DriverVersion
-        releaseDate = if ($_.DriverDate) { [string]$_.DriverDate.Substring(0, 8) } else { "Instalado" }
-        publisher = if ($_.Manufacturer) { [string]$_.Manufacturer } else { "Microsoft Corporation" }
-        whqlCertified = if ($null -ne $_.IsSigned) { [bool]$_.IsSigned } else { $true }
+        releaseDate = if ($_.DriverDate) { ([datetime]$_.DriverDate).ToString('yyyyMMdd') } else { "Instalado" }
+        publisher = if ($_.DriverProviderName) { [string]$_.DriverProviderName } else { [string]$_.Manufacturer }
+        catalogStatus = $catalogStatus
+        signerSubject = $signerSubject
     })
 }
 
@@ -238,19 +275,22 @@ $drvs | ConvertTo-Json -Depth 2 -Compress
                     else if (lowerCat.includes('processor') || lowerName.includes('cpu') || lowerName.includes('amd') || lowerName.includes('intel core')) {
                         cat = 'CPU';
                     }
+                    const signature = classifyDriverSignature({
+                        catalogStatus: drv.catalogStatus,
+                        signerSubject: drv.signerSubject
+                    });
                     drivers.push({
                         id: drv.id || `drv-${idx}`,
                         name: drv.name,
                         deviceCategory: cat,
                         hardwareId: drv.hardwareId || 'PnP Device',
+                        // Solo lo leído: versión y fecha instaladas, y la firma
+                        // del catálogo. El host no informa versión disponible.
                         currentVersion: drv.currentVersion || '1.0.0.0',
-                        latestVersion: drv.latestVersion || '1.0.0.0',
-                        releaseDate: drv.releaseDate || 'Activo',
+                        releaseDate: typeof drv.releaseDate === 'string' && drv.releaseDate.trim() ? drv.releaseDate : 'Activo',
                         publisher: drv.publisher || 'Microsoft / Fabricante',
-                        sizeMb: 12.5,
-                        whqlCertified: drv.whqlCertified !== false,
-                        severity: 'recommended',
-                        status: 'updated'
+                        signature: signature.status,
+                        signerName: signature.signerName
                     });
                 });
             }
@@ -274,13 +314,10 @@ $drvs | ConvertTo-Json -Depth 2 -Compress
                     deviceCategory: line.includes('VGA') ? 'Display' : line.includes('Network') ? 'Network' : 'System',
                     hardwareId: line.split(' ')[0] || '00:00.0',
                     currentVersion: `Kernel Module ${os.release()}`,
-                    latestVersion: `Kernel Module ${os.release()}`,
                     releaseDate: 'Activo Kernel',
                     publisher: 'GNU/Linux Kernel Hardware',
-                    sizeMb: 8.0,
-                    whqlCertified: true,
-                    severity: 'recommended',
-                    status: 'updated'
+                    signature: 'unverified',
+                    signerName: null
                 });
             });
         }

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { MarqueeText } from '../common/MarqueeText';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { 
   Rocket, 
   Sparkles, 
@@ -81,6 +82,12 @@ export const StartupOptimizer: React.FC = () => {
         </div>
       </LiquidGlassCard>
 
+      <CollapsibleSection
+        id="startup-items"
+        title="Entradas de arranque"
+        badge={filteredItems.length}
+        contentClassName="space-y-2"
+      >
       {/* Filter toolbar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5">
         <div className="flex items-center bg-[#000080] border border-cyan-400 p-0.5 text-xs">
@@ -174,6 +181,7 @@ export const StartupOptimizer: React.FC = () => {
           );
         })}
       </div>
+      </CollapsibleSection>
     </div>
   );
 };

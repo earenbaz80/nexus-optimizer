@@ -47,8 +47,10 @@ import {
   partitionByResult,
   readHostSoftware,
   fetchPrivileges,
+  apiFetch,
   ActionResult,
-  RealHostInfo
+  RealHostInfo,
+  RealHostProcess
 } from '../utils/realSystemEngine';
 import { buildScanCategories, summarizeScan, summarizeOptimization } from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
@@ -78,6 +80,9 @@ interface SystemContextType {
   isAdmin: boolean | null;
   refreshRealHardwareReport: () => Promise<void>;
   isInspectingHardware: boolean;
+  /** Re-reads only the running process list, without the full hardware report. */
+  refreshProcesses: () => Promise<void>;
+  isRefreshingProcesses: boolean;
   /**
    * Explicit user action: opens an AudioContext, reads frequency and latency,
    * closes it and stores the result in the report. Nothing does this at startup.
@@ -125,11 +130,15 @@ interface SystemContextType {
   driverScanProgress: number;
   driverScanCurrentDevice: string;
   driverScanResults: {
+    /** Rows read from the host: devices plus software packages. */
     scannedCount: number;
-    outdatedCount: number;
-    upToDateCount: number;
+    /** Devices read. Their update state is not verifiable from here. */
+    driverCount: number;
+    /** Devices whose catalog signature is a valid WHQL one. */
+    whqlCount: number;
+    /** Software packages the host reports as outdated (the only update state read). */
+    softwareOutdatedCount: number;
     lastScanTime: string;
-    criticalCount: number;
   } | null;
   startManualDriverScan: (mode?: 'quick' | 'deep' | 'custom', customCategories?: string[]) => Promise<void>;
   cancelDriverScan: () => void;
@@ -194,6 +203,25 @@ interface SystemContextType {
   desktopNotifPermission: NotificationPermission;
   requestDesktopNotificationPermission: () => Promise<NotificationPermission>;
 }
+
+/**
+ * Host process rows -> UI rows. One mapping for the full inspection and the
+ * dedicated process refresh, so both lists always mean the same thing.
+ */
+const toProcessItems = (hostProcesses: RealHostProcess[] | null | undefined): ProcessItem[] =>
+  (hostProcesses ?? []).map((hp) => ({
+    pid: hp.pid,
+    name: hp.name,
+    cpuPercentage: hp.cpuPercentage,
+    memoryMb: hp.memoryMb,
+    // Host-measured IO and priority; no per-process network counter exists.
+    diskMbps: typeof hp.diskMbps === 'number' ? hp.diskMbps : null,
+    networkKbps: typeof hp.networkKbps === 'number' ? hp.networkKbps : null,
+    priority: hp.priority ?? null,
+    isSystem: hp.isSystem === true,
+    category: hp.category ?? 'App',
+    threads: typeof hp.threads === 'number' ? hp.threads : null
+  }));
 
 const SystemContext = createContext<SystemContextType | undefined>(undefined);
 
@@ -325,12 +353,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [driverScanCurrentDevice, setDriverScanCurrentDevice] = useState<string>('');
   const [driverScanResults, setDriverScanResults] = useState<{
     scannedCount: number;
-    outdatedCount: number;
-    upToDateCount: number;
+    driverCount: number;
+    whqlCount: number;
+    softwareOutdatedCount: number;
     lastScanTime: string;
-    criticalCount: number;
   } | null>(null);
   const driverScanTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const driverScanRunRef = useRef(0);
 
   // isDefraggingRegistry state removed: defragRegistry was fake
   const [isPurgingRam, setIsPurgingRam] = useState<boolean>(false);
@@ -470,6 +499,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setHealthScore(score);
   }, [registryItems, startupItems, hostInfo]);
   const [isInspectingHardware, setIsInspectingHardware] = useState<boolean>(true);
+  const [isRefreshingProcesses, setIsRefreshingProcesses] = useState<boolean>(false);
 
   // Telemetry state: nothing is reported until a probe answers. No 42% RAM, no
   // 0.8/1.2 MB/s and no fabricated series to fill the chart before then.
@@ -477,7 +507,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (typeof navigator !== 'undefined' && (navigator as { deviceMemory?: number }).deviceMemory) || 0;
 
   const [telemetry, setTelemetry] = useState<TelemetryData>({
-    cpuTotal: 0,
+    cpuTotal: null,
     cpuCores: [],
     cpuTemp: null,
     ramUsedGb: 0,
@@ -490,8 +520,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     gpuTemp: null,
     gpuMemoryUsedGb: 0,
     gpuMemoryTotalGb: 0,
-    netDownMbps: 0,
-    netUpMbps: 0,
+    netDownMbps: null,
+    netUpMbps: null,
     historyTimeSeries: [],
     history: { cpu: [], ram: [], disk: [], net: [] }
   });
@@ -508,7 +538,6 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     isUwp: s.isUwp,
     packageName: s.packageName,
     isBloatware: s.isBloatware || s.category?.toLowerCase().includes('game') || s.sizeMb > 800,
-    frequency: 'Daily',
     residualFiles: [],
     residualRegistry: [],
     uninstallStatus: 'idle'
@@ -562,6 +591,25 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setIsProbingAudio(false);
     }
   }, []);
+
+  // Dedicated process refresh. The full inspection also re-reads hardware,
+  // drivers, services and the client report (34 s warm, 118 s cold), which is
+  // far more than the list needs: this only re-reads the process table.
+  const refreshProcesses = useCallback(async () => {
+    setIsRefreshingProcesses(true);
+    try {
+      const rows = toProcessItems(await fetchRealHostProcesses());
+      setProcesses(rows);
+      showToast(rows.length > 0
+        ? `Lista de procesos releída: ${rows.length} procesos en ejecución.`
+        : 'El host no devolvió procesos: la lista quedó vacía.');
+    } catch (err) {
+      console.error('Error refreshing host processes:', err);
+      showToast('No se pudo releer la lista de procesos: el host no respondió.');
+    } finally {
+      setIsRefreshingProcesses(false);
+    }
+  }, [showToast]);
 
   // Refresh Hardware, Storage and Processes with 100% REAL data
   const refreshRealHardwareReport = useCallback(async () => {
@@ -630,45 +678,14 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       // Update scan categories with actual live measurements
-      setScanCategories(buildScanCategories({ audit, host, report, pingMs: pingResult.latencyMs }));
+      setScanCategories(buildScanCategories({ audit, host, report, pingMs: pingResult.latencyMs, unavailable: t('measurementUnavailable') }));
 
       // Build 100% Real Drivers list
       const combinedDrivers: DriverItem[] = [...hostDrivers];
 
-      // Add real GPU if detected via WebGL
-      if (report.hardware.gpuRenderer && !combinedDrivers.some((d) => d.deviceCategory === 'GPU')) {
-        combinedDrivers.unshift({
-          id: 'drv-webgl-gpu',
-          name: `Controlador Gráfico [${report.hardware.gpuRenderer}]`,
-          deviceCategory: 'GPU',
-          hardwareId: `PCI\\VENDOR_${report.hardware.gpuVendor.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase()}`,
-          currentVersion: report.hardware.webglVersion,
-          latestVersion: report.hardware.webglVersion,
-          releaseDate: 'Activo',
-          sizeMb: 48.0,
-          whqlCertified: true,
-          severity: 'recommended',
-          status: 'updated'
-        });
-      }
-
-      // Add real Audio Subsystem if detected
-      if (report.hardware.audioSampleRate && !combinedDrivers.some((d) => d.deviceCategory === 'Audio')) {
-        combinedDrivers.push({
-          id: 'drv-audio-dsp',
-          name: `Controlador de Audio DSP (${report.hardware.audioSampleRate} Hz)`,
-          deviceCategory: 'Audio',
-          hardwareId: `HDAUDIO\\SR_${report.hardware.audioSampleRate}`,
-          currentVersion: 'AudioSubsystem v2.4',
-          latestVersion: 'AudioSubsystem v2.4',
-          releaseDate: 'Activo',
-          sizeMb: 8.5,
-          whqlCertified: true,
-          severity: 'recommended',
-          status: 'updated'
-        });
-      }
-
+      // The driver list comes only from the host (Win32_PnPSignedDriver). WebGL
+      // reports a renderer string, not a driver package, version or signature,
+      // so it is no longer turned into a synthetic "GPU driver" entry.
       setDrivers(combinedDrivers);
 
       // Real Software from host
@@ -684,43 +701,28 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setRegistryItems(hostConfigs);
 
       // Update processes with REAL running processes
-      if (hostProcesses && hostProcesses.length > 0) {
-        setProcesses(
-          hostProcesses.map((hp) => ({
-            pid: hp.pid,
-            name: hp.name,
-            cpuPercentage: hp.cpuPercentage,
-            memoryMb: hp.memoryMb,
-            diskMbps: 0.1,
-            networkKbps: 0.8,
-            priority: hp.cpuPercentage > 10 ? 'High' : 'Normal',
-            isSystem: hp.user === 'root' || hp.user === 'SYSTEM',
-            category: hp.cpuPercentage > 5 ? 'App' : 'Background Service',
-            threads: hp.threads || 1
-          }))
-        );
-      } else {
-        setProcesses([]);
-      }
+      setProcesses(toProcessItems(hostProcesses));
 
       // Update Telemetry with REAL metrics
       setTelemetry((prev) => {
         const coresCount = host?.cpuCoresCount || report.hardware.cpuCores;
-        const ramTotalGb = host ? Math.round(host.totalMemMb / 1024) : (report.hardware.deviceMemoryGb || 4);
-        const ramUsedGb = host
-          ? Number((host.usedMemMb / 1024).toFixed(1))
-          : Number((ramTotalGb * 0.45).toFixed(1));
+        const detectedDeviceMemoryGb = report.hardware.deviceMemoryGb;
+        const ramTotalGb = host ? Math.round(host.totalMemMb / 1024) : (typeof detectedDeviceMemoryGb === 'number' ? detectedDeviceMemoryGb : 0);
+        const ramUsedGb = host ? Number((host.usedMemMb / 1024).toFixed(1)) : 0;
         const ramPct = host
           ? host.memPercentage
-          : Math.round((ramUsedGb / ramTotalGb) * 100);
+          : (ramTotalGb > 0 ? Math.round((ramUsedGb / ramTotalGb) * 100) : 0);
 
+        // No reading means no claim: carry the last measurement, never a default.
         const cpuLoad = typeof host?.cpuUsagePercent === 'number'
-          ? Math.max(1, Math.min(100, host.cpuUsagePercent))
-          : (host?.loadAvg?.[0] ? Math.min(95, Math.max(5, Math.round(host.loadAvg[0] * 12))) : 12);
+          ? Math.min(100, Math.max(0, host.cpuUsagePercent))
+          : prev.cpuTotal;
 
         const coresArray = host?.cpuCoresUsage && host.cpuCoresUsage.length > 0
           ? host.cpuCoresUsage
-          : Array.from({ length: coresCount }).map(() => cpuLoad);
+          : cpuLoad !== null
+            ? Array.from({ length: coresCount }).map(() => cpuLoad)
+            : prev.cpuCores;
 
         const realCpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : prev.cpuTemp;
         const realGpuTemp = prev.gpuTemp;
@@ -740,7 +742,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           diskReadMbps: realDiskRead,
           diskWriteMbps: realDiskWrite,
           gpuMemoryTotalGb: realGpuMemGb,
-          netDownMbps: report.hardware.downlinkSpeedMbps || prev.netDownMbps,
+          netDownMbps: host?.netStats?.downMbps ?? null,
+          netUpMbps: host?.netStats?.upMbps ?? null,
           cpuDetails: host?.cpuDetails,
           ramDetails: host?.ramDetails,
           gpuDetails: host?.gpuDetails
@@ -792,20 +795,17 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
 
         setTelemetry((prev) => {
-          let cpuLoad: number;
+          let cpuLoad: number | null;
           let ramPct: number;
           let ramUsed: number;
           let ramTotal = host ? Math.round(host.totalMemMb / 1024) : prev.ramTotalGb;
 
           if (host) {
-            // Real host CPU percentage from live metrics or load
-            if (typeof host.cpuUsagePercent === 'number') {
-              cpuLoad = Math.max(1, Math.min(100, host.cpuUsagePercent));
-            } else if (host.loadAvg && host.loadAvg[0] > 0) {
-              cpuLoad = Math.max(2, Math.min(99, Math.round(host.loadAvg[0] * 12)));
-            } else {
-              cpuLoad = Math.max(2, Math.min(99, prev.cpuTotal));
-            }
+            // Only a reported percentage is a reading; otherwise the last real
+            // measurement is kept instead of falling back to a default.
+            cpuLoad = typeof host.cpuUsagePercent === 'number'
+              ? Math.min(100, Math.max(0, host.cpuUsagePercent))
+              : prev.cpuTotal;
 
             ramPct = host.memPercentage;
             ramUsed = Number((host.usedMemMb / 1024).toFixed(1));
@@ -834,8 +834,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           let newCores: number[];
           if (host?.cpuCoresUsage && host.cpuCoresUsage.length > 0) {
             newCores = host.cpuCoresUsage;
-          } else {
+          } else if (cpuLoad !== null) {
             newCores = Array.from({ length: coresCount }).map(() => cpuLoad);
+          } else {
+            newCores = prev.cpuCores;
           }
 
           const realCpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : prev.cpuTemp;
@@ -846,14 +848,16 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const diskTotalMbps = Number((realDiskRead + realDiskWrite).toFixed(1));
 
           const nextTimeSeries = appendTelemetryPoint(prev.historyTimeSeries, {
-            cpu: cpuLoad,
+            // A gap in the series is not a 0% CPU reading, but the chart needs a
+            // number to keep its time axis; the textual value stays "no disponible".
+            cpu: cpuLoad ?? 0,
             ram: ramPct,
             disk: Math.round(diskTotalMbps),
             net: pingRes?.latencyMs ?? null
           });
 
           // Check for telemetry overload alert
-          if (telemetryAlertsEnabled && (ramPct >= telemetryAlertThreshold || cpuLoad >= telemetryAlertThreshold)) {
+          if (telemetryAlertsEnabled && (ramPct >= telemetryAlertThreshold || (cpuLoad !== null && cpuLoad >= telemetryAlertThreshold))) {
             const now = Date.now();
             if (now - lastAlertTimeRef.current > 40000) {
               lastAlertTimeRef.current = now;
@@ -874,7 +878,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
           }
 
-          const nextCpuHistory = appendHistoryValue(prev.history.cpu, cpuLoad);
+          const nextCpuHistory = cpuLoad === null ? prev.history.cpu : appendHistoryValue(prev.history.cpu, cpuLoad);
           const nextRamHistory = appendHistoryValue(prev.history.ram, ramPct);
           const nextDiskHistory = appendHistoryValue(prev.history.disk, Math.round(diskTotalMbps));
           const nextNetHistory = appendHistoryValue(prev.history.net, pingRes?.latencyMs ?? null);
@@ -891,6 +895,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             diskReadMbps: realDiskRead,
             diskWriteMbps: realDiskWrite,
             gpuMemoryTotalGb: realGpuMemGb,
+            netDownMbps: host?.netStats?.downMbps ?? null,
+            netUpMbps: host?.netStats?.upMbps ?? null,
             historyTimeSeries: nextTimeSeries,
             history: {
               cpu: nextCpuHistory,
@@ -929,19 +935,31 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, [boostProfile, telemetryAlertsEnabled, telemetryAlertThreshold, showToast, t]);
 
-  const setBoostProfile = (profile: BoostProfile) => {
+  const setBoostProfile = async (profile: BoostProfile) => {
     if (soundBeepEnabled) soundEffects.navClick();
-    setBoostProfileState(profile);
+    try {
+      const res = await apiFetch('/api/system/power-plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile })
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || 'el host rechazó el cambio');
 
-    const log: AuditLog = {
-      id: `log-${Date.now()}`,
-      timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      category: 'Optimization',
-      action: `Perfil de rendimiento cambiado a: ${profile.toUpperCase()}`,
-      details: 'Ajuste en tiempo real de prioridades de CPU y planificación de hilos.'
-    };
-    setAuditLogs((prev) => [log, ...prev]);
-    showToast(`Perfil activo: ${profile.toUpperCase()} en tiempo real.`);
+      setBoostProfileState(profile);
+      const log: AuditLog = {
+        id: `log-${Date.now()}`,
+        timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        category: 'Optimization',
+        action: `Perfil de energía cambiado a: ${profile.toUpperCase()}`,
+        details: data.message || 'Plan de energía de Windows actualizado.'
+      };
+      setAuditLogs((prev) => [log, ...prev]);
+      showToast(data.message || `Perfil activo: ${profile.toUpperCase()}.`);
+    } catch (err) {
+      // Without a real plan change the label would lie, so keep the old one.
+      showToast(`No se pudo cambiar el plan de energía: ${(err as Error).message}`);
+    }
   };
 
   const toggleScanCategory = (id: string) => {
@@ -973,7 +991,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const ping = await measureRealPing();
     setScanProgress(100);
 
-    const readings = { audit, host, report, pingMs: ping.latencyMs };
+    const readings = { audit, host, report, pingMs: ping.latencyMs, unavailable: t('measurementUnavailable') };
     const summary = summarizeScan(readings);
     const measured = buildScanCategories(readings);
 
@@ -1102,6 +1120,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [soundBeepEnabled, showToast]);
 
   const cancelDriverScan = useCallback(() => {
+    driverScanRunRef.current += 1;
     if (driverScanTimerRef.current) {
       clearInterval(driverScanTimerRef.current);
       driverScanTimerRef.current = null;
@@ -1129,60 +1148,47 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!res.success) showToast(res.message || 'No se pudo escanear el hardware del host.');
     });
 
-    const scanSteps = [
-      { progress: 20, label: 'Inspeccionando bus PCI Express y controladores host...' },
-      { progress: 45, label: 'Comprobando adaptador de gráficos y renderizador WebGL...' },
-      { progress: 70, label: 'Auditando adaptadores de red y sockets TCP/IP...' },
-      { progress: 90, label: 'Verificando subsistema de audio y controladoras de almacenamiento...' },
-      { progress: 100, label: 'Reporte de hardware real finalizado.' }
-    ];
+    const runId = ++driverScanRunRef.current;
+    setDriverScanProgress(15);
+    setDriverScanCurrentDevice('Escaneando el bus de hardware del host...');
 
-    let currentStepIndex = 0;
-    driverScanTimerRef.current = setInterval(async () => {
-      if (currentStepIndex < scanSteps.length) {
-        const step = scanSteps[currentStepIndex];
-        setDriverScanProgress(step.progress);
-        setDriverScanCurrentDevice(step.label);
-        if (soundBeepEnabled) soundEffects.scanTick();
-        currentStepIndex++;
-      } else {
-        if (driverScanTimerRef.current) {
-          clearInterval(driverScanTimerRef.current);
-          driverScanTimerRef.current = null;
-        }
+    const scan = await executeRealHardwareDriverScan();
+    if (driverScanRunRef.current !== runId) return;
+    if (!scan.success) showToast(scan.message || 'No se pudo escanear el hardware del host.');
 
-        setIsScanningDrivers(false);
-        setDriverScanProgress(100);
-        setDriverScanCurrentDevice('');
+    setDriverScanProgress(55);
+    setDriverScanCurrentDevice('Releyendo controladores y software del host...');
+    const [freshDrivers, freshSoftware] = await Promise.all([
+      fetchRealHostDrivers(),
+      fetchRealHostSoftware()
+    ]);
+    if (driverScanRunRef.current !== runId) return;
 
-        // Refresh real drivers from host
-        try {
-          const freshDrivers = await fetchRealHostDrivers();
-          if (Array.isArray(freshDrivers) && freshDrivers.length > 0) {
-            setDrivers(freshDrivers);
-          }
-        } catch {}
+    const driverList = Array.isArray(freshDrivers) ? freshDrivers : [];
+    const softwareList = Array.isArray(freshSoftware) ? freshSoftware : [];
+    setDrivers(driverList);
+    setSoftware(softwareList);
 
-        const outdatedD = drivers.filter((d) => d.status === 'outdated');
-        const outdatedS = software.filter((s) => s.status === 'outdated');
-        const totalOutdated = outdatedD.length + outdatedS.length;
-        const criticalCount = outdatedD.filter((d) => d.severity === 'critical').length;
-        const totalScanned = drivers.length + software.length;
+    // Un dispositivo no trae estado de actualización: el host solo informa la
+    // versión instalada y la firma del catálogo, así que el resumen no puede
+    // contar "al día" ni "verificados" por su lado.
+    const softwareOutdated = softwareList.filter((s) => s.status === 'outdated');
+    const whqlCount = driverList.filter((d) => d.signature === 'whql').length;
+    const totalScanned = driverList.length + softwareList.length;
 
-        const results = {
-          scannedCount: totalScanned,
-          outdatedCount: totalOutdated,
-          upToDateCount: totalScanned - totalOutdated,
-          lastScanTime: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-          criticalCount
-        };
-
-        setDriverScanResults(results);
-        if (soundBeepEnabled) soundEffects.actionSuccess();
-        showToast(`Escaneo finalizado: ${totalScanned} dispositivos reales verificados.`);
-      }
-    }, 200);
-  }, [soundBeepEnabled, drivers, software, showToast]);
+    setIsScanningDrivers(false);
+    setDriverScanProgress(100);
+    setDriverScanCurrentDevice('');
+    setDriverScanResults({
+      scannedCount: totalScanned,
+      driverCount: driverList.length,
+      whqlCount,
+      softwareOutdatedCount: softwareOutdated.length,
+      lastScanTime: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+    });
+    if (soundBeepEnabled) soundEffects.actionSuccess();
+    showToast(`Escaneo finalizado: ${driverList.length} controladores y ${softwareList.length} paquetes de software leídos. La actualización de controladores no es verificable desde el host.`);
+  }, [soundBeepEnabled, showToast]);
 
   const verifySingleDriver = useCallback(async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
@@ -1191,10 +1197,14 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       showToast('Controlador no encontrado.');
       return;
     }
-    if (driver.whqlCertified) {
-      showToast(driver.name + ': certificado WHQL (firmado). Version actual ' + driver.currentVersion + '.');
+    if (driver.signature === 'whql') {
+      showToast(driver.name + ': firma WHQL valida (' + (driver.signerName || 'Microsoft Windows Hardware Compatibility Publisher') + '). Version instalada ' + driver.currentVersion + '.');
+    } else if (driver.signature === 'vendor') {
+      showToast(driver.name + ': catalogo con firma valida de ' + (driver.signerName || 'un tercero') + ', sin certificacion WHQL.');
+    } else if (driver.signature === 'unsigned') {
+      showToast(driver.name + ': el catalogo del paquete no valida su firma. Revisalo antes de usarlo.');
     } else {
-      showToast(driver.name + ': NO certificado WHQL. Verifica la firma en el Administrador de dispositivos.');
+      showToast(driver.name + ': no hay catalogo legible para este dispositivo; la firma queda sin verificar.');
     }
     if (soundBeepEnabled) soundEffects.actionSuccess();
   }, [soundBeepEnabled, showToast, drivers]);
@@ -1613,6 +1623,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         hostInfo,
         refreshRealHardwareReport,
         isInspectingHardware,
+        refreshProcesses,
+        isRefreshingProcesses,
         probeAudio,
         isProbingAudio,
         isSupportedOS,

@@ -52,6 +52,12 @@ export interface RealHostInfo {
     writeMbps: number;
     diskTimePercent: number;
   };
+  /** Real interface throughput between two host samples; null on the first read. */
+  netStats?: {
+    downMbps: number | null;
+    upMbps: number | null;
+    windowSec?: number | null;
+  };
 }
 
 export type ActionResult = { success: boolean; message: string };
@@ -59,12 +65,17 @@ export type ActionResult = { success: boolean; message: string };
 export interface RealHostProcess {
   pid: number;
   user: string;
-  cpuPercentage: number;
-  memoryPercentage: number;
-  memoryMb: number;
+  cpuPercentage: number | null;
+  memoryPercentage: number | null;
+  memoryMb: number | null;
   name: string;
   status: string;
-  threads: number;
+  threads: number | null;
+  diskMbps?: number | null;
+  networkKbps?: number | null;
+  priority?: 'Realtime' | 'High' | 'Normal' | 'Low' | null;
+  category?: 'App' | 'Background Service' | 'System';
+  isSystem?: boolean;
 }
 
 export interface RealDiskPartition {

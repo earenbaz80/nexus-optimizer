@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { 
   Settings, 
   Clock, 
@@ -70,12 +71,12 @@ export const SystemSettings: React.FC = () => {
       </LiquidGlassCard>
 
       {/* Language & Audio Section */}
-      <div className="space-y-2">
-        <h3 className="text-xs font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5 px-1">
-          <Globe className="w-3.5 h-3.5 text-yellow-300" />
-          <span>{t('languageAudioTitle')}</span>
-        </h3>
-
+      <CollapsibleSection
+        id="settings-language-audio"
+        title={t('languageAudioTitle')}
+        icon={<Globe className="w-3.5 h-3.5" />}
+        contentClassName="pt-2"
+      >
         <LiquidGlassCard className="space-y-3">
           {/* Language selector */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-cyan-500/40 gap-2">
@@ -194,15 +195,15 @@ export const SystemSettings: React.FC = () => {
             />
           </div>
         </LiquidGlassCard>
-      </div>
+      </CollapsibleSection>
 
       {/* Telemetry Overload Alerts & Notifications (Feature 6) */}
-      <div className="space-y-2">
-        <h3 className="text-xs font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5 px-1">
-          <Bell className="w-3.5 h-3.5 text-yellow-300" />
-          <span>{t('alertsSettingsTitle')}</span>
-        </h3>
-
+      <CollapsibleSection
+        id="settings-alerts"
+        title={t('alertsSettingsTitle')}
+        icon={<Bell className="w-3.5 h-3.5" />}
+        contentClassName="pt-2"
+      >
         <LiquidGlassCard className="space-y-3">
           {/* Overload Acoustic Alarm Toggle */}
           <div className="flex items-center justify-between pb-2 border-b border-cyan-500/40">
@@ -275,15 +276,16 @@ export const SystemSettings: React.FC = () => {
             </div>
           </div>
         </LiquidGlassCard>
-      </div>
+      </CollapsibleSection>
 
       {/* Auto-Maintenance Rules */}
-      <div className="space-y-2">
-        <h3 className="text-xs font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5 px-1">
-          <Clock className="w-3.5 h-3.5 text-yellow-300" />
-          <span>{t('autoMaintenanceTitle')}</span>
-        </h3>
-
+      <CollapsibleSection
+        id="settings-auto-maintenance"
+        title={t('autoMaintenanceTitle')}
+        icon={<Clock className="w-3.5 h-3.5" />}
+        defaultOpen={false}
+        contentClassName="pt-2"
+      >
         <LiquidGlassCard className="space-y-3">
           <div className="flex items-center justify-between pb-2 border-b border-cyan-500/40">
             <div>
@@ -345,7 +347,7 @@ export const SystemSettings: React.FC = () => {
             </select>
           </div>
         </LiquidGlassCard>
-      </div>
+      </CollapsibleSection>
 
       <div className="flex justify-end pt-2">
         <button

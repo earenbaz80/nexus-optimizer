@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { MarqueeText } from '../common/MarqueeText';
 import { ManualDriverScanner } from './ManualDriverScanner';
 import { WindowsNativeDriverTools } from './WindowsNativeDriverTools';
@@ -10,7 +11,6 @@ import {
   RefreshCw, 
   Search, 
   CheckCircle2, 
-  AlertTriangle, 
   ShieldCheck, 
   Cpu, 
   Terminal, 
@@ -31,7 +31,6 @@ export const DriverSoftwareUpdater: React.FC = () => {
     software,
     driverPlatform,
     setDriverPlatform,
-    updateSingleDriver,
     updateAllDrivers,
     updateSingleSoftware,
     updateAllSoftware,
@@ -42,14 +41,16 @@ export const DriverSoftwareUpdater: React.FC = () => {
 
   const [activeSubTab, setActiveSubTab] = useState<'all' | 'drivers' | 'software' | 'tools' | 'inspector'>('all');
   const [filterQuery, setFilterQuery] = useState('');
-  const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'outdated' | 'updated'>('all');
+  const [severityFilter, setSeverityFilter] = useState<'all' | 'outdated' | 'updated'>('all');
   const [backupDriversBeforeUpdate, setBackupDriversBeforeUpdate] = useState(true);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
 
-  const outdatedDrivers = drivers.filter((d) => d.status === 'outdated');
+  // El host no informa qué versión está disponible para un dispositivo, así que
+  // no hay "desactualizados" ni "al día" del lado de los drivers: esos conteos
+  // salen solo del software, que sí trae su estado de actualización.
   const outdatedSoftware = software.filter((s) => s.status === 'outdated');
-  const totalOutdatedCount = outdatedDrivers.length + outdatedSoftware.length;
-  const criticalOutdatedCount = outdatedDrivers.filter((d) => d.severity === 'critical').length;
+  const updatedSoftwareCount = software.filter((s) => s.status === 'updated').length;
+  const totalOutdatedCount = outdatedSoftware.length;
 
   const filteredDrivers = drivers.filter((d) => {
     const matchesQuery =
@@ -59,9 +60,9 @@ export const DriverSoftwareUpdater: React.FC = () => {
 
     if (!matchesQuery) return false;
 
-    if (severityFilter === 'critical') return d.severity === 'critical' && d.status === 'outdated';
-    if (severityFilter === 'outdated') return d.status === 'outdated';
-    if (severityFilter === 'updated') return d.status === 'updated';
+    // Ningún filtro de estado de actualización aplica a un dispositivo: no hay
+    // una versión disponible con la que compararlo.
+    if (severityFilter === 'outdated' || severityFilter === 'updated') return false;
     return true;
   });
 
@@ -73,7 +74,6 @@ export const DriverSoftwareUpdater: React.FC = () => {
 
     if (!matchesQuery) return false;
 
-    if (severityFilter === 'critical') return s.vulnerabilitiesFixed > 2 && s.status === 'outdated';
     if (severityFilter === 'outdated') return s.status === 'outdated';
     if (severityFilter === 'updated') return s.status === 'updated';
     return true;
@@ -146,21 +146,17 @@ export const DriverSoftwareUpdater: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
           <div className="space-y-0.5">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <span>
-                {totalOutdatedCount > 0
-                  ? `${totalOutdatedCount} ${t('updates_available')}`
-                  : t('all_drivers_updated')}
-              </span>
-              {criticalOutdatedCount > 0 && (
-                <span className="text-[10px] px-1.5 py-0.5 bg-rose-600 text-white font-extrabold animate-pulse">
-                  {criticalOutdatedCount} CRÍTICAS
+              <span>{drivers.length} CONTROLADORES LEÍDOS</span>
+              {totalOutdatedCount > 0 && (
+                <span className="text-[10px] px-1.5 py-0.5 bg-amber-500 text-black font-extrabold">
+                  {totalOutdatedCount} SOFTWARE CON ACTUALIZACIÓN
                 </span>
               )}
             </h2>
             <p className="text-xs text-slate-300">
               {driverPlatform === 'windows'
-                ? 'Controladores y adaptadores físicos de Windows PC con firmas WHQL.'
-                : 'Módulos reales del Kernel GNU/Linux y adaptadores del sistema.'}
+                ? 'Se muestra la versión instalada, su fecha y la firma del catálogo. El host no informa qué versión está disponible: la actualización no es verificable desde acá.'
+                : 'Se muestran los módulos que el kernel informa. La actualización de controladores no es verificable desde acá.'}
             </p>
           </div>
 
@@ -187,6 +183,12 @@ export const DriverSoftwareUpdater: React.FC = () => {
         </div>
       </LiquidGlassCard>
 
+      <CollapsibleSection
+        id="drivers-catalog"
+        title="Controladores y software"
+        badge={drivers.length + software.length}
+        contentClassName="space-y-2"
+      >
       {/* Manual Driver & Software Scanner Hub */}
       <ManualDriverScanner />
 
@@ -264,23 +266,20 @@ export const DriverSoftwareUpdater: React.FC = () => {
               Todos ({drivers.length + software.length})
             </button>
             <button
-              onClick={() => setSeverityFilter('critical')}
-              className={`px-2 py-0.2 border ${severityFilter === 'critical' ? 'bg-rose-600 text-white font-bold border-white' : 'text-rose-300 border-transparent hover:border-rose-700'}`}
-            >
-              Críticos ({criticalOutdatedCount})
-            </button>
-            <button
               onClick={() => setSeverityFilter('outdated')}
               className={`px-2 py-0.2 border ${severityFilter === 'outdated' ? 'bg-amber-500 text-black font-bold border-white' : 'text-amber-300 border-transparent hover:border-amber-700'}`}
             >
-              Desactualizados ({totalOutdatedCount})
+              SW desactualizado ({totalOutdatedCount})
             </button>
             <button
               onClick={() => setSeverityFilter('updated')}
               className={`px-2 py-0.2 border ${severityFilter === 'updated' ? 'bg-emerald-600 text-white font-bold border-white' : 'text-emerald-300 border-transparent hover:border-emerald-700'}`}
             >
-              Al día ({drivers.length + software.length - totalOutdatedCount})
+              SW al día ({updatedSoftwareCount})
             </button>
+            <span className="text-[10px] text-slate-500 ml-auto pr-1">
+              Los controladores no traen estado de actualización
+            </span>
           </div>
         )}
       </div>
@@ -299,7 +298,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
               <Cpu className="w-3.5 h-3.5 text-black" />
               <span>{t('hw_devices_title')}</span>
             </span>
-            <span>{outdatedDrivers.length} {t('obtained_count')} / {drivers.length} TOTAL</span>
+            <span>{drivers.length} LEÍDOS · ACTUALIZACIÓN NO VERIFICABLE</span>
           </div>
 
           <div className="space-y-1.5">
@@ -309,15 +308,11 @@ export const DriverSoftwareUpdater: React.FC = () => {
               </div>
             ) : (
               filteredDrivers.map((driver) => {
-              const isOutdated = driver.status === 'outdated';
-              const isUpdating = driver.status === 'downloading' || driver.status === 'installing';
-              const isUpdated = driver.status === 'updated';
               const isExpanded = expandedItemId === driver.id;
 
               return (
                 <LiquidGlassCard
                   key={driver.id}
-                  variant={isOutdated ? 'amber' : 'default'}
                   className="p-2.5 transition-all"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -329,26 +324,20 @@ export const DriverSoftwareUpdater: React.FC = () => {
                         <span className="text-[10px] text-cyan-300 bg-cyan-950 px-1 border border-cyan-800 shrink-0 font-mono">
                           [{driver.deviceCategory}]
                         </span>
-                        {driver.whqlCertified && (
+                        {driver.signature === 'whql' && (
                           <span className="text-[10px] text-emerald-300 bg-emerald-950 px-1 border border-emerald-500 shrink-0 font-bold flex items-center gap-0.5">
                             <ShieldCheck className="w-3 h-3 text-emerald-400" />
                             WHQL
                           </span>
                         )}
-                        {driver.severity === 'critical' && isOutdated && (
-                          <span className="text-[10px] text-rose-300 font-bold bg-rose-950 px-1 border border-rose-600 shrink-0 flex items-center gap-0.5">
-                            <AlertTriangle className="w-3 h-3 text-rose-400" />
-                            {t('critical_badge')}
-                          </span>
-                        )}
                       </div>
 
+                      {/* Solo lo leído: versión y fecha instaladas; el host no
+                          informa qué versión hay disponible. */}
                       <div className="text-[10px] text-slate-300 flex items-center gap-2 flex-wrap">
                         <span>{t('current_ver')} <span className="text-slate-100 font-mono">{driver.currentVersion}</span></span>
-                        <span className="text-cyan-300">→</span>
-                        <span>{t('new_ver')} <span className="text-yellow-300 font-bold font-mono">{driver.latestVersion}</span></span>
                         <span>· {driver.releaseDate}</span>
-                        <span>· {driver.sizeMb} MB</span>
+                        <span className="text-amber-300">· actualización: no verificable</span>
                       </div>
 
                       {/* Technical Details Preview */}
@@ -361,31 +350,11 @@ export const DriverSoftwareUpdater: React.FC = () => {
                       {/* Manual Verify Single Driver */}
                       <button
                         onClick={() => verifySingleDriver(driver.id)}
-                        disabled={isUpdating}
                         className="px-2.5 py-1.5 min-h-[32px] bg-[#000055] text-cyan-200 hover:text-white border border-cyan-500 hover:bg-[#000077] text-xs font-bold cursor-pointer"
-                        title="Verificar firma digital WHQL y catálogo oficial para este dispositivo"
+                        title="Leer el firmante del paquete de controlador publicado (WHQL solo si lo firma Microsoft)"
                       >
                         Verificar
                       </button>
-
-                      {isUpdating && (
-                        <span className="text-xs text-yellow-300 font-bold flex items-center gap-1">
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin" /> {t('downloading_label')}
-                        </span>
-                      )}
-                      {isUpdated && (
-                        <span className="text-xs text-emerald-300 font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> {t('up_to_date_badge')}
-                        </span>
-                      )}
-                      {isOutdated && (
-                        <button
-                          onClick={() => updateSingleDriver(driver.id)}
-                          className="px-3.5 py-1.5 min-h-[32px] bg-cyan-400 text-black font-extrabold text-xs hover:bg-cyan-300 active:scale-95 cursor-pointer flex items-center justify-center border border-white"
-                        >
-                          {t('update_single_btn')}
-                        </button>
-                      )}
 
                       <button
                         onClick={() => setExpandedItemId(isExpanded ? null : driver.id)}
@@ -408,7 +377,13 @@ export const DriverSoftwareUpdater: React.FC = () => {
                         <div>
                           <span className="text-slate-400">Certificación y Seguridad:</span>
                           <div className="text-white">
-                            {driver.whqlCertified ? 'Firmado por Microsoft Windows Hardware Compatibility' : 'Controlador Genérico / OEM'}
+                            {driver.signature === 'whql'
+                              ? `WHQL · ${driver.signerName ?? 'Microsoft Windows Hardware Compatibility Publisher'}`
+                              : driver.signature === 'vendor'
+                                ? `Firmado sin WHQL · ${driver.signerName ?? 'firmante no informado'}`
+                                : driver.signature === 'unsigned'
+                                  ? 'Catálogo con firma inválida'
+                                  : 'Firma no verificable (sin catálogo legible)'}
                           </div>
                         </div>
                       </div>
@@ -520,6 +495,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
           </div>
         </div>
       )}
+      </CollapsibleSection>
     </div>
   );
 };

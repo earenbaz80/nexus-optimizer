@@ -12,6 +12,7 @@ import { getRealCpuDetails as _getRealCpuDetails, getRealRamDetails as _getRealR
 import { getRealInstalledApps, getRealDrivers, getRealRegistryIssues, getRealStartupItems, executeRealUninstall, executeFixRegistryItem, executeToggleStartupItem } from '../src/shared/systemScanner.js';
 import { getRealProcesses } from '../src/shared/processes.js';
 import { getRealDisks } from '../src/shared/disks.js';
+import { readNetworkThroughput } from '../src/shared/networkStats.js';
 import { cachedWinHw as _cachedWinHw } from '../src/shared/hardwareEngine.js';
 
 const execAsync = promisify(exec);
@@ -135,6 +136,7 @@ export async function getRealSystemInfo() {
     writeMbps: cached && cached.disk && cached.disk.DiskWriteBytesPerSec ? Number((cached.disk.DiskWriteBytesPerSec / (1024 * 1024)).toFixed(1)) : null,
     diskTimePercent: cached && cached.disk ? (cached.disk.PercentDiskTime ?? null) : null
   };
+  const netStats = await readNetworkThroughput();
 
   return {
     platform,
@@ -160,7 +162,8 @@ export async function getRealSystemInfo() {
     cpuDetails,
     ramDetails,
     gpuDetails,
-    diskStats
+    diskStats,
+    netStats
   };
 }
 

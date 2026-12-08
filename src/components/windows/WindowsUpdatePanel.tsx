@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
 
 export const WindowsUpdatePanel: React.FC = () => {
@@ -48,6 +49,11 @@ export const WindowsUpdatePanel: React.FC = () => {
         <p className="text-xs text-slate-300 mb-3">
           Configura politicas de Windows Update. Requiere admin.
         </p>
+        <CollapsibleSection
+          id="winupdate-policies"
+          title="Acciones disponibles"
+          contentClassName="space-y-2"
+        >
         <div className="space-y-2">
           <button
             onClick={() => applyWuTweak('wu-disable-auto-update')}
@@ -76,6 +82,7 @@ export const WindowsUpdatePanel: React.FC = () => {
             </p>
           </div>
         </div>
+        </CollapsibleSection>
       </LiquidGlassCard>
     </div>
   );

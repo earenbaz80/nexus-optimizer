@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
 
 interface WinService {
@@ -58,6 +59,12 @@ export const ServiceManager: React.FC = () => {
         <p className="text-xs text-slate-300 mb-3">
           Gestiona el tipo de inicio de servicios de Windows (requiere admin).
         </p>
+        <CollapsibleSection
+          id="services-list"
+          title="Servicios del sistema"
+          badge={filtered.length}
+          contentClassName="space-y-2"
+        >
         <div className="flex items-center gap-2 mb-3">
           <input
             type="text"
@@ -93,6 +100,7 @@ export const ServiceManager: React.FC = () => {
             </div>
           ))}
         </div>
+        </CollapsibleSection>
       </LiquidGlassCard>
     </div>
   );

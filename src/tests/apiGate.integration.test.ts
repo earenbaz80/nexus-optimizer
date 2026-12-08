@@ -59,6 +59,7 @@ const MUTATION_PAYLOADS: Record<string, unknown> = {
   '/api/system/dns/set': { primary: '1.1.1.1' },
   '/api/system/exec': { commandId: COMMAND_IDS[0] },
   '/api/system/features/toggle': { featureName: 'Nexus.Test', enable: false },
+  '/api/system/power-plan': { profile: 'balanced' },
   '/api/system/presets/apply': { presetId: PRESETS[0].id },
   '/api/system/process/kill': { pid: 2147483000 },
   '/api/system/scheduled-tasks/disable': { taskName: 'NexusTest', taskPath: '\\' },

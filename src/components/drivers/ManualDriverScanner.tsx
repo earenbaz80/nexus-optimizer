@@ -269,8 +269,8 @@ export const ManualDriverScanner: React.FC = () => {
                       <span className="text-white font-bold">{d.name}</span>
                       <div className="text-[10px] text-cyan-400 font-mono">{d.hardwareId}</div>
                     </div>
-                    <span className={`text-[10px] px-1 ${d.status === 'outdated' ? 'bg-amber-950 text-amber-300 border border-amber-500' : 'bg-emerald-950 text-emerald-300 border border-emerald-500'}`}>
-                      {d.status === 'outdated' ? t('manualScanUpdateAvailable') : t('manualScanUpToDate')}
+                    <span className={`text-[10px] px-1 border ${d.signature === 'whql' ? 'bg-emerald-950 text-emerald-300 border-emerald-500' : d.signature === 'unsigned' ? 'bg-rose-950 text-rose-300 border-rose-500' : 'bg-cyan-950 text-cyan-300 border-cyan-700'}`}>
+                      {d.signature === 'whql' ? 'WHQL' : d.signature === 'vendor' ? 'Firmado' : d.signature === 'unsigned' ? 'Firma inválida' : 'Firma no verificable'}
                     </span>
                   </div>
                 ))}
@@ -312,23 +312,25 @@ export const ManualDriverScanner: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+          {/* Lo leído, sin estados que el host no informa: dispositivos, su firma
+              real y el único estado de actualización disponible (software). */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-xs">
             <div className="p-1.5 bg-[#000055] border border-cyan-800">
               <div className="text-lg font-bold text-white">{driverScanResults.scannedCount}</div>
-              <div className="text-[10px] text-slate-300 uppercase">{t('manualScanDevicesEvaluated')}</div>
+              <div className="text-[10px] text-slate-300 uppercase">Dispositivos leídos</div>
             </div>
             <div className="p-1.5 bg-[#000055] border border-cyan-800">
-              <div className="text-lg font-bold text-emerald-300">{driverScanResults.upToDateCount}</div>
-              <div className="text-[10px] text-slate-300 uppercase">{t('manualScanDriversUpToDate')}</div>
+              <div className="text-lg font-bold text-emerald-300">{driverScanResults.whqlCount}</div>
+              <div className="text-[10px] text-slate-300 uppercase">Con firma WHQL</div>
             </div>
             <div className="p-1.5 bg-[#000055] border border-amber-600">
-              <div className="text-lg font-bold text-yellow-300">{driverScanResults.outdatedCount}</div>
-              <div className="text-[10px] text-yellow-300 uppercase">{t('manualScanUpdatesAvailable')}</div>
+              <div className="text-lg font-bold text-yellow-300">{driverScanResults.softwareOutdatedCount}</div>
+              <div className="text-[10px] text-yellow-300 uppercase">Software con actualización</div>
             </div>
-            <div className="p-1.5 bg-[#000055] border border-rose-600">
-              <div className="text-lg font-bold text-rose-300">{driverScanResults.criticalCount}</div>
-              <div className="text-[10px] text-rose-300 uppercase">{t('manualScanCriticalUpdates')}</div>
-            </div>
+          </div>
+          <div className="text-[10px] text-slate-400 leading-snug">
+            {driverScanResults.driverCount} controladores leídos. El host no informa qué versión está disponible:
+            la actualización de controladores no es verificable desde acá.
           </div>
         </div>
       )}

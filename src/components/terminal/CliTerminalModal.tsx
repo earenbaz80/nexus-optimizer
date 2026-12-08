@@ -4,6 +4,9 @@ import { useModalA11y } from '../../hooks/useModalA11y';
 import { downloadAsciiReport } from '../../utils/reportExporter';
 import { executeRealCommand } from '../../utils/realSystemEngine';
 import { COMMAND_IDS, resolveCommandId } from '../../shared/commandCatalog.js';
+import { readHealthScore } from '../../shared/healthReading';
+import { buildSysInfoText } from '../../shared/sysinfoReport';
+import { readTotalRam } from '../../shared/ramReading';
 import { Terminal as TerminalIcon, X, Play, RefreshCw, Download, Sparkles } from 'lucide-react';
 
 interface CliTerminalModalProps {
@@ -22,6 +25,8 @@ export const CliTerminalModal: React.FC<CliTerminalModalProps> = ({ isOpen, onCl
     realReport,
     hostInfo,
     healthScore,
+    registryItems,
+    startupItems,
     totalSpaceFreedMb,
     totalIssuesRepaired,
     lastOptimizationDate,
@@ -79,17 +84,30 @@ export const CliTerminalModal: React.FC<CliTerminalModalProps> = ({ isOpen, onCl
     } else if (lowerCmd === 'sysinfo' || lowerCmd === 'ver') {
       const hw = realReport?.hardware;
       const sw = realReport?.software;
+      const health = readHealthScore({
+        hostInfo,
+        healthScore,
+        healthSampleCount: registryItems.length + startupItems.length
+      });
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',
         text: `
 ${t('cliTermSysInfoTitle')}
-SO           : ${sw ? `${sw.osName} ${sw.osVersion}` : 'Windows'} (${sw?.is64Bit ? '64-Bit' : '32-Bit'})
-PROCESADOR   : ${hw ? `${hw.cpuCores} Cores (${hw.cpuArchitecture}) - IPC ${hw.cpuBenchmarkIpcScore} FLOPS/ms` : '4 Cores'}
-TARJETA GPU  : ${hw ? `${hw.gpuRenderer} (${hw.webglVersion})` : 'Generic WebGL'}
-MEMORIA RAM  : ${hw ? `${hw.deviceMemoryGb} GB ${t('cliTermDetected')}` : '8 GB'}
-MONITOR      : ${hw ? `${hw.screenWidth}x${hw.screenHeight} px @ ${hw.refreshRateHz} Hz` : '1920x1080 @ 60Hz'}
-ESTADO SALUD : ${healthScore}% [${t('cliTermOptimal')}]
+${buildSysInfoText({
+          hardware: hw ?? null,
+          software: sw ?? null,
+          ram: readTotalRam({ hostInfo, deviceMemoryGb: hw?.deviceMemoryGb }),
+          health,
+          labels: {
+            detected: t('cliTermDetected'),
+            optimal: t('cliTermOptimal'),
+            unavailable: t('measurementUnavailable'),
+            coverageOne: t('healthCoverageOne'),
+            coverageMany: t('healthCoverageMany'),
+            browserSource: t('ramSourceBrowser')
+          }
+        })}
 `
       });
     } else if (lowerCmd === 'chkdsk' || lowerCmd === 'sfc') {
@@ -122,11 +140,17 @@ ESTADO SALUD : ${healthScore}% [${t('cliTermOptimal')}]
     } else if (lowerCmd === 'report' || lowerCmd === 'export') {
       downloadAsciiReport({
         healthScore,
+        healthSampleCount: registryItems.length + startupItems.length,
         totalSpaceFreedMb,
         totalIssuesRepaired,
         lastOptimizationDate,
         report: realReport,
         hostInfo
+      }, {
+        unavailable: t('measurementUnavailable'),
+        coverageOne: t('healthCoverageOne'),
+        coverageMany: t('healthCoverageMany'),
+        browserSource: t('ramSourceBrowser')
       });
       newLogs.push({
         id: (Date.now() + 1).toString(),

@@ -21,7 +21,8 @@
     "electron:build:mac": "npm run build && electron-builder --mac",
     "electron:build:linux": "npm run build && electron-builder --linux",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "measure:ws": "node scripts/measure-working-set.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

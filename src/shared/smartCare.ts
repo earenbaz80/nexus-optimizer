@@ -13,6 +13,7 @@
  * said when it was read again.
  */
 import type { ScanCategory } from '../types/system';
+import { UNAVAILABLE_TEXT } from './measurement';
 
 const MB = 1024 * 1024;
 
@@ -41,7 +42,9 @@ export interface ReportReading {
     gpuRenderer?: string;
     cpuArchitecture?: string;
     downlinkSpeedMbps?: number;
+    downlinkSpeedDetected?: boolean;
     connectionType?: string;
+    connectionTypeDetected?: boolean;
   };
   software?: { osName?: string };
 }
@@ -54,6 +57,8 @@ export interface ScanReadings {
   /** null when the latency probe failed; it is not "0 ms". */
   pingMs: number | null;
   report?: ReportReading | null;
+  /** Label for a value the host did not report; the UI passes its translation. */
+  unavailable?: string;
 }
 
 export interface ScanSummary {
@@ -141,8 +146,8 @@ export function buildScanCategories(readings: ScanReadings): ScanCategory[] {
           ? ['No se pudo medir la latencia de red: sin dato de RTT.']
           : [
               `Latencia RTT Real: ${pingMs} ms`,
-              `Enlace detectado: ${report?.hardware?.downlinkSpeedMbps ?? 'no informado'} Mbps`,
-              `Conexión: ${report?.hardware?.connectionType || 'no informada'}`
+              `Enlace detectado: ${report?.hardware?.downlinkSpeedDetected ? `${report.hardware.downlinkSpeedMbps} Mbps` : (readings.unavailable ?? UNAVAILABLE_TEXT)}`,
+              `Conexión: ${report?.hardware?.connectionTypeDetected ? report.hardware.connectionType : (readings.unavailable ?? UNAVAILABLE_TEXT)}`
             ]
     }
   ];

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { MarqueeText } from '../common/MarqueeText';
+import { CollapsibleSection } from '../common/CollapsibleSection';
 import { 
   Trash2, 
   Search, 
@@ -117,6 +118,12 @@ export const AppUninstaller: React.FC = () => {
         </div>
       </LiquidGlassCard>
 
+      <CollapsibleSection
+        id="uninstaller-apps"
+        title="Programas instalados"
+        badge={filteredApps.length}
+        contentClassName="space-y-2"
+      >
       {/* Filter toolbar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5">
         <div className="flex items-center bg-[#000080] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
@@ -200,7 +207,9 @@ export const AppUninstaller: React.FC = () => {
                       <span>{app.version}</span>
                       <span>· {app.sizeMb} MB</span>
                       <span>· {app.installDate}</span>
-                      <span className="text-cyan-300 font-semibold">· {app.frequency}</span>
+                      {app.frequency && (
+                        <span className="text-cyan-300 font-semibold">· {app.frequency}</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -225,6 +234,7 @@ export const AppUninstaller: React.FC = () => {
           );
         })}
       </div>
+      </CollapsibleSection>
     </div>
   );
 };

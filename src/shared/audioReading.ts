@@ -87,7 +87,23 @@ export async function probeAudioOutput(): Promise<Measurement<AudioOutputReading
       return NO_READING;
     }
 
-    const outputLatency = context.outputLatency;
+    // Chromium reports outputLatency 0 until the context has been resumed and
+    // connected to the device; it settles a few dozen milliseconds later.
+    if (context.state === 'suspended') {
+      try {
+        await context.resume();
+      } catch {
+        // Keep the sample rate even when the device refuses to start.
+      }
+    }
+
+    let outputLatency = context.outputLatency;
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      if (typeof outputLatency === 'number' && Number.isFinite(outputLatency) && outputLatency > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      outputLatency = context.outputLatency;
+    }
+
     const latencyMs =
       typeof outputLatency === 'number' && Number.isFinite(outputLatency) && outputLatency > 0
         ? Math.round(outputLatency * 1000)
