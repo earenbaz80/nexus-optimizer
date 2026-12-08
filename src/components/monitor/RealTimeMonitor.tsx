@@ -37,6 +37,7 @@ import { BoostProfile } from '../../types/system';
 const formatGb = (value: number | null | undefined, digits = 0): string =>
   typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(digits)} GB` : 'no disponible';
 import { readAudioFromReport } from '../../shared/audioReading';
+import { readCpuIdentity } from '../../shared/cpuReading';
 
 export const RealTimeMonitor: React.FC = () => {
   const {
@@ -68,11 +69,13 @@ export const RealTimeMonitor: React.FC = () => {
   const cpuDetails = hostInfo?.cpuDetails || telemetry.cpuDetails;
   const ramDetails = hostInfo?.ramDetails || telemetry.ramDetails;
 
-  const detectedCores = hostInfo?.cpuCoresCount || realReport?.hardware.cpuCores || 4;
+  // Defaults (4 cores, x86_64) are not readings: honour the detected flags.
+  const cpuIdentity = readCpuIdentity(realReport?.hardware);
+  const detectedCores = hostInfo?.cpuCoresCount ?? cpuIdentity.cores;
   const detectedSpeed = hostInfo?.cpuSpeedMhz || (cpuDetails?.mhz) || 2800;
   const detectedVendor = cpuDetails?.vendor || (hostInfo?.cpuModel?.toLowerCase().includes('intel') ? 'GenuineIntel' : hostInfo?.cpuModel?.toLowerCase().includes('amd') ? 'AuthenticAMD' : 'Host Processor');
   const detectedModel = cpuDetails?.modelName || hostInfo?.cpuModel || 'Procesador del Sistema Host';
-  const detectedArch = cpuDetails?.architecture || hostInfo?.arch || realReport?.hardware.cpuArchitecture || 'x86_64';
+  const detectedArch = cpuDetails?.architecture || hostInfo?.arch || cpuIdentity.architecture;
 
   const resolvedCpu = {
     vendor: detectedVendor,
@@ -241,7 +244,7 @@ export const RealTimeMonitor: React.FC = () => {
                     </div>
                     <MarqueeText text={resolvedCpu.modelName} className="text-white font-bold text-xs" />
                     <div className="text-[10px] text-slate-300 flex justify-between border-t border-cyan-500/20 pt-1">
-                      <span>Arquitectura: <strong className="text-cyan-300">{resolvedCpu.architecture}</strong></span>
+                      <span>Arquitectura: <strong className="text-cyan-300">{resolvedCpu.architecture ?? t('measurementUnavailable')}</strong></span>
                       <span>Reloj Base: <strong className="text-yellow-300">{resolvedCpu.mhz} MHz</strong></span>
                     </div>
                   </div>
@@ -672,7 +675,9 @@ export const RealTimeMonitor: React.FC = () => {
           <div className="space-y-0.5">
             <MarqueeText text={resolvedCpu.modelName} className="text-[11px] text-white font-bold" />
             <div className="flex justify-between text-[10px] text-slate-300">
-              <span>{resolvedCpu.cores} Cores / {resolvedCpu.threads} Threads</span>
+              <span>
+                {resolvedCpu.cores != null ? `${resolvedCpu.cores} Cores` : t('measurementUnavailable')} / {resolvedCpu.threads != null ? `${resolvedCpu.threads} Threads` : t('measurementUnavailable')}
+              </span>
               <span className="text-cyan-300 font-bold">{resolvedCpu.ghz}</span>
             </div>
           </div>

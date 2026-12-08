@@ -24,6 +24,7 @@ import {
   Gamepad2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { readCpuIdentity } from '../../shared/cpuReading';
 
 export const SmartCareDashboard: React.FC = () => {
   const {
@@ -46,6 +47,16 @@ export const SmartCareDashboard: React.FC = () => {
   } = useSystem();
 
   const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null);
+
+  // A core count or architecture without its detected flag is a default, not a reading.
+  const cpuIdentity = readCpuIdentity(realReport?.hardware);
+  const cpuSummary =
+    [
+      cpuIdentity.cores !== null ? `${cpuIdentity.cores} Cores` : null,
+      cpuIdentity.architecture !== null ? `(${cpuIdentity.architecture})` : null
+    ]
+      .filter(Boolean)
+      .join(' ') || t('measurementUnavailable');
 
   const getCategoryIcon = (id: string) => {
     switch (id) {
@@ -239,7 +250,7 @@ export const SmartCareDashboard: React.FC = () => {
             {realReport && (
               <div className="bg-[#000040] border border-cyan-400/60 p-2 text-xs text-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-chakra">
                 <span className="inline-flex items-center gap-1.5"><Laptop className="w-4 h-4 text-cyan-300 shrink-0" /><strong className="text-white text-xs sm:text-[13px]">{realReport.software.osName} {realReport.software.osVersion}</strong></span>
-                <span className="inline-flex items-center gap-1.5"><Zap className="w-4 h-4 text-yellow-300 shrink-0" /><strong className="text-cyan-300 text-xs sm:text-[13px]">{telemetry.cpuDetails?.modelName || `${realReport.hardware.cpuCores} Cores (${realReport.hardware.cpuArchitecture})`}</strong></span>
+                <span className="inline-flex items-center gap-1.5"><Zap className="w-4 h-4 text-yellow-300 shrink-0" /><strong className="text-cyan-300 text-xs sm:text-[13px]">{telemetry.cpuDetails?.modelName || cpuSummary}</strong></span>
                 <span className="inline-flex items-center gap-1.5"><Gamepad2 className="w-4 h-4 text-rose-300 shrink-0" /><strong className="text-yellow-300 text-xs sm:text-[13px]">{telemetry.gpuDetails?.name || realReport.hardware.gpuRenderer}</strong></span>
                 <span className="inline-flex items-center gap-1.5"><Cpu className="w-4 h-4 text-emerald-300 shrink-0" /><strong className="text-emerald-300 text-xs sm:text-[13px]">{telemetry.ramTotalGb || realReport.hardware.deviceMemoryGb} GB RAM</strong></span>
               </div>
