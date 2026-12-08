@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { runPowerShellSlot, powerShellGateStats, MAX_POWERSHELL_CHILDREN } from '../shared/powerShellGate.js';
+import { runPowerShellSlot, powerShellGateStats, MAX_POWERSHELL_CHILDREN, POWER_SHELL_PRIORITY } from '../shared/powerShellGate.js';
 
 /**
  * The gate is what keeps a burst of reads from spawning a PowerShell child per
@@ -23,7 +23,13 @@ describe('powerShellGate', () => {
 
     expect(peak).toBeLessThanOrEqual(MAX_POWERSHELL_CHILDREN);
     expect(running).toBe(0);
-    expect(powerShellGateStats()).toEqual({ running: 0, queued: 0, max: MAX_POWERSHELL_CHILDREN });
+    expect(powerShellGateStats()).toEqual({
+      running: 0,
+      queued: 0,
+      queuedInteractive: 0,
+      queuedBackground: 0,
+      max: MAX_POWERSHELL_CHILDREN
+    });
   });
 
   it('starts the queued tasks in the order they were asked for', async () => {
@@ -37,6 +43,59 @@ describe('powerShellGate', () => {
     await Promise.all([1, 2, 3, 4, 5].map((id) => runPowerShellSlot(task(id))));
 
     expect(started).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('runs a short status read before a long job that queued first', async () => {
+    const started: { name: string; at: number }[] = [];
+    const t0 = Date.now();
+    const job = (name: string, ms: number) => () =>
+      new Promise<void>((resolve) => {
+        started.push({ name, at: Date.now() - t0 });
+        setTimeout(resolve, ms);
+      });
+
+    // Una ranura queda ocupada 120 ms y la otra 20 ms; detrás esperan una
+    // limpieza larga (que llegó antes) y una lectura de estado.
+    const slow = runPowerShellSlot(job('ocupada-larga', 120));
+    const quick = runPowerShellSlot(job('ocupada-corta', 20));
+    const cleaning = runPowerShellSlot(job('limpieza', 10));
+    const read = runPowerShellSlot(job('telemetria', 5), POWER_SHELL_PRIORITY.INTERACTIVE);
+
+    await Promise.all([slow, quick, cleaning, read]);
+
+    const order = started.map((entry) => entry.name);
+    const readStart = started.find((entry) => entry.name === 'telemetria')!.at;
+    const cleaningStart = started.find((entry) => entry.name === 'limpieza')!.at;
+
+    // La lectura entra en cuanto se libera la ranura corta (≈20 ms) y la
+    // limpieza recién después de que la lectura termina.
+    expect(order.indexOf('telemetria')).toBeLessThan(order.indexOf('limpieza'));
+    expect(readStart).toBeLessThan(60);
+    expect(cleaningStart).toBeGreaterThanOrEqual(readStart + 5);
+  });
+
+  it('keeps the queued long job from being starved by the priority reads', async () => {
+    const started: string[] = [];
+    const job = (name: string, ms: number) => () =>
+      new Promise<void>((resolve) => {
+        started.push(name);
+        setTimeout(resolve, ms);
+      });
+
+    const results = await Promise.all([
+      runPowerShellSlot(job('larga', 30)),
+      runPowerShellSlot(job('larga-2', 30)),
+      runPowerShellSlot(job('limpieza', 5)),
+      runPowerShellSlot(job('lectura', 5), POWER_SHELL_PRIORITY.INTERACTIVE),
+      runPowerShellSlot(job('otra-lectura', 5), POWER_SHELL_PRIORITY.INTERACTIVE)
+    ]);
+
+    expect(results).toHaveLength(5);
+    expect(started).toContain('limpieza');
+    // Las dos lecturas pasan antes que la limpieza, y entre ellas siguen FIFO.
+    expect(started.indexOf('lectura')).toBeLessThan(started.indexOf('otra-lectura'));
+    expect(started.indexOf('otra-lectura')).toBeLessThan(started.indexOf('limpieza'));
+    expect(powerShellGateStats()).toMatchObject({ running: 0, queued: 0 });
   });
 
   it('passes rejections back to the caller and frees the slot', async () => {

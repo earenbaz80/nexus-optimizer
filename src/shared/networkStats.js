@@ -14,7 +14,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { readFile } from 'fs/promises';
-import { runPowerShellSlot } from './powerShellGate.js';
+import { runPowerShellSlot, POWER_SHELL_PRIORITY } from './powerShellGate.js';
 
 const execFileAsync = promisify(execFile);
 const isWindows = process.platform === 'win32';
@@ -27,12 +27,14 @@ const NO_READING = () => ({ downMbps: null, upMbps: null, windowSec: null });
 
 async function runPowerShell(script) {
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
-  const { stdout } = await runPowerShellSlot(() =>
-    execFileAsync(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-      { timeout: 15000, maxBuffer: 1024 * 1024, windowsHide: true }
-    )
+  const { stdout } = await runPowerShellSlot(
+    () =>
+      execFileAsync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+        { timeout: 15000, maxBuffer: 1024 * 1024, windowsHide: true }
+      ),
+    POWER_SHELL_PRIORITY.INTERACTIVE
   );
   return stdout.trim();
 }
