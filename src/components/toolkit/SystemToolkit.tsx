@@ -193,7 +193,7 @@ export const SystemToolkit: React.FC = () => {
               placeholder={t('search_logs_placeholder')}
               value={logSearch}
               onChange={(e) => setLogSearch(e.target.value)}
-              className="w-full bg-[#071330]/80 border border-cyan-500/20 rounded pl-8 pr-2.5 py-1 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+              className="w-full bg-[var(--panel-deep)] border border-cyan-500/20 rounded pl-8 pr-2.5 py-1 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
             />
           </div>
         }

@@ -13,7 +13,7 @@ const PrivilegeNotice = () => {
   return (
     <div
       role="status"
-      className="flex items-start gap-2 px-3 py-1.5 bg-[#2a1a00] border-b border-yellow-500 text-[11px] leading-snug text-yellow-200"
+      className="flex items-start gap-2 px-3 py-1.5 bg-[var(--warn-surface)] border-b border-yellow-500 text-[11px] leading-snug text-yellow-200"
     >
       <ShieldAlert className="w-4 h-4 text-yellow-400 shrink-0 mt-0.5" />
       <p>

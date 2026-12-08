@@ -56,7 +56,7 @@ export const SystemSettings: React.FC = () => {
     <div className="space-y-2 max-w-4xl font-mono">
       <LiquidGlassCard variant="elevated" title={t('settingsTitle')}>
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 bg-black border border-cyan-300 flex items-center justify-center text-cyan-300">
+          <div className="w-7 h-7 bg-[var(--chrome)] border border-cyan-300 flex items-center justify-center text-cyan-300">
             <Settings className="w-3.5 h-3.5" />
           </div>
           <div>
@@ -86,14 +86,14 @@ export const SystemSettings: React.FC = () => {
                 {t('languageDesc')}
               </p>
             </div>
-            <div className="bg-[#000040] border border-cyan-400 px-2 py-1 text-xs text-yellow-300">
+            <div className="bg-[var(--panel-deep)] border border-cyan-400 px-2 py-1 text-xs text-yellow-300">
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as Language)}
                 className="bg-transparent text-yellow-300 font-bold focus:outline-none cursor-pointer"
               >
                 {Object.entries(LANGUAGE_LABELS).map(([langKey, labelObj]) => (
-                  <option key={langKey} value={langKey} className="bg-black text-yellow-300">
+                  <option key={langKey} value={langKey} className="bg-[var(--chrome)] text-yellow-300">
                     [{labelObj.code}] {labelObj.name}
                   </option>
                 ))}
@@ -112,7 +112,7 @@ export const SystemSettings: React.FC = () => {
                 {t('crtPaletteDesc')}
               </p>
             </div>
-            <div className="flex items-center gap-1 bg-[#000040] border border-cyan-400 p-0.5 text-xs">
+            <div className="flex items-center gap-1 bg-[var(--panel-deep)] border border-cyan-400 p-0.5 text-xs">
               {[
                 { id: 'commander', label: 'Commander Blue' },
                 { id: 'green', label: 'Phosphor Green' },
@@ -339,7 +339,7 @@ export const SystemSettings: React.FC = () => {
             <select
               value={scheduledMaintenance}
               onChange={(e) => setScheduledMaintenance(e.target.value as 'daily' | 'weekly' | 'manual')}
-              className="bg-[#000040] border border-cyan-400 px-2 py-0.5 text-xs text-cyan-300 focus:outline-none"
+              className="bg-[var(--panel-deep)] border border-cyan-400 px-2 py-0.5 text-xs text-cyan-300 focus:outline-none"
             >
               <option value="daily">{t('freqDaily')}</option>
               <option value="weekly">{t('freqWeekly')}</option>

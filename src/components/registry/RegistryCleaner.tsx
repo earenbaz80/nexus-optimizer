@@ -80,7 +80,7 @@ export const RegistryCleaner: React.FC = () => {
       >
       {/* Filter toolbar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5">
-        <div className="flex items-center bg-[#000080] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
+        <div className="flex items-center bg-[var(--panel-bar)] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
           {categories.map((cat) => (
             <button
               key={cat}
@@ -101,13 +101,13 @@ export const RegistryCleaner: React.FC = () => {
             placeholder={t('search_registry_placeholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#000066] border border-cyan-400 pl-8 pr-2 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
+            className="w-full bg-[var(--panel-btn)] border border-cyan-400 pl-8 pr-2 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
           />
         </div>
       </div>
 
       {/* Select buttons */}
-      <div className="flex items-center justify-between px-1 text-xs bg-[#000066] border border-cyan-500/40 p-1">
+      <div className="flex items-center justify-between px-1 text-xs bg-[var(--panel-btn)] border border-cyan-500/40 p-1">
         <div className="flex items-center gap-2">
           <button
             onClick={() => toggleAllRegistryItems(true)}
@@ -155,7 +155,7 @@ export const RegistryCleaner: React.FC = () => {
                           className="text-xs font-bold text-yellow-300"
                         />
                       </div>
-                      <span className="text-[10px] bg-black text-cyan-300 px-1 border border-cyan-400 shrink-0">
+                      <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1 border border-cyan-400 shrink-0">
                         {item.category}
                       </span>
                     </div>

@@ -151,17 +151,17 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-5 font-mono select-none">
-      <div ref={modalRef} className="w-full max-w-4xl bg-[#000080] border-2 border-cyan-400 text-white shadow-[0_0_30px_rgba(0,255,255,0.4)] flex flex-col max-h-[90vh]">
+      <div ref={modalRef} className="w-full max-w-4xl bg-[var(--panel-bar)] border-2 border-cyan-400 text-white shadow-[0_0_30px_rgba(0,255,255,0.4)] flex flex-col max-h-[90vh]">
         
         {/* Header Ribbon */}
-        <div className="bg-[#00aaaa] text-black px-3 py-1.5 font-bold text-xs flex items-center justify-between border-b-2 border-cyan-300">
+        <div className="bg-[var(--table-head)] text-black px-3 py-1.5 font-bold text-xs flex items-center justify-between border-b-2 border-cyan-300">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-black" />
             <span className="uppercase">{t('helpHeaderTitle')}</span>
           </div>
           <button
             onClick={onClose}
-            className="bg-black text-cyan-300 hover:text-yellow-300 p-0.5 border border-cyan-300 cursor-pointer"
+            className="bg-[var(--chrome)] text-cyan-300 hover:text-yellow-300 p-0.5 border border-cyan-300 cursor-pointer"
             title={t('helpCloseTitle')}
           >
             <X className="w-4 h-4" />
@@ -169,7 +169,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
         </div>
 
         {/* Search Bar */}
-        <div className="p-2.5 bg-[#000055] border-b border-cyan-500/40 flex items-center justify-between gap-3">
+        <div className="p-2.5 bg-[var(--panel-btn)] border-b border-cyan-500/40 flex items-center justify-between gap-3">
           <div className="relative flex-1">
             <Search className="w-3.5 h-3.5 text-cyan-300 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -177,7 +177,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
               placeholder={t('helpSearchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#000080] border border-cyan-400 pl-8 pr-2 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
+              className="w-full bg-[var(--panel-bar)] border border-cyan-400 pl-8 pr-2 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
             />
           </div>
           <span className="text-[11px] text-yellow-300 font-bold shrink-0">
@@ -188,7 +188,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
         {/* Content Body */}
         <div className="flex-1 grid grid-cols-1 md:grid-cols-12 overflow-hidden min-h-[360px]">
           {/* Left Navigation Topics */}
-          <div className="md:col-span-4 bg-[#000066] border-r border-cyan-500/40 p-2 overflow-y-auto max-h-[160px] md:max-h-none space-y-1">
+          <div className="md:col-span-4 bg-[var(--panel-btn)] border-r border-cyan-500/40 p-2 overflow-y-auto max-h-[160px] md:max-h-none space-y-1">
             <span className="text-[10px] text-cyan-300 font-bold px-1 block uppercase">{t('helpTopicsDoc')}</span>
             {filteredTopics.map((top) => {
               const isSelected = top.id === activeTopic.id;
@@ -199,7 +199,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
                   className={`w-full text-left px-3 py-2 min-h-[44px] text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border active:scale-[0.98] ${
                     isSelected
                       ? 'bg-cyan-400 text-black border-white shadow-[0_0_10px_rgba(0,255,255,0.4)]'
-                      : 'bg-[#000080] text-slate-100 hover:bg-cyan-950 border-cyan-600/30'
+                      : 'bg-[var(--panel-bar)] text-slate-100 hover:bg-cyan-950 border-cyan-600/30'
                   }`}
                 >
                   {top.icon}
@@ -210,7 +210,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
           </div>
 
           {/* Right Topic Details */}
-          <div className="md:col-span-8 p-3 sm:p-4 overflow-y-auto space-y-3 bg-[#000080]">
+          <div className="md:col-span-8 p-3 sm:p-4 overflow-y-auto space-y-3 bg-[var(--panel-bar)]">
             <div className="flex items-center gap-2 border-b border-cyan-500/40 pb-2">
               {activeTopic.icon}
               <h3 className="text-sm font-bold text-yellow-300 uppercase">
@@ -220,7 +220,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
 
             <div className="space-y-2 text-xs text-slate-100 leading-relaxed">
               {activeTopic.content.map((paragraph, idx) => (
-                <div key={idx} className="bg-[#000055] p-2 sm:p-2.5 border border-cyan-500/30 flex items-start gap-2">
+                <div key={idx} className="bg-[var(--panel-btn)] p-2 sm:p-2.5 border border-cyan-500/30 flex items-start gap-2">
                   <span className="text-cyan-300 font-bold shrink-0">&gt;</span>
                   <span>{paragraph}</span>
                 </div>
@@ -228,7 +228,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
             </div>
 
             {activeTopic.tips && activeTopic.tips.length > 0 && (
-              <div className="mt-3 p-2.5 bg-[#332200] border border-yellow-400 text-yellow-200 text-xs space-y-1">
+              <div className="mt-3 p-2.5 bg-[var(--warn-surface)] border border-yellow-400 text-yellow-200 text-xs space-y-1">
                 <span className="font-bold text-yellow-300 block">{t('helpTechRecommendation')}</span>
                 {activeTopic.tips.map((tip, i) => (
                   <p key={i} className="text-[11px] text-slate-200">
@@ -241,7 +241,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
         </div>
 
         {/* Footer */}
-        <div className="bg-[#000040] p-2.5 border-t border-cyan-400 flex justify-between items-center text-xs flex-wrap gap-2">
+        <div className="bg-[var(--panel-deep)] p-2.5 border-t border-cyan-400 flex justify-between items-center text-xs flex-wrap gap-2">
           <span className="text-slate-300 text-[10px]">
             {t('helpFooterManual')}
           </span>

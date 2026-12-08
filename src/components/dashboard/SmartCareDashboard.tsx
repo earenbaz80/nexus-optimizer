@@ -194,7 +194,7 @@ export const SmartCareDashboard: React.FC = () => {
                     </button>
                     <button
                       onClick={resetScan}
-                      className="p-2 min-h-[38px] min-w-[38px] bg-[#000080] border border-cyan-400 text-white hover:bg-cyan-900 cursor-pointer flex items-center justify-center"
+                      className="p-2 min-h-[38px] min-w-[38px] bg-[var(--panel-bar)] border border-cyan-400 text-white hover:bg-cyan-900 cursor-pointer flex items-center justify-center"
                       title={t('newScan')}
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
@@ -272,7 +272,7 @@ export const SmartCareDashboard: React.FC = () => {
                   <span>{t('maintenanceEngineStatus')}</span>
                 </div>
                 {realReport && (
-                  <span className="text-[10px] bg-black text-cyan-300 px-1 border border-cyan-400">
+                  <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1 border border-cyan-400">
                     {t('hw_detected_badge')}
                   </span>
                 )}
@@ -288,7 +288,7 @@ export const SmartCareDashboard: React.FC = () => {
 
             {/* Real Hardware Detected Strip */}
             {realReport && (
-              <div className="bg-[#000040] border border-cyan-400/60 p-2 text-xs text-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-chakra">
+              <div className="bg-[var(--panel-deep)] border border-cyan-400/60 p-2 text-xs text-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-chakra">
                 <span className="inline-flex items-center gap-1.5"><Laptop className="w-4 h-4 text-cyan-300 shrink-0" /><strong className="text-white text-xs sm:text-[13px]">{realReport.software.osName} {realReport.software.osVersion}</strong></span>
                 <span className="inline-flex items-center gap-1.5"><Zap className="w-4 h-4 text-yellow-300 shrink-0" /><strong className="text-cyan-300 text-xs sm:text-[13px]">{telemetry.cpuDetails?.modelName || cpuSummary}</strong></span>
                 <span className="inline-flex items-center gap-1.5"><Gamepad2 className="w-4 h-4 text-rose-300 shrink-0" /><strong className="text-yellow-300 text-xs sm:text-[13px]">{telemetry.gpuDetails?.name || realReport.hardware.gpuRenderer}</strong></span>
@@ -297,7 +297,7 @@ export const SmartCareDashboard: React.FC = () => {
             )}
 
             {/* Metrics grid with tooltips */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border-2 border-cyan-400 bg-[#000066] p-2.5 text-xs sm:text-[13px]">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border-2 border-cyan-400 bg-[var(--panel-btn)] p-2.5 text-xs sm:text-[13px]">
               <div>
                 <div className="flex items-center gap-1">
                   <span className="text-slate-200 text-xs font-bold">{t('spaceFreed')}</span>
@@ -344,7 +344,7 @@ export const SmartCareDashboard: React.FC = () => {
 
             {/* Found Items Alert Box */}
             {scanState === 'scanned' && (
-              <div className="border-2 border-yellow-400 bg-[#332200] p-3 text-xs sm:text-[13px] text-yellow-200 flex items-center justify-between">
+              <div className="border-2 border-yellow-400 bg-[var(--warn-surface)] p-3 text-xs sm:text-[13px] text-yellow-200 flex items-center justify-between">
                 <div>
                   <span className="font-bold block text-yellow-300 flex items-center gap-1.5 text-xs sm:text-sm">
                     <AlertTriangle className="w-4 h-4 text-yellow-300 shrink-0" />
@@ -371,7 +371,7 @@ export const SmartCareDashboard: React.FC = () => {
 
       {/* Diagnostics Categories Grid */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between px-1 bg-[#000080] border border-cyan-400 p-1.5">
+        <div className="flex items-center justify-between px-1 bg-[var(--panel-bar)] border border-cyan-400 p-1.5">
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-bold text-cyan-300">{t('modulesTitle')}</span>
             <HelpTooltip
@@ -421,7 +421,7 @@ export const SmartCareDashboard: React.FC = () => {
                       className={`w-4 h-4 mt-0.5 flex items-center justify-center font-bold text-xs cursor-pointer border ${
                         cat.selected
                           ? 'bg-cyan-400 border-white text-black font-extrabold'
-                          : 'bg-[#000040] border-cyan-600 text-transparent'
+                          : 'bg-[var(--panel-deep)] border-cyan-600 text-transparent'
                       }`}
                     >
                       ✓
@@ -477,7 +477,7 @@ export const SmartCareDashboard: React.FC = () => {
                       className="mt-2 pt-2 border-t border-cyan-500/30 space-y-1"
                     >
                       {cat.details.map((detail, idx) => (
-                        <div key={idx} className="text-xs text-slate-100 bg-[#000040] p-1.5 border border-cyan-600/40">
+                        <div key={idx} className="text-xs text-slate-100 bg-[var(--panel-deep)] p-1.5 border border-cyan-600/40">
                           &gt; {detail}
                         </div>
                       ))}

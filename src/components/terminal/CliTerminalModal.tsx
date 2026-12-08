@@ -203,16 +203,16 @@ ${buildSysInfoText({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/80 backdrop-blur-sm font-mono select-none">
-      <div ref={modalRef} className="w-full max-w-3xl bg-[#000040] border-2 border-cyan-400 p-2 shadow-[0_0_30px_rgba(0,255,255,0.4)] flex flex-col max-h-[85vh]">
+      <div ref={modalRef} className="w-full max-w-3xl bg-[var(--panel-deep)] border-2 border-cyan-400 p-2 shadow-[0_0_30px_rgba(0,255,255,0.4)] flex flex-col max-h-[85vh]">
         {/* Header Ribbon */}
-        <div className="bg-[#00aaaa] text-black px-2 py-1 font-bold text-xs flex items-center justify-between shrink-0">
+        <div className="bg-[var(--table-head)] text-black px-2 py-1 font-bold text-xs flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <TerminalIcon className="w-4 h-4" />
             <span>TERMINAL COMMAND.COM [NEXUS CLI]</span>
           </div>
           <button
             onClick={onClose}
-            className="bg-black text-cyan-300 min-h-[32px] min-w-[32px] flex items-center justify-center p-0.5 border border-cyan-300 cursor-pointer active:scale-95"
+            className="console-surface text-cyan-300 min-h-[32px] min-w-[32px] flex items-center justify-center p-0.5 border border-cyan-300 cursor-pointer active:scale-95"
             aria-label={t('cliTermCloseAria')}
           >
             <X className="w-4 h-4" />
@@ -220,7 +220,7 @@ ${buildSysInfoText({
         </div>
 
         {/* Output Screen */}
-        <div className="flex-1 bg-black text-cyan-300 p-3 overflow-y-auto font-mono text-xs space-y-1 border-t-2 border-b-2 border-cyan-500/40 my-2 min-h-[260px] max-h-[420px] crt-glow-cyan">
+        <div className="flex-1 console-surface text-cyan-300 p-3 overflow-y-auto font-mono text-xs space-y-1 border-t-2 border-b-2 border-cyan-500/40 my-2 min-h-[260px] max-h-[420px] crt-glow-cyan">
           {history.map((log) => (
             <div
               key={log.id}
@@ -248,7 +248,7 @@ ${buildSysInfoText({
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             placeholder={t('cliTermPlaceholder')}
-            className="flex-1 bg-[#000066] border border-cyan-400 px-2 py-1.5 text-xs text-white placeholder-cyan-500/60 focus:outline-none focus:border-yellow-300"
+            className="flex-1 bg-[var(--panel-btn)] border border-cyan-400 px-2 py-1.5 text-xs text-white placeholder-cyan-500/60 focus:outline-none focus:border-yellow-300"
             autoFocus
           />
           <button

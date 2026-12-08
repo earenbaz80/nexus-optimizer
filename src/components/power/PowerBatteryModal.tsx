@@ -120,16 +120,16 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div ref={modalRef} className="w-full max-w-2xl bg-[#000040] border-2 border-cyan-400 text-cyan-300 font-mono shadow-[0_0_25px_rgba(0,255,255,0.4)]">
+      <div ref={modalRef} className="w-full max-w-2xl bg-[var(--panel-deep)] border-2 border-cyan-400 text-cyan-300 font-mono shadow-[0_0_25px_rgba(0,255,255,0.4)]">
         {/* Header */}
-        <div className="bg-[#00aaaa] text-black px-3 py-1.5 flex items-center justify-between font-bold text-xs border-b border-cyan-300">
+        <div className="bg-[var(--table-head)] text-black px-3 py-1.5 flex items-center justify-between font-bold text-xs border-b border-cyan-300">
           <div className="flex items-center gap-2">
             <Battery className="w-4 h-4 text-black" />
             <span>{t('batteryModalTitle')}</span>
           </div>
           <button
             onClick={onClose}
-            className="hover:bg-black hover:text-cyan-300 p-0.5 border border-black cursor-pointer"
+            className="hover:bg-[var(--chrome)] hover:text-cyan-300 p-0.5 border border-black cursor-pointer"
             aria-label="Cerrar"
           >
             <X className="w-4 h-4" />
@@ -143,7 +143,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 {/* Vintage Multi-segment Battery Graphic */}
-                <div className="relative w-24 h-12 border-2 border-cyan-400 bg-black p-1 flex items-center gap-0.5 shadow-[0_0_10px_rgba(0,255,255,0.3)]">
+                <div className="relative w-24 h-12 border-2 border-cyan-400 bg-[var(--chrome)] p-1 flex items-center gap-0.5 shadow-[0_0_10px_rgba(0,255,255,0.3)]">
                   {/* Battery tip */}
                   <div className="absolute -right-2 top-3 w-1.5 h-6 bg-cyan-400 border border-cyan-300" />
                   
@@ -173,7 +173,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
                       {levelPct !== null ? `${levelPct}%` : t('measurementUnavailable')}
                     </span>
                     {isCharging === null ? (
-                      <span className="text-[10px] text-slate-300 bg-[#000080] border border-slate-500 px-1.5 py-0.2 font-bold">
+                      <span className="text-[10px] text-slate-300 bg-[var(--panel-bar)] border border-slate-500 px-1.5 py-0.2 font-bold">
                         {t('measurementUnavailable')}
                       </span>
                     ) : isCharging ? (
@@ -181,7 +181,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
                         <Zap className="w-3 h-3 text-yellow-400 fill-current" /> CARGANDO
                       </span>
                     ) : (
-                      <span className="text-[10px] text-cyan-300 bg-[#000080] border border-cyan-500 px-1.5 py-0.2 font-bold">
+                      <span className="text-[10px] text-cyan-300 bg-[var(--panel-bar)] border border-cyan-500 px-1.5 py-0.2 font-bold">
                         DESCARGANDO
                       </span>
                     )}
@@ -211,7 +211,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
 
           {/* Metrics Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
+            <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('batteryStatus')}</span>
               <span className="text-sm font-bold text-yellow-300 block">
                 {isCharging === null ? t('measurementUnavailable') : isCharging ? 'Conectado AC' : 'En Batería'}
@@ -221,7 +221,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
               </span>
             </div>
 
-            <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
+            <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('batteryHealth')}</span>
               <span className="text-sm font-bold text-emerald-300 block">
                 {t('measurementUnavailable')}
@@ -231,7 +231,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
               </span>
             </div>
 
-            <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
+            <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('dischargingTime')}</span>
               <span className="text-sm font-bold text-cyan-300 block">
                 {isCharging === true ? 'Carga Completa' : formatTime(dischargingTime)}
@@ -241,7 +241,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
               </span>
             </div>
 
-            <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
+            <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('powerRate')}</span>
               <span className="text-sm font-bold text-yellow-300 block">
                 {t('measurementUnavailable')}
@@ -253,7 +253,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
           </div>
 
           {/* Conservation Advice */}
-          <div className="bg-[#000028] border border-cyan-500/40 p-2.5 text-[11px] text-slate-300 space-y-1">
+          <div className="bg-[var(--panel-softest)] border border-cyan-500/40 p-2.5 text-[11px] text-slate-300 space-y-1">
             <span className="text-xs font-bold text-yellow-300 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
               <span>{t('ecoRecommendation')}:</span>
@@ -265,10 +265,10 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
         </div>
 
         {/* Footer */}
-        <div className="p-3 bg-[#000030] border-t border-cyan-500/50 flex justify-end">
+        <div className="p-3 bg-[var(--panel-softest)] border-t border-cyan-500/50 flex justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-1.5 bg-black text-cyan-300 border border-cyan-300 hover:bg-cyan-950 text-xs font-bold cursor-pointer"
+            className="px-4 py-1.5 bg-[var(--chrome)] text-cyan-300 border border-cyan-300 hover:bg-cyan-950 text-xs font-bold cursor-pointer"
           >
             [ CERRAR ]
           </button>

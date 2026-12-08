@@ -330,7 +330,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/80 backdrop-blur-sm animate-fadeIn font-mono">
-      <div ref={modalRef} className="w-full max-w-xl bg-[#000055] border-2 border-emerald-400 text-emerald-300 shadow-[0_0_25px_rgba(0,255,150,0.4)] flex flex-col max-h-[90vh]">
+      <div ref={modalRef} className="w-full max-w-xl bg-[var(--panel-btn)] border-2 border-emerald-400 text-emerald-300 shadow-[0_0_25px_rgba(0,255,150,0.4)] flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="bg-emerald-500 text-black px-3 py-1.5 flex items-center justify-between font-bold text-xs border-b border-emerald-300 shrink-0">
           <div className="flex items-center gap-2">
@@ -339,7 +339,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
           </div>
           <button
             onClick={onClose}
-            className="hover:bg-black hover:text-emerald-300 p-0.5 border border-black cursor-pointer active:scale-95"
+            className="hover:bg-[var(--chrome)] hover:text-emerald-300 p-0.5 border border-black cursor-pointer active:scale-95"
           >
             <X className="w-4 h-4" />
           </button>
@@ -350,7 +350,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
           <LiquidGlassCard title="INSPECCIÓN DE PRIVACIDAD Y HUELLA DIGITAL">
             <div className="space-y-1.5">
               {checks.map((check) => (
-                <div key={check.id} className="border border-emerald-500/40 bg-[#000080] p-2 flex items-center justify-between text-xs gap-2">
+                <div key={check.id} className="border border-emerald-500/40 bg-[var(--panel-bar)] p-2 flex items-center justify-between text-xs gap-2">
                   <div className="space-y-0.5">
                     <span className="text-white font-bold block">{check.title}</span>
                     <span className="text-[10px] text-slate-300 block">{check.detail}</span>
@@ -367,7 +367,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <button
               onClick={wipeClipboard}
-              className="p-2 bg-[#000080] border border-cyan-400 hover:bg-cyan-950 text-cyan-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
+              className="p-2 bg-[var(--panel-bar)] border border-cyan-400 hover:bg-cyan-950 text-cyan-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
             >
               <ClipboardCopy className="w-4 h-4 text-yellow-300" />
               <span>{clipboardWiped ? '¡Vaciado!' : 'Vaciar Portapapeles'}</span>
@@ -376,7 +376,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
 
             <button
               onClick={purgeStorage}
-              className="p-2 bg-[#000080] border border-cyan-400 hover:bg-cyan-950 text-cyan-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
+              className="p-2 bg-[var(--panel-bar)] border border-cyan-400 hover:bg-cyan-950 text-cyan-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
             >
               <Trash2 className="w-4 h-4 text-rose-400" />
               <span>{storagePurged ? '¡Purgado!' : 'Purgar Storage'}</span>
@@ -385,7 +385,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
 
             <button
               onClick={downloadHostsBlocker}
-              className="p-2 bg-[#000080] border border-cyan-400 hover:bg-cyan-950 text-emerald-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
+              className="p-2 bg-[var(--panel-bar)] border border-cyan-400 hover:bg-cyan-950 text-emerald-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
             >
               <Download className="w-4 h-4 text-emerald-400" />
               <span>Descargar Hosts</span>
@@ -393,7 +393,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
             </button>
           </div>
 
-          <div className="p-3 bg-[#000080] border border-emerald-500/50 space-y-2 text-center">
+          <div className="p-3 bg-[var(--panel-bar)] border border-emerald-500/50 space-y-2 text-center">
             <div className="text-xs text-white flex items-start justify-center gap-1 text-left">
               {webRtc.state === 'clean' && canvasReading.state === 'unstable' ? (
                 <>
@@ -419,10 +419,10 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
         </div>
 
         {/* Footer */}
-        <div className="p-2.5 bg-[#000033] border-t border-emerald-500/50 flex justify-end shrink-0">
+        <div className="p-2.5 bg-[var(--panel-soft)] border-t border-emerald-500/50 flex justify-end shrink-0">
           <button
             onClick={onClose}
-            className="px-3 py-1 bg-black text-emerald-300 border border-emerald-300 hover:bg-emerald-950 text-xs font-bold cursor-pointer"
+            className="px-3 py-1 bg-[var(--chrome)] text-emerald-300 border border-emerald-300 hover:bg-emerald-950 text-xs font-bold cursor-pointer"
           >
             [ CERRAR ]
           </button>

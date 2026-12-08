@@ -172,8 +172,8 @@ export const DriverFileInspector: React.FC = () => {
             onDrop={handleDrop}
             className={`border-2 border-dashed p-4 text-center cursor-pointer transition-colors ${
               dragActive 
-                ? 'border-yellow-300 bg-[#000066]' 
-                : 'border-cyan-700 bg-[#000033] hover:border-cyan-400 hover:bg-[#000044]'
+                ? 'border-yellow-300 bg-[var(--panel-btn)]' 
+                : 'border-cyan-700 bg-[var(--panel-soft)] hover:border-cyan-400 hover:bg-[var(--panel-sunken)]'
             }`}
           >
             <input
@@ -196,7 +196,7 @@ export const DriverFileInspector: React.FC = () => {
         )}
 
         {result && (
-          <div className="p-2.5 bg-[#000033] border border-cyan-500 space-y-2 text-xs">
+          <div className="p-2.5 bg-[var(--panel-soft)] border border-cyan-500 space-y-2 text-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-cyan-900 pb-1.5">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-cyan-300" />
@@ -216,7 +216,7 @@ export const DriverFileInspector: React.FC = () => {
                   <Hash className="w-3 h-3 text-cyan-400" />
                   <span>{t('driverInspectorHashLabel')}</span>
                 </div>
-                <div className="p-1 bg-[#000022] text-yellow-300 font-mono text-[10px] break-all border border-cyan-950 select-all">
+                <div className="p-1 bg-[var(--panel-softest)] text-yellow-300 font-mono text-[10px] break-all border border-cyan-950 select-all">
                   {result.sha256}
                 </div>
               </div>
@@ -226,14 +226,14 @@ export const DriverFileInspector: React.FC = () => {
                   <Cpu className="w-3 h-3 text-cyan-400" />
                   <span>{t('driverInspectorArchLabel')}</span>
                 </div>
-                <div className="text-white font-bold bg-[#000022] p-1 border border-cyan-950">
+                <div className="text-white font-bold bg-[var(--panel-softest)] p-1 border border-cyan-950">
                   {result.architecture}
                 </div>
               </div>
             </div>
 
             {result.infDetails && (
-              <div className="p-2 bg-[#000044] border border-cyan-800 text-[11px] space-y-1">
+              <div className="p-2 bg-[var(--panel-sunken)] border border-cyan-800 text-[11px] space-y-1">
                 <div className="text-cyan-300 font-bold">{t('driverInspectorInfTitle')}</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <div>

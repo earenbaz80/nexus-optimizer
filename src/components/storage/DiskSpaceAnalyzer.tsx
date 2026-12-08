@@ -282,7 +282,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
         {/* Controls & Metrics Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-cyan-500/40 pb-2">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-black border border-cyan-400 flex items-center justify-center text-cyan-300 shrink-0">
+            <div className="w-8 h-8 bg-[var(--chrome)] border border-cyan-400 flex items-center justify-center text-cyan-300 shrink-0">
               <HardDrive className="w-4 h-4" />
             </div>
             <div>
@@ -301,7 +301,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
               onClick={() => setIsCollapsed(!isCollapsed)}
-              className="px-2.5 py-1.5 bg-[#0000aa]/80 border border-yellow-300 text-yellow-300 hover:text-white text-xs sm:text-[13px] font-bold flex items-center gap-1 cursor-pointer active:scale-95 transition-transform font-orbitron"
+              className="px-2.5 py-1.5 bg-[var(--panel-head)] border border-yellow-300 text-yellow-300 hover:text-white text-xs sm:text-[13px] font-bold flex items-center gap-1 cursor-pointer active:scale-95 transition-transform font-orbitron"
               title={isCollapsed ? t('treemap_expand') : t('treemap_collapse')}
             >
               <span>{isCollapsed ? t('treemap_expand') : t('treemap_collapse')}</span>
@@ -310,7 +310,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
             <button
               onClick={runDeepStorageScan}
               disabled={isScanning}
-              className="px-2.5 py-1.5 bg-[#000080] border border-cyan-400 text-cyan-300 hover:bg-cyan-950 text-xs sm:text-[13px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95 font-orbitron"
+              className="px-2.5 py-1.5 bg-[var(--panel-bar)] border border-cyan-400 text-cyan-300 hover:bg-cyan-950 text-xs sm:text-[13px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95 font-orbitron"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
               <span>{isScanning ? t('scanningDisk') : t('scanStorage')}</span>
@@ -331,7 +331,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
         {!isCollapsed && (
           <>
             {/* Breadcrumb Path Navigator */}
-            <div className="bg-[#000040] border border-cyan-500/50 p-1.5 flex items-center gap-1.5 text-xs sm:text-[13px] overflow-x-auto no-scrollbar font-chakra">
+            <div className="bg-[var(--panel-deep)] border border-cyan-500/50 p-1.5 flex items-center gap-1.5 text-xs sm:text-[13px] overflow-x-auto no-scrollbar font-chakra">
               <FolderOpen className="w-4 h-4 text-yellow-300 shrink-0" />
               <span className="text-slate-300 text-xs font-bold">DIR:</span>
               {currentPathStack.map((crumb, idx) => (
@@ -371,7 +371,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
                 </span>
               </div>
 
-              <div className="w-full bg-[#000020] border-2 border-cyan-400 p-1.5 min-h-[120px] overflow-hidden flex flex-col justify-between">
+              <div className="w-full bg-[var(--panel-softest)] border-2 border-cyan-400 p-1.5 min-h-[120px] overflow-hidden flex flex-col justify-between">
                 {/* Hierarchical Treemap Grid (Auto-fill responsive columns, compact & sorted by size) */}
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 flex-1">
                   {currentFolder.children && currentFolder.children.length > 0 ? (
@@ -451,7 +451,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
             </div>
 
             {/* File Extension Legend Breakdown */}
-            <div className="space-y-1.5 bg-[#000040] p-2.5 border border-cyan-500/40">
+            <div className="space-y-1.5 bg-[var(--panel-deep)] p-2.5 border border-cyan-500/40">
               <div className="text-xs font-bold text-yellow-300 uppercase tracking-wider font-chakra">
                 {t('allFilesTypes')}
               </div>

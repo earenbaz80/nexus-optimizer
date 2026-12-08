@@ -160,28 +160,28 @@ export const RealTimeMonitor: React.FC = () => {
       title: t('prof_gaming_title'),
       desc: t('prof_gaming_desc'),
       icon: <Flame className="w-4 h-4 text-yellow-300" />,
-      color: 'border-yellow-400 bg-[#332200]'
+      color: 'border-yellow-400 bg-[var(--warn-surface)]'
     },
     {
       id: 'performance',
       title: t('prof_perf_title'),
       desc: t('prof_perf_desc'),
       icon: <Zap className="w-4 h-4 text-cyan-300" />,
-      color: 'border-cyan-400 bg-[#000080]'
+      color: 'border-cyan-400 bg-[var(--panel-bar)]'
     },
     {
       id: 'eco',
       title: t('prof_eco_title'),
       desc: t('prof_eco_desc'),
       icon: <Activity className="w-4 h-4 text-emerald-300" />,
-      color: 'border-emerald-400 bg-[#003322]'
+      color: 'border-emerald-400 bg-[var(--ok-surface)]'
     },
     {
       id: 'balanced',
       title: t('prof_balanced_title'),
       desc: t('prof_balanced_desc'),
       icon: <Sparkles className="w-4 h-4 text-cyan-300" />,
-      color: 'border-cyan-400 bg-[#000066]'
+      color: 'border-cyan-400 bg-[var(--panel-btn)]'
     }
   ];
 
@@ -236,7 +236,7 @@ export const RealTimeMonitor: React.FC = () => {
               {/* === ROW 1: DEEP HARDWARE INSPECTION - EXACT CPU & EXACT RAM === */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 {/* 1. EXACT CPU DETAILED SPECIFICATIONS */}
-                <div className="border border-cyan-400 bg-[#000080] p-3 space-y-2 shadow-lg min-w-0">
+                <div className="border border-cyan-400 bg-[var(--panel-bar)] p-3 space-y-2 shadow-lg min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-cyan-400/60 pb-1.5">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Cpu className="w-4 h-4 text-cyan-300 shrink-0" />
@@ -245,17 +245,17 @@ export const RealTimeMonitor: React.FC = () => {
                       </span>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-[10px] bg-black text-yellow-300 px-1.5 py-0.5 border border-yellow-400 font-bold">
+                      <span className="text-[10px] bg-[var(--chrome)] text-yellow-300 px-1.5 py-0.5 border border-yellow-400 font-bold">
                         {resolvedCpu.cores} CORES · {resolvedCpu.threads} HILOS
                       </span>
-                      <span className="text-[10px] bg-black text-cyan-300 px-1.5 py-0.5 border border-cyan-400 font-bold">
+                      <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1.5 py-0.5 border border-cyan-400 font-bold">
                         {resolvedCpu.ghz}
                       </span>
                     </div>
                   </div>
 
                   {/* CPU Model Name & Architecture Banner */}
-                  <div className="bg-[#000040] p-2 border border-cyan-500/40 space-y-1">
+                  <div className="bg-[var(--panel-deep)] p-2 border border-cyan-500/40 space-y-1">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-slate-300 text-[10px]">Modelo Exacto:</span>
                       <span className="text-yellow-300 font-bold">{resolvedCpu.vendor}</span>
@@ -269,27 +269,27 @@ export const RealTimeMonitor: React.FC = () => {
 
                   {/* CPU Characteristic Parameter Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px]">
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">MICROARQUITECTURA</span>
                       <span className="text-cyan-200 font-bold">Familia {resolvedCpu.family} · Mod {resolvedCpu.model}</span>
                     </div>
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">MEMORIA CACHÉ</span>
                       <span className="text-yellow-300 font-bold">{resolvedCpu.cacheKb} KB ({resolvedCpu.cacheMb} MB)</span>
                     </div>
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">BOGOMIPS</span>
                       <span className="text-emerald-300 font-bold">{resolvedCpu.bogomips} BogoMIPS</span>
                     </div>
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">LÍNEA DE CACHÉ</span>
                       <span className="text-cyan-200 font-bold">{resolvedCpu.clflushBytes} Bytes (CLFlush)</span>
                     </div>
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">DIRECCIONAMIENTO</span>
                       <span className="text-yellow-300 font-bold">{resolvedCpu.addressSizes}</span>
                     </div>
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">VIRTUALIZACIÓN</span>
                       <span className="text-emerald-300 font-bold">{resolvedCpu.virtualization ? `${resolvedCpu.virtualization.split(' ')[0]} Activa` : '—'}</span>
                     </div>
@@ -307,21 +307,21 @@ export const RealTimeMonitor: React.FC = () => {
                     </div>
                     <div className="flex flex-wrap gap-1 text-[9px]">
                       {Array.isArray(resolvedCpu.keyInstructions) ? resolvedCpu.keyInstructions.map((inst, i) => (
-                        <span key={i} className="px-1.5 py-0.5 bg-[#000040] text-cyan-300 border border-cyan-500/40 font-mono">
+                        <span key={i} className="px-1.5 py-0.5 bg-[var(--panel-deep)] text-cyan-300 border border-cyan-500/40 font-mono">
                           {inst}
                         </span>
                       )) : <span className="text-slate-500 text-[9px]">{t('measurementUnavailable')}</span>}
                     </div>
                   </div>
 
-                  <div className="text-[10px] text-slate-300 flex justify-between items-center bg-[#000040] p-1.5 border border-cyan-500/30">
+                  <div className="text-[10px] text-slate-300 flex justify-between items-center bg-[var(--panel-deep)] p-1.5 border border-cyan-500/30">
                     <span>Benchmark IPC en vivo: <strong className="text-emerald-300 font-bold">{realReport.hardware.cpuBenchmarkIpcScore} FLOPS/ms</strong></span>
                     <span className="text-slate-400">Stepping: {resolvedCpu.stepping}</span>
                   </div>
                 </div>
 
                 {/* 2. EXACT RAM DETAILED SPECIFICATIONS */}
-                <div className="border border-cyan-400 bg-[#000080] p-3 space-y-2 shadow-lg min-w-0">
+                <div className="border border-cyan-400 bg-[var(--panel-bar)] p-3 space-y-2 shadow-lg min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-cyan-400/60 pb-1.5">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Activity className="w-4 h-4 text-yellow-300 shrink-0" />
@@ -330,17 +330,17 @@ export const RealTimeMonitor: React.FC = () => {
                       </span>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-[10px] bg-black text-emerald-300 px-1.5 py-0.5 border border-emerald-400 font-bold">
+                      <span className="text-[10px] bg-[var(--chrome)] text-emerald-300 px-1.5 py-0.5 border border-emerald-400 font-bold">
                         {resolvedRam.totalMb > 0 ? `${resolvedRam.totalMb} MB (${resolvedRam.totalGb} GB)` : t('measurementUnavailable')}
                       </span>
-                      <span className="text-[10px] bg-black text-yellow-300 px-1.5 py-0.5 border border-yellow-400 font-bold">
+                      <span className="text-[10px] bg-[var(--chrome)] text-yellow-300 px-1.5 py-0.5 border border-yellow-400 font-bold">
                         {resolvedRam.usedPercentage}% USADA
                       </span>
                     </div>
                   </div>
 
                   {/* RAM Type Banner & Memory Usage Breakdown */}
-                  <div className="bg-[#000040] p-2 border border-cyan-500/40 space-y-1.5">
+                  <div className="bg-[var(--panel-deep)] p-2 border border-cyan-500/40 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-slate-300 text-[10px]">Tipo de Memoria:</span>
                       <span className="text-yellow-300 font-bold">{resolvedRam.ramType}</span>
@@ -360,27 +360,27 @@ export const RealTimeMonitor: React.FC = () => {
 
                   {/* RAM Technical Characteristics Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px]">
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">CAPACIDAD FÍSICA</span>
                       <span className="text-yellow-300 font-bold">{resolvedRam.totalKb.toLocaleString()} KB</span>
                     </div>
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">TAMAÑO DE PÁGINA</span>
                       <span className="text-cyan-200 font-bold">{resolvedRam.pageSizeBytes != null ? resolvedRam.pageSizeBytes.toLocaleString() : '—'} Bytes</span>
                     </div>
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">ANCHO DE BUS</span>
                       <span className="text-emerald-300 font-bold">{resolvedRam.busWidth}</span>
                     </div>
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">MEMORIA COMPARTIDA</span>
                       <span className="text-cyan-200 font-bold">{resolvedRam.sharedMb} MB (Shmem)</span>
                     </div>
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">ACTIVIDAD DE PÁGINAS</span>
                       <span className="text-yellow-300 font-bold">{resolvedRam.activeMb} MB Act / {resolvedRam.inactiveMb} MB Inact</span>
                     </div>
-                    <div className="bg-[#000055] p-1.5 border border-cyan-500/30">
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">ESPACIO SWAP</span>
                       <span className="text-emerald-300 font-bold">{resolvedRam.swapTotalMb != null && resolvedRam.swapTotalMb > 0 ? `${resolvedRam.swapTotalMb} MB` : '0 MB (Direct RAM)'}</span>
                     </div>
@@ -388,7 +388,7 @@ export const RealTimeMonitor: React.FC = () => {
 
                   {/* Memory Controller & Virtual Memory Allocator */}
                   <div className="space-y-1 pt-1 text-[10px]">
-                    <div className="bg-[#000040] p-1.5 border border-cyan-500/30 space-y-0.5">
+                    <div className="bg-[var(--panel-deep)] p-1.5 border border-cyan-500/30 space-y-0.5">
                       <p className="text-slate-300">
                         Arquitectura: <span className="text-cyan-300 font-bold">{resolvedRam.architecture}</span>
                       </p>
@@ -421,10 +421,10 @@ export const RealTimeMonitor: React.FC = () => {
               {/* === ROW 2: OTHER PHYSICAL HARDWARE COMPONENTS (GPU, DISPLAY, NETWORK, AUDIO, OS, STORAGE) === */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
                 {/* GPU Card */}
-                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 shrink-0"><Zap className="w-3.5 h-3.5 text-cyan-300" /> GPU / ACELERACIÓN GRÁFICA</span>
-                    <span className="text-[10px] bg-black text-cyan-300 px-1">{realReport.hardware.webglVersion}</span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1">{realReport.hardware.webglVersion}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
                     <MarqueeText text={realReport.hardware.gpuRenderer} className="text-white font-bold" />
@@ -434,10 +434,10 @@ export const RealTimeMonitor: React.FC = () => {
                 </div>
 
                 {/* Display & Monitor Card */}
-                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 shrink-0"><Monitor className="w-3.5 h-3.5 text-cyan-300" /> PANTALLA Y MONITOR PC</span>
-                    <span className="text-[10px] bg-black text-yellow-300 px-1">{realReport.hardware.refreshRateDetected ? `${realReport.hardware.refreshRateHz} Hz` : t('measurementUnavailable')}</span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-yellow-300 px-1">{realReport.hardware.refreshRateDetected ? `${realReport.hardware.refreshRateHz} Hz` : t('measurementUnavailable')}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
                     <p className="text-white font-bold">{realReport.hardware.screenDetected ? `${realReport.hardware.screenWidth} × ${realReport.hardware.screenHeight} px (${realReport.hardware.pixelRatio}x Ratio)` : `resolución ${t('measurementUnavailable')}`}</p>
@@ -447,7 +447,7 @@ export const RealTimeMonitor: React.FC = () => {
                 </div>
 
                 {/* Audio Subsystem Card */}
-                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 shrink-0"><Monitor className="w-3.5 h-3.5 text-cyan-300" /> SUBSISTEMA DE AUDIO DSP</span>
                     <div className="flex items-center gap-1 shrink-0">
@@ -455,12 +455,12 @@ export const RealTimeMonitor: React.FC = () => {
                         type="button"
                         onClick={readAudioOutput}
                         disabled={isProbingAudio}
-                        className="text-[10px] font-bold bg-black text-cyan-300 border border-cyan-400 px-1 py-0.5 hover:text-white cursor-pointer disabled:opacity-50"
+                        className="text-[10px] font-bold bg-[var(--chrome)] text-cyan-300 border border-cyan-400 px-1 py-0.5 hover:text-white cursor-pointer disabled:opacity-50"
                         title="Lee el dispositivo de salida creando un AudioContext; hasta entonces no se muestra medición"
                       >
                         {isProbingAudio ? 'LEYENDO…' : 'LEER AUDIO'}
                       </button>
-                      <span className="text-[10px] bg-black text-emerald-400 px-1">
+                      <span className="text-[10px] bg-[var(--chrome)] text-emerald-400 px-1">
                         <MeasuredValue
                           reading={audioReading}
                           format={(audio) => `${audio.sampleRate} Hz`}
@@ -483,10 +483,10 @@ export const RealTimeMonitor: React.FC = () => {
                 </div>
 
                 {/* Network & Power Card */}
-                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 shrink-0"><Wifi className="w-3.5 h-3.5 text-cyan-300" /> RED Y ALIMENTACIÓN</span>
-                    <span className="text-[10px] bg-black text-emerald-300 px-1">{realReport.hardware.connectionTypeDetected ? realReport.hardware.connectionType : t('measurementUnavailable')}</span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-emerald-300 px-1">{realReport.hardware.connectionTypeDetected ? realReport.hardware.connectionType : t('measurementUnavailable')}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
                     <p className="text-white font-bold">
@@ -503,10 +503,10 @@ export const RealTimeMonitor: React.FC = () => {
                 </div>
 
                 {/* Operating System & Host Card */}
-                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 shrink-0"><ShieldCheck className="w-3.5 h-3.5 text-cyan-300" /> SISTEMA OPERATIVO Y KERNEL</span>
-                    <span className="text-[10px] bg-black text-cyan-300 px-1">{realReport.software.is64Bit ? '64-BIT' : '32-BIT'}</span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1">{realReport.software.is64Bit ? '64-BIT' : '32-BIT'}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
                     <MarqueeText text={hostInfo?.distro || `${realReport.software.osName} ${realReport.software.osVersion}`} className="text-white font-bold" />
@@ -516,10 +516,10 @@ export const RealTimeMonitor: React.FC = () => {
                 </div>
 
                 {/* Storage & File System Card */}
-                <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 min-w-0">
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 shrink-0"><HardDrive className="w-3.5 h-3.5 text-cyan-300" /> ALMACENAMIENTO Y CUOTA</span>
-                    <span className="text-[10px] bg-black text-emerald-300 px-1">{formatGb(realReport.hardware.storageQuotaGb)}</span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-emerald-300 px-1">{formatGb(realReport.hardware.storageQuotaGb)}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
                     <p className="text-white font-bold">Cuota Almacenamiento: {formatGb(realReport.hardware.storageQuotaGb)}</p>
@@ -585,7 +585,7 @@ export const RealTimeMonitor: React.FC = () => {
             </div>
           </div>
 
-          <div className="w-full h-44 pt-1 bg-[#000040] border border-cyan-500/40 p-1">
+          <div className="w-full h-44 pt-1 bg-[var(--panel-deep)] border border-cyan-500/40 p-1">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={sparklineData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                 <defs>
@@ -658,7 +658,7 @@ export const RealTimeMonitor: React.FC = () => {
           <h3 className="text-xs font-bold text-white uppercase">Disco & Red (Throughput)</h3>
           <span className="text-[10px] text-slate-400">Últimos 30s</span>
         </div>
-        <div className="w-full h-32 pt-1 bg-[#000040] border border-cyan-500/40 p-1">
+        <div className="w-full h-32 pt-1 bg-[var(--panel-deep)] border border-cyan-500/40 p-1">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={sparklineData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
               <defs>
@@ -711,7 +711,7 @@ export const RealTimeMonitor: React.FC = () => {
 
           <div className="pt-2 grid grid-cols-4 gap-1 text-[9px] text-center border-t border-cyan-500/30">
             {telemetry.cpuCores.map((coreVal, idx) => (
-              <div key={idx} className="bg-[#000040] p-1 border border-cyan-600/40">
+              <div key={idx} className="bg-[var(--panel-deep)] p-1 border border-cyan-600/40">
                 <span className="text-slate-400 block">C{idx + 1}</span>
                 <span className="text-cyan-300 font-bold">{coreVal}%</span>
               </div>
@@ -842,7 +842,7 @@ export const RealTimeMonitor: React.FC = () => {
               onClick={refreshProcessList}
               disabled={isRefreshingProcesses}
               title="Relee solo la lista de procesos, sin repetir el escaneo completo de hardware"
-              className="flex items-center gap-1 shrink-0 px-2 py-0.5 min-h-[28px] text-[11px] font-bold bg-[#000066] text-cyan-200 border border-cyan-400 hover:text-white hover:bg-[#000088] disabled:opacity-60 disabled:cursor-wait cursor-pointer"
+              className="flex items-center gap-1 shrink-0 px-2 py-0.5 min-h-[28px] text-[11px] font-bold bg-[var(--panel-btn)] text-cyan-200 border border-cyan-400 hover:text-white hover:bg-[var(--panel-btn-hover)] disabled:opacity-60 disabled:cursor-wait cursor-pointer"
             >
               <RefreshCw className={`w-3 h-3 ${isRefreshingProcesses ? 'animate-spin' : ''}`} />
               {isRefreshingProcesses ? 'LEYENDO…' : 'RE-LEER PROCESOS'}
@@ -854,7 +854,7 @@ export const RealTimeMonitor: React.FC = () => {
                 placeholder="Buscar PID o proceso..."
                 value={searchProcess}
                 onChange={(e) => setSearchProcess(e.target.value)}
-                className="w-full bg-[#000066] border border-cyan-400 pl-7 pr-2 py-0.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
+                className="w-full bg-[var(--panel-btn)] border border-cyan-400 pl-7 pr-2 py-0.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
               />
             </div>
           </div>
@@ -865,7 +865,7 @@ export const RealTimeMonitor: React.FC = () => {
           {/* Desktop Table */}
           <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">
-              <thead className="bg-[#00aaaa] text-black font-bold text-[11px]">
+              <thead className="bg-[var(--table-head)] text-black font-bold text-[11px]">
                 <tr>
                   <th className="py-2 px-3">PROCESO / EJECUTABLE</th>
                   <th className="py-2 px-2">PID</th>
@@ -875,7 +875,7 @@ export const RealTimeMonitor: React.FC = () => {
                   <th className="py-2 px-3 text-center">ACCIÓN</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-cyan-500/20 bg-[#000066]">
+              <tbody className="divide-y divide-cyan-500/20 bg-[var(--panel-btn)]">
                 {filteredProcesses.map((proc) => {
                   return (
                     <tr key={proc.pid} className="hover:bg-cyan-900/40">
@@ -906,7 +906,7 @@ export const RealTimeMonitor: React.FC = () => {
           </div>
 
           {/* Mobile Card-Based Process List */}
-          <div className="sm:hidden divide-y divide-cyan-500/30 bg-[#000066]">
+          <div className="sm:hidden divide-y divide-cyan-500/30 bg-[var(--panel-btn)]">
             {filteredProcesses.map((proc) => (
               <div key={proc.pid} className="p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -929,7 +929,7 @@ export const RealTimeMonitor: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1 text-[10px] bg-[#000040] p-1.5 border border-cyan-600/40 text-center">
+                <div className="grid grid-cols-3 gap-1 text-[10px] bg-[var(--panel-deep)] p-1.5 border border-cyan-600/40 text-center">
                   <div>
                     <span className="text-slate-400 block">CPU</span>
                     <span className="text-cyan-300 font-bold tabular-nums">{formatProcessValue(proc.cpuPercentage, '%')}</span>

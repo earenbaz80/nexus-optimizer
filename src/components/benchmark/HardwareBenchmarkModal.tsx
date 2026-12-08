@@ -267,7 +267,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/80 backdrop-blur-sm font-mono select-none">
-      <div ref={modalRef} className="w-full max-w-2xl bg-[#000040] border-2 border-yellow-400 p-2 shadow-[0_0_30px_rgba(255,255,85,0.4)] flex flex-col max-h-[88vh]">
+      <div ref={modalRef} className="w-full max-w-2xl bg-[var(--panel-deep)] border-2 border-yellow-400 p-2 shadow-[0_0_30px_rgba(255,255,85,0.4)] flex flex-col max-h-[88vh]">
         {/* Header Ribbon */}
         <div className="bg-yellow-300 text-black px-2 py-1 font-bold text-xs flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
@@ -276,7 +276,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
           </div>
           <button
             onClick={onClose}
-            className="bg-black text-yellow-300 min-h-[32px] min-w-[32px] flex items-center justify-center p-0.5 border border-yellow-300 cursor-pointer active:scale-95"
+            className="bg-[var(--chrome)] text-yellow-300 min-h-[32px] min-w-[32px] flex items-center justify-center p-0.5 border border-yellow-300 cursor-pointer active:scale-95"
             aria-label={t('hwBenchCloseAria')}
           >
             <X className="w-4 h-4" />
@@ -319,7 +319,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
               <DosProgressBar value={progress} totalBlocks={20} color="yellow" size="md" showPercentage={false} />
 
               {/* WebGL Canvas viewport */}
-              <div className="w-full h-36 bg-black border border-cyan-400 relative overflow-hidden flex items-center justify-center">
+              <div className="w-full h-36 bg-[var(--chrome)] border border-cyan-400 relative overflow-hidden flex items-center justify-center">
                 <canvas ref={canvasRef} width={400} height={140} className="w-full h-full object-cover" />
                 <span className="absolute bottom-1 right-2 text-[10px] text-cyan-300 bg-black/80 px-1 border border-cyan-500">
                   GPU WebGL Active Viewport
@@ -330,7 +330,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
 
           {stage === 'completed' && (
             <div className="space-y-3 py-1">
-              <div className="bg-[#332200] border-2 border-yellow-400 p-3 text-center space-y-1">
+              <div className="bg-[var(--warn-surface)] border-2 border-yellow-400 p-3 text-center space-y-1">
                 <span className="text-xs text-yellow-300 font-bold block uppercase crt-glow-yellow">{t('hwBenchGlobalScore')}</span>
                 <span className="text-3xl font-extrabold text-white font-mono">
                   {totalScore !== null ? `${totalScore} PTS` : t('measurementUnavailable')}
@@ -341,7 +341,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-xs text-center">
-                <div className="border border-cyan-500 bg-[#000080] p-2">
+                <div className="border border-cyan-500 bg-[var(--panel-bar)] p-2">
                   <span className="text-slate-300 text-[10px] block">{t('hwBenchGpuLabel')}</span>
                   <span className="text-cyan-300 font-bold text-sm block">
                     {gpuFps !== null ? `${gpuFps} FPS` : t('measurementUnavailable')}
@@ -350,14 +350,14 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
                     {gpuScore !== null ? `${gpuScore} pts` : t('measurementUnavailable')}
                   </span>
                 </div>
-                <div className="border border-cyan-500 bg-[#000080] p-2">
+                <div className="border border-cyan-500 bg-[var(--panel-bar)] p-2">
                   <span className="text-slate-300 text-[10px] block">{t('hwBenchCpuLabel')}</span>
                   <span className="text-yellow-300 font-bold text-sm block">
                     {cpuIpcScore !== null ? `${cpuIpcScore} FLOPS` : t('measurementUnavailable')}
                   </span>
                   <span className="text-slate-400 text-[10px]">{t('hwBenchMultiCore')}</span>
                 </div>
-                <div className="border border-cyan-500 bg-[#000080] p-2">
+                <div className="border border-cyan-500 bg-[var(--panel-bar)] p-2">
                   <span className="text-slate-300 text-[10px] block">{t('hwBenchRamLabel')}</span>
                   <span className="text-emerald-300 font-bold text-sm block">
                     {ramSpeedMb !== null ? `${ramSpeedMb} MB/s` : t('measurementUnavailable')}
@@ -369,7 +369,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
               <div className="flex justify-center items-center gap-2 pt-1 flex-wrap">
                 <button
                   onClick={runFullBenchmark}
-                  className="px-4 py-2 bg-[#000080] border border-cyan-400 text-cyan-300 font-bold text-xs hover:bg-cyan-900 cursor-pointer flex items-center gap-1.5 active:scale-95"
+                  className="px-4 py-2 bg-[var(--panel-bar)] border border-cyan-400 text-cyan-300 font-bold text-xs hover:bg-cyan-900 cursor-pointer flex items-center gap-1.5 active:scale-95"
                   aria-label={t('hwBenchRepeatBtn')}
                 >
                   <RefreshCw className="w-3.5 h-3.5" />

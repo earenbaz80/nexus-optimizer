@@ -71,7 +71,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
       {/* Android & Mobile Chrome / Browser Installation Guide Modal */}
       {showAndroidGuide && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm font-mono text-xs select-none">
-          <div className="w-full max-w-md bg-[#000055] border-2 border-yellow-300 p-4 sm:p-5 text-cyan-300 space-y-4 shadow-[0_0_30px_rgba(255,255,0,0.4)] animate-in fade-in zoom-in-95 duration-150">
+          <div className="w-full max-w-md bg-[var(--panel-btn)] border-2 border-yellow-300 p-4 sm:p-5 text-cyan-300 space-y-4 shadow-[0_0_30px_rgba(255,255,0,0.4)] animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
             <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/40 pb-2">
               <span className="flex items-center gap-2 text-sm">
@@ -98,7 +98,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
                     await install();
                     setShowAndroidGuide(false);
                   }}
-                  className="w-full py-2 bg-black text-yellow-300 hover:bg-cyan-950 font-extrabold text-xs flex items-center justify-center gap-2 border border-yellow-300 cursor-pointer active:scale-95 transition-transform"
+                  className="w-full py-2 bg-[var(--chrome)] text-yellow-300 hover:bg-cyan-950 font-extrabold text-xs flex items-center justify-center gap-2 border border-yellow-300 cursor-pointer active:scale-95 transition-transform"
                 >
                   <Download className="w-4 h-4" />
                   <span>{t('pwaClickToInstall')}</span>
@@ -112,7 +112,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
                 <span>{t('pwaInstructionsAnyBrowser')}</span>
               </div>
 
-              <div className="bg-[#000080] p-2.5 border border-cyan-400/60 space-y-2">
+              <div className="bg-[var(--panel-bar)] p-2.5 border border-cyan-400/60 space-y-2">
                 <div className="flex items-start gap-2">
                   <span className="bg-yellow-300 text-black font-extrabold px-1.5 py-0.2 shrink-0">1</span>
                   <div>
@@ -173,7 +173,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
               )}
               <button
                 onClick={() => setShowAndroidGuide(false)}
-                className={`py-1.5 px-3 bg-black text-cyan-300 font-bold border border-cyan-400 hover:text-white text-xs ${!isInstallable ? 'w-full' : ''}`}
+                className={`py-1.5 px-3 bg-[var(--chrome)] text-cyan-300 font-bold border border-cyan-400 hover:text-white text-xs ${!isInstallable ? 'w-full' : ''}`}
               >
                 {t('pwaCloseBracket')}
               </button>
@@ -185,7 +185,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
       {/* iOS Installation Guide Modal */}
       {showIOSGuide && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-mono text-xs select-none">
-          <div className="w-full max-w-sm bg-[#000055] border-2 border-yellow-300 p-4 text-cyan-300 space-y-3 shadow-[0_0_20px_rgba(255,255,0,0.4)]">
+          <div className="w-full max-w-sm bg-[var(--panel-btn)] border-2 border-yellow-300 p-4 text-cyan-300 space-y-3 shadow-[0_0_20px_rgba(255,255,0,0.4)]">
             <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-1">
               <span className="flex items-center gap-1.5"><Smartphone className="w-4 h-4" /> {t('pwaIosTitle')}</span>
               <button onClick={() => setShowIOSGuide(false)} className="hover:text-white"><X className="w-4 h-4" /></button>
@@ -232,7 +232,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
   if (variant === 'card') {
     return (
       <>
-        <div className={`p-3 bg-[#000080] border-2 border-yellow-300 text-white text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_15px_rgba(255,255,0,0.25)] ${className}`}>
+        <div className={`p-3 bg-[var(--panel-bar)] border-2 border-yellow-300 text-white text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_15px_rgba(255,255,0,0.25)] ${className}`}>
           <div className="flex items-start gap-2.5">
             <Smartphone className="w-5 h-5 text-yellow-300 shrink-0 mt-0.5" />
             <div>

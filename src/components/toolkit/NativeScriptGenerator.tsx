@@ -449,7 +449,7 @@ echo ">>> Sistema optimizado con exito."
           <div className="flex items-center gap-2">
             <button
               onClick={handleCopy}
-              className="px-3 py-1.5 bg-[#000080] border border-cyan-400 text-cyan-300 hover:bg-cyan-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+              className="px-3 py-1.5 bg-[var(--panel-bar)] border border-cyan-400 text-cyan-300 hover:bg-cyan-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? '¡Copiado!' : t('copyScript')}</span>
@@ -467,7 +467,7 @@ echo ">>> Sistema optimizado con exito."
       </LiquidGlassCard>
 
       {/* Script Format Tabs */}
-      <div className="flex items-center gap-1 bg-[#000080] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
+      <div className="flex items-center gap-1 bg-[var(--panel-bar)] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
         <button
           onClick={() => { setActiveScript('custom'); if (soundBeepEnabled) soundEffects.navClick(); }}
           className={`px-3 py-1.5 font-bold cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
@@ -514,7 +514,7 @@ echo ">>> Sistema optimizado con exito."
               <span className="text-xs font-bold text-yellow-300">
                 1. SELECCIONA LOS MÓDULOS DE KERNEL:
               </span>
-              <span className="text-[11px] text-cyan-300 bg-black px-1.5 py-0.2 border border-cyan-500">
+              <span className="text-[11px] text-cyan-300 bg-[var(--chrome)] px-1.5 py-0.2 border border-cyan-500">
                 {selectedCount} {t('selectedTweaksCount')}
               </span>
             </div>
@@ -537,7 +537,7 @@ echo ">>> Sistema optimizado con exito."
               <div className="w-[1px] h-4 bg-cyan-500/40 mx-1" />
 
               {/* Format Switcher */}
-              <div className="flex items-center gap-1 bg-[#000040] border border-cyan-400 px-1 py-0.5 text-[10px]">
+              <div className="flex items-center gap-1 bg-[var(--panel-deep)] border border-cyan-400 px-1 py-0.5 text-[10px]">
                 <span className="text-slate-400">{t('scriptFormatLabel')}:</span>
                 {(['powershell', 'batch', 'bash'] as const).map(fmt => (
                   <button
@@ -564,7 +564,7 @@ echo ">>> Sistema optimizado con exito."
                   onClick={() => toggleTweak(tweak.id)}
                   className={`p-2 border cursor-pointer select-none transition-all flex items-start gap-2 ${
                     isChecked
-                      ? 'bg-[#000080] border-cyan-400 text-white'
+                      ? 'bg-[var(--panel-bar)] border-cyan-400 text-white'
                       : 'bg-black/30 border-cyan-500/20 text-slate-400 hover:border-cyan-500/50'
                   }`}
                 >
@@ -592,7 +592,7 @@ echo ">>> Sistema optimizado con exito."
 
       {/* Code Viewer Preview */}
       <LiquidGlassCard className="p-0 overflow-hidden">
-        <div className="bg-[#000030] px-3 py-1.5 flex items-center justify-between border-b border-cyan-500/40 text-xs font-bold text-yellow-300">
+        <div className="bg-[var(--panel-softest)] px-3 py-1.5 flex items-center justify-between border-b border-cyan-500/40 text-xs font-bold text-yellow-300">
           <div className="flex items-center gap-2 truncate">
             <FileCode className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
             <span className="truncate">{currentFilename}</span>
@@ -602,7 +602,7 @@ echo ">>> Sistema optimizado con exito."
           </span>
         </div>
 
-        <pre className="p-3 bg-[#000022] text-cyan-200 text-[11px] font-mono overflow-x-auto max-h-72 leading-relaxed selection:bg-cyan-500 selection:text-black">
+        <pre className="p-3 bg-[var(--panel-softest)] text-cyan-200 text-[11px] font-mono overflow-x-auto max-h-72 leading-relaxed selection:bg-cyan-500 selection:text-black">
           <code>{currentDisplayContent}</code>
         </pre>
       </LiquidGlassCard>

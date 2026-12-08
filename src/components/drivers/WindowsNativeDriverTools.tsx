@@ -120,7 +120,7 @@ lsmod | head -n 25
           <div>
             <h4 className="text-xs font-bold text-white uppercase flex items-center gap-2">
               <span>{t('nativeHardwareScanCommands')}</span>
-              <span className="text-[10px] text-yellow-300 bg-[#000055] px-1 border border-yellow-400">
+              <span className="text-[10px] text-yellow-300 bg-[var(--panel-btn)] px-1 border border-yellow-400">
                 100% Real OS Execution
               </span>
             </h4>
@@ -134,7 +134,7 @@ lsmod | head -n 25
           <button
             onClick={() => setActiveToolTab('powershell')}
             className={`px-2 py-0.5 border cursor-pointer ${
-              activeToolTab === 'powershell' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[#000044] text-slate-300 border-cyan-800 hover:border-cyan-400'
+              activeToolTab === 'powershell' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[var(--panel-sunken)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
           >
             🪟 PowerShell (Admin)
@@ -142,7 +142,7 @@ lsmod | head -n 25
           <button
             onClick={() => setActiveToolTab('winget')}
             className={`px-2 py-0.5 border cursor-pointer flex items-center gap-1 ${
-              activeToolTab === 'winget' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[#000044] text-slate-300 border-cyan-800 hover:border-cyan-400'
+              activeToolTab === 'winget' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[var(--panel-sunken)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
             aria-label="Actualizador de software winget"
           >
@@ -152,7 +152,7 @@ lsmod | head -n 25
           <button
             onClick={() => setActiveToolTab('cmd')}
             className={`px-2 py-0.5 border cursor-pointer flex items-center gap-1 ${
-              activeToolTab === 'cmd' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[#000044] text-slate-300 border-cyan-800 hover:border-cyan-400'
+              activeToolTab === 'cmd' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[var(--panel-sunken)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
             aria-label="Símbolo del sistema CMD (.bat)"
           >
@@ -162,7 +162,7 @@ lsmod | head -n 25
           <button
             onClick={() => setActiveToolTab('linux')}
             className={`px-2 py-0.5 border cursor-pointer flex items-center gap-1 ${
-              activeToolTab === 'linux' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[#000044] text-slate-300 border-cyan-800 hover:border-cyan-400'
+              activeToolTab === 'linux' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[var(--panel-sunken)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
             aria-label="Terminal Bash Linux"
           >
@@ -198,7 +198,7 @@ lsmod | head -n 25
                 </button>
               </div>
             </div>
-            <pre className="p-2 bg-[#000022] text-cyan-300 border border-cyan-900 text-[10px] leading-relaxed overflow-x-auto select-all max-h-36">
+            <pre className="p-2 bg-[var(--panel-softest)] text-cyan-300 border border-cyan-900 text-[10px] leading-relaxed overflow-x-auto select-all max-h-36">
               {powershellDriverScan}
             </pre>
           </div>
@@ -219,7 +219,7 @@ lsmod | head -n 25
                 <span>{copiedKey === 'winget-all' ? t('copiedLabel') : t('copyCommandLabel')}</span>
               </button>
             </div>
-            <pre className="p-2 bg-[#000022] text-yellow-300 border border-cyan-900 text-[10px] leading-relaxed overflow-x-auto select-all max-h-36">
+            <pre className="p-2 bg-[var(--panel-softest)] text-yellow-300 border border-cyan-900 text-[10px] leading-relaxed overflow-x-auto select-all max-h-36">
               {wingetScript}
             </pre>
           </div>
@@ -239,7 +239,7 @@ lsmod | head -n 25
                 <span>{t('downloadBat')}</span>
               </button>
             </div>
-            <pre className="p-2 bg-[#000022] text-cyan-300 border border-cyan-900 text-[10px] leading-relaxed overflow-x-auto select-all max-h-36">
+            <pre className="p-2 bg-[var(--panel-softest)] text-cyan-300 border border-cyan-900 text-[10px] leading-relaxed overflow-x-auto select-all max-h-36">
               {cmdDriverQuery}
             </pre>
           </div>
@@ -270,7 +270,7 @@ lsmod | head -n 25
                 </button>
               </div>
             </div>
-            <pre className="p-2 bg-[#000022] text-emerald-300 border border-cyan-900 text-[10px] leading-relaxed overflow-x-auto select-all max-h-36">
+            <pre className="p-2 bg-[var(--panel-softest)] text-emerald-300 border border-cyan-900 text-[10px] leading-relaxed overflow-x-auto select-all max-h-36">
               {linuxTerminalCommands}
             </pre>
           </div>

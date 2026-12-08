@@ -196,16 +196,16 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div ref={modalRef} className="w-full max-w-2xl bg-[#000040] border-2 border-cyan-400 text-cyan-300 font-mono shadow-[0_0_25px_rgba(0,255,255,0.4)]">
+      <div ref={modalRef} className="w-full max-w-2xl bg-[var(--panel-deep)] border-2 border-cyan-400 text-cyan-300 font-mono shadow-[0_0_25px_rgba(0,255,255,0.4)]">
         {/* Header */}
-        <div className="bg-[#00aaaa] text-black px-3 py-1.5 flex items-center justify-between font-bold text-xs border-b border-cyan-300">
+        <div className="bg-[var(--table-head)] text-black px-3 py-1.5 flex items-center justify-between font-bold text-xs border-b border-cyan-300">
           <div className="flex items-center gap-2">
             <Wifi className="w-4 h-4 text-black" />
             <span>{t('networkQualityTitle')}</span>
           </div>
           <button
             onClick={onClose}
-            className="hover:bg-black hover:text-cyan-300 p-0.5 border border-black cursor-pointer"
+            className="hover:bg-[var(--chrome)] hover:text-cyan-300 p-0.5 border border-black cursor-pointer"
             aria-label="Cerrar modal"
           >
             <X className="w-4 h-4" />
@@ -221,7 +221,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
                 ref={canvasRef}
                 width={560}
                 height={100}
-                className="w-full h-24 border border-cyan-500/50 bg-[#000028] rounded-none"
+                className="w-full h-24 border border-cyan-500/50 bg-[var(--panel-softest)] rounded-none"
               />
               <div className="flex justify-between text-[11px] text-slate-300">
                 <span>Tipo Conexión: <strong className="text-yellow-300">{realReport?.hardware?.connectionTypeDetected ? realReport.hardware.connectionType : t('measurementUnavailable')}</strong></span>
@@ -269,7 +269,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
           </LiquidGlassCard>
 
           {/* Bufferbloat Grade Card */}
-          <div className="border border-cyan-500/50 bg-[#000077] p-2.5 flex items-center justify-between gap-3 flex-wrap">
+          <div className="border border-cyan-500/50 bg-[var(--panel-btn-hover)] p-2.5 flex items-center justify-between gap-3 flex-wrap">
             <div className="space-y-0.5">
               <span className="text-xs font-bold text-yellow-300 flex items-center gap-1.5">
                 <Award className="w-4 h-4 text-yellow-300" />
@@ -302,7 +302,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
 
           {/* Results Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
+            <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('pingIdle')}</span>
               <span className="text-xl font-bold text-yellow-300 block">
                 {idlePingMs !== null ? `${idlePingMs} ms` : '----'}
@@ -312,7 +312,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
               </span>
             </div>
 
-            <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
+            <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('pingLoaded')}</span>
               <span className="text-xl font-bold text-cyan-300 block">
                 {loadedPingMs !== null ? `${loadedPingMs} ms` : '----'}
@@ -322,7 +322,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
               </span>
             </div>
 
-            <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
+            <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">JITTER / VARIACIÓN</span>
               <span className="text-xl font-bold text-emerald-300 block">
                 {jitterMs !== null ? `±${jitterMs} ms` : '----'}
@@ -332,7 +332,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
               </span>
             </div>
 
-            <div className="border border-cyan-500/50 bg-[#000080] p-2 space-y-1 text-center">
+            <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('packetLoss')}</span>
               <span className="text-xl font-bold text-white block">
                 {packetLossPct}%
@@ -344,7 +344,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
           </div>
 
           {/* MTU & Low-Latency Tuning Advice */}
-          <div className="bg-[#000028] border border-cyan-500/40 p-2 text-[11px] text-slate-300 space-y-1">
+          <div className="bg-[var(--panel-softest)] border border-cyan-500/40 p-2 text-[11px] text-slate-300 space-y-1">
             <span className="text-xs font-bold text-yellow-300 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
               <span>{t('mtuStatus')}:</span>
@@ -356,10 +356,10 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
         </div>
 
         {/* Footer */}
-        <div className="p-3 bg-[#000030] border-t border-cyan-500/50 flex justify-end">
+        <div className="p-3 bg-[var(--panel-softest)] border-t border-cyan-500/50 flex justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-1.5 bg-black text-cyan-300 border border-cyan-300 hover:bg-cyan-950 text-xs font-bold cursor-pointer"
+            className="px-4 py-1.5 bg-[var(--chrome)] text-cyan-300 border border-cyan-300 hover:bg-cyan-950 text-xs font-bold cursor-pointer"
           >
             [ CERRAR ]
           </button>

@@ -75,10 +75,9 @@ export const SidebarNav: React.FC = () => {
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(readOpenGroups);
 
-  // Un controlador no trae estado de actualización: el badge cuenta solo software.
-  const totalOutdated = software.filter((s) => s.status === 'outdated').length;
+  // Ni drivers ni software traen estado de actualización: no hay badge de
+  // "actualizaciones pendientes" que sostener.
   const unfixedRegistry = registryItems.filter((r) => !r.isFixed).length;
-  const highImpactStartup = startupItems.filter((s) => s.impact === 'High' && s.enabled && !s.isDelayed).length;
   const bloatwareCount = installedApps.filter((a) => a.isBloatware).length;
 
   // Same provenance rule as the header, the dashboard and the exported report:
@@ -93,10 +92,10 @@ export const SidebarNav: React.FC = () => {
 
   const navEntries: NavEntry[] = [
     { id: 'dashboard', labelKey: 'navDashboard', hotkey: 'F1', icon: LayoutDashboard },
-    { id: 'drivers', labelKey: 'navDrivers', hotkey: 'F2', icon: Cpu, count: totalOutdated > 0 ? totalOutdated : undefined, countColor: 'bg-yellow-400 text-black' },
+    { id: 'drivers', labelKey: 'navDrivers', hotkey: 'F2', icon: Cpu },
     { id: 'registry', labelKey: 'navRegistry', hotkey: 'F3', icon: Database, count: unfixedRegistry > 0 ? unfixedRegistry : undefined, countColor: 'bg-cyan-400 text-black' },
     { id: 'monitor', labelKey: 'navMonitor', hotkey: 'F4', icon: Activity },
-    { id: 'startup', labelKey: 'navStartup', hotkey: 'F5', icon: Rocket, count: highImpactStartup > 0 ? highImpactStartup : undefined, countColor: 'bg-rose-500 text-white' },
+    { id: 'startup', labelKey: 'navStartup', hotkey: 'F5', icon: Rocket },
     { id: 'uninstaller', labelKey: 'navUninstaller', hotkey: 'F6', icon: Trash2, count: bloatwareCount > 0 ? bloatwareCount : undefined, countColor: 'bg-yellow-400 text-black' },
     { id: 'toolkit', labelKey: 'navToolkit', hotkey: 'F7', icon: Wrench },
     { id: 'tweaks', labelKey: 'navTweaks', hotkey: '', icon: Sparkles },
@@ -187,7 +186,7 @@ export const SidebarNav: React.FC = () => {
         } ${
           isActive
             ? 'bg-cyan-400 text-black font-extrabold border-white shadow-[0_0_12px_rgba(0,255,255,0.6)]'
-            : 'bg-[#000080] text-slate-100 hover:bg-cyan-950 hover:text-cyan-300 border-cyan-600/50'
+            : 'bg-[var(--panel-bar)] text-slate-100 hover:bg-cyan-950 hover:text-cyan-300 border-cyan-600/50'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -223,20 +222,20 @@ export const SidebarNav: React.FC = () => {
 
   return (
     <aside
-      className={`shrink-0 flex flex-col p-1.5 bg-[#000066] border-2 border-cyan-400 h-full select-none font-mono shadow-[0_0_15px_rgba(0,0,0,0.6)] transition-all duration-300 ease-in-out overflow-y-auto overflow-x-visible no-scrollbar ${
+      className={`shrink-0 flex flex-col p-1.5 bg-[var(--panel-btn)] border-2 border-cyan-400 h-full select-none font-mono shadow-[0_0_15px_rgba(0,0,0,0.6)] transition-all duration-300 ease-in-out overflow-y-auto overflow-x-visible no-scrollbar ${
         isSidebarCollapsed ? 'w-14 sm:w-16' : 'w-56 sm:w-60'
       }`}
     >
       <div className="flex flex-col justify-between min-h-full space-y-2">
         {/* Directory / Panel Header & Collapse Toggle */}
         <div className="space-y-1.5">
-          <div className="bg-[#00aaaa] text-black px-2 py-1 font-bold text-xs flex items-center justify-between border-b border-black">
+          <div className="bg-[var(--table-head)] text-black px-2 py-1 font-bold text-xs flex items-center justify-between border-b border-black">
             {!isSidebarCollapsed ? (
               <>
                 <span className="font-extrabold text-[12px] truncate">{isWindows ? 'C:\\SYS\\*' : '/sys/*'}</span>
                 <button
                   onClick={toggleSidebarCollapse}
-                  className="hover:bg-black hover:text-cyan-300 p-0.5 border border-black cursor-pointer header-btn-lift flex items-center justify-center shrink-0 ml-1"
+                  className="hover:bg-[var(--chrome)] hover:text-cyan-300 p-0.5 border border-black cursor-pointer header-btn-lift flex items-center justify-center shrink-0 ml-1"
                   title={t('title_collapse_sidebar')}
                   aria-label="Plegar panel lateral"
                 >
@@ -246,7 +245,7 @@ export const SidebarNav: React.FC = () => {
             ) : (
               <button
                 onClick={toggleSidebarCollapse}
-                className="w-full flex items-center justify-center hover:bg-black hover:text-cyan-300 p-0.5 border border-black cursor-pointer header-btn-lift"
+                className="w-full flex items-center justify-center hover:bg-[var(--chrome)] hover:text-cyan-300 p-0.5 border border-black cursor-pointer header-btn-lift"
                 title={t('title_expand_sidebar')}
                 aria-label="Desplegar panel lateral"
               >
@@ -272,7 +271,7 @@ export const SidebarNav: React.FC = () => {
                         onClick={() => toggleGroup(group.id)}
                         aria-expanded={isOpen}
                         aria-controls={`nav-group-${group.id}`}
-                        className="w-full flex items-center justify-between gap-1 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-yellow-300 bg-[#000040] border border-cyan-700/60 hover:border-cyan-400 hover:text-white cursor-pointer"
+                        className="w-full flex items-center justify-between gap-1 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-yellow-300 bg-[var(--panel-deep)] border border-cyan-700/60 hover:border-cyan-400 hover:text-white cursor-pointer"
                         title={isOpen ? `Plegar ${t(group.labelKey)}` : `Desplegar ${t(group.labelKey)}`}
                       >
                         <span className="truncate">{t(group.labelKey)}</span>
@@ -303,7 +302,7 @@ export const SidebarNav: React.FC = () => {
 
         {/* Desktop Health Score Box */}
         {!isSidebarCollapsed ? (
-          <div className="border-2 border-cyan-400 bg-[#000080] p-2 space-y-1.5 sidebar-btn-lift cursor-pointer" onClick={() => setActiveTab('dashboard')}>
+          <div className="border-2 border-cyan-400 bg-[var(--panel-bar)] p-2 space-y-1.5 sidebar-btn-lift cursor-pointer" onClick={() => setActiveTab('dashboard')}>
             <div className="text-[12px] font-bold text-yellow-300 flex items-center justify-between border-b border-cyan-500/30 pb-0.5 font-chakra">
               <span>{t('healthLevel')}</span>
               <span className="text-cyan-300 font-extrabold font-orbitron tracking-wider text-xs">
@@ -351,7 +350,7 @@ export const SidebarNav: React.FC = () => {
           </div>
         ) : (
           <div
-            className="border-2 border-cyan-400 bg-[#000080] p-1 flex flex-col items-center justify-center cursor-pointer hover:bg-cyan-950 transition-colors sidebar-collapsed-btn-lift"
+            className="border-2 border-cyan-400 bg-[var(--panel-bar)] p-1 flex flex-col items-center justify-center cursor-pointer hover:bg-cyan-950 transition-colors sidebar-collapsed-btn-lift"
             onClick={() => setActiveTab('dashboard')}
             title={`${t('healthLevel')}: ${formatMeasurement(healthReading, (health) => `${health.score}%`, t('measurementUnavailable'))} · ${formatMeasurement(
               healthReading,

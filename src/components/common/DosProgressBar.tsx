@@ -68,7 +68,7 @@ export const DosProgressBar: React.FC<DosProgressBarProps> = ({
       {label && <span className="text-slate-200 shrink-0 font-bold">{label}</span>}
 
       {/* Main Stretched Long Progress Bar */}
-      <div className={`w-full flex-1 relative flex items-center justify-between bg-[#000040] ${barPadding} border-2 ${barBorder} overflow-hidden shadow-[inset_0_0_10px_rgba(0,0,0,0.8)]`}>
+      <div className={`w-full flex-1 relative flex items-center justify-between bg-[var(--panel-deep)] ${barPadding} border-2 ${barBorder} overflow-hidden shadow-[inset_0_0_10px_rgba(0,0,0,0.8)]`}>
         {/* Underlay Smooth Fluid Fill */}
         <div
           className={`absolute top-0 left-0 bottom-0 ${fillBg} transition-all duration-200 ease-out`}

@@ -102,7 +102,7 @@ export const AppInstallerPanel: React.FC = () => {
           placeholder="Filtrar apps..."
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          className="w-full bg-[#000044] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 mb-3"
+          className="w-full bg-[var(--panel-sunken)] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 mb-3"
         />
         {selected.size > 0 && (
           <button
@@ -121,7 +121,7 @@ export const AppInstallerPanel: React.FC = () => {
               <h3 className="text-sm font-bold text-cyan-300 mb-2">{cat}</h3>
               <div className="space-y-1">
                 {catApps.map((app) => (
-                  <div key={app.id} className="flex items-center justify-between p-2 bg-[#000044] border border-cyan-800 text-xs">
+                  <div key={app.id} className="flex items-center justify-between p-2 bg-[var(--panel-sunken)] border border-cyan-800 text-xs">
                     <input
                       type="checkbox"
                       checked={selected.has(app.id)}

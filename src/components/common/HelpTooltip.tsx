@@ -41,7 +41,7 @@ export const HelpTooltip: React.FC<HelpTooltipProps> = ({
 
       {isVisible && (
         <div 
-          className={`absolute z-50 w-64 p-2.5 bg-[#000080] border-2 border-yellow-300 text-white text-xs font-mono shadow-[0_0_20px_rgba(0,0,0,0.9)] pointer-events-none transition-all duration-150 ${positionClasses}`}
+          className={`absolute z-50 w-64 p-2.5 bg-[var(--panel-bar)] border-2 border-yellow-300 text-white text-xs font-mono shadow-[0_0_20px_rgba(0,0,0,0.9)] pointer-events-none transition-all duration-150 ${positionClasses}`}
         >
           {title && (
             <div className="font-bold text-yellow-300 border-b border-cyan-500/50 pb-1 mb-1 uppercase flex items-center gap-1.5">

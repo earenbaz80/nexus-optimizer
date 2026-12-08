@@ -47,7 +47,7 @@ export const MemoryPanel: React.FC = () => {
       subtitle="Lecturas del host vía /api/system/processes"
       contentClassName="pt-2"
     >
-      <div className="border border-cyan-500/50 bg-[#000033]">
+      <div className="border border-cyan-500/50 bg-[var(--panel-soft)]">
         {top.length === 0 ? (
           <p className="p-3 text-[11px] text-slate-300">
             Todavía no hay lecturas de procesos del host. El monitor las refresca cada 5 segundos.
@@ -78,7 +78,7 @@ export const MemoryPanel: React.FC = () => {
                       </button>
                     </div>
                   </div>
-                  <div className="h-1.5 bg-black border border-cyan-800/60">
+                  <div className="h-1.5 bg-[var(--chrome)] border border-cyan-800/60">
                     <div
                       className="h-full bg-yellow-400"
                       style={{ width: share === null ? '0%' : `${Math.min(100, Math.max(2, share))}%` }}
@@ -108,7 +108,7 @@ export const MemoryPanel: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="memory-kill-title"
-            className="w-full max-w-md border-2 border-rose-400 bg-black p-4 space-y-3 font-mono shadow-[0_0_25px_rgba(244,63,94,0.4)]"
+            className="w-full max-w-md border-2 border-rose-400 bg-[var(--chrome)] p-4 space-y-3 font-mono shadow-[0_0_25px_rgba(244,63,94,0.4)]"
           >
             <div className="flex items-center justify-between gap-2 border-b border-rose-500/50 pb-2">
               <h3 id="memory-kill-title" className="text-sm font-bold text-rose-300 uppercase tracking-wide flex items-center gap-2">

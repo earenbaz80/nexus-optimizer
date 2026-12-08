@@ -35,7 +35,7 @@ export const AppUninstaller: React.FC = () => {
   const filteredApps = installedApps.filter((app) => {
     let matchesCategory = true;
     if (selectedCategory === 'bloatware') matchesCategory = app.isBloatware;
-    if (selectedCategory === 'large') matchesCategory = app.sizeMb > 1000;
+    if (selectedCategory === 'large') matchesCategory = (app.sizeMb ?? 0) > 1000;
     if (selectedCategory === 'rarely') matchesCategory = app.frequency === 'Rarely' || app.frequency === 'Never';
 
     const matchesSearch =
@@ -88,7 +88,7 @@ export const AppUninstaller: React.FC = () => {
             <button
               onClick={handleRefreshInventory}
               disabled={isRefreshingInventory}
-              className="px-3 py-1.5 min-h-[36px] bg-[#000080] hover:bg-[#0000a0] text-cyan-200 font-extrabold text-xs flex items-center gap-1.5 border border-cyan-400 cursor-pointer active:scale-95 disabled:opacity-50"
+              className="px-3 py-1.5 min-h-[36px] bg-[var(--panel-bar)] hover:bg-[var(--panel-head)] text-cyan-200 font-extrabold text-xs flex items-center gap-1.5 border border-cyan-400 cursor-pointer active:scale-95 disabled:opacity-50"
               title="Releer la lista de programas instalados sin re-escanear el hardware"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingInventory ? 'animate-spin' : ''}`} />
@@ -126,7 +126,7 @@ export const AppUninstaller: React.FC = () => {
       >
       {/* Filter toolbar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5">
-        <div className="flex items-center bg-[#000080] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
+        <div className="flex items-center bg-[var(--panel-bar)] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
           <button
             onClick={() => setSelectedCategory('all')}
             className={`px-2.5 py-1 min-h-[34px] font-bold cursor-pointer whitespace-nowrap ${
@@ -160,7 +160,7 @@ export const AppUninstaller: React.FC = () => {
             placeholder={t('search_apps_placeholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#000066] border border-cyan-400 pl-8 pr-2 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
+            className="w-full bg-[var(--panel-btn)] border border-cyan-400 pl-8 pr-2 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
           />
         </div>
       </div>
@@ -205,7 +205,7 @@ export const AppUninstaller: React.FC = () => {
 
                     <div className="text-xs text-slate-300 flex items-center gap-2 flex-wrap">
                       <span>{app.version}</span>
-                      <span>· {app.sizeMb} MB</span>
+                      {app.sizeMb != null && <span>· {app.sizeMb} MB</span>}
                       <span>· {app.installDate}</span>
                       {app.frequency && (
                         <span className="text-cyan-300 font-semibold">· {app.frequency}</span>

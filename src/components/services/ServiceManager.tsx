@@ -71,7 +71,7 @@ export const ServiceManager: React.FC = () => {
             placeholder="Filtrar servicios..."
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="flex-1 bg-[#000044] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+            className="flex-1 bg-[var(--panel-sunken)] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
           />
           <button
             onClick={loadServices}
@@ -83,7 +83,7 @@ export const ServiceManager: React.FC = () => {
         </div>
         <div className="space-y-1 max-h-96 overflow-y-auto">
           {filtered.map((svc) => (
-            <div key={svc.Name} className="flex items-center justify-between p-2 bg-[#000044] border border-cyan-800 text-xs">
+            <div key={svc.Name} className="flex items-center justify-between p-2 bg-[var(--panel-sunken)] border border-cyan-800 text-xs">
               <div className="flex-1 min-w-0">
                 <div className="text-white font-bold truncate">{svc.DisplayName || svc.Name}</div>
                 <div className="text-slate-400 text-[10px] truncate">{svc.Name} — {svc.Status}</div>
@@ -91,7 +91,7 @@ export const ServiceManager: React.FC = () => {
               <select
                 value={svc.StartType}
                 onChange={(e) => setStartupType(svc.Name, e.target.value)}
-                className="bg-[#000044] border border-cyan-800 text-cyan-300 text-xs px-1 py-0.5 cursor-pointer"
+                className="bg-[var(--panel-sunken)] border border-cyan-800 text-cyan-300 text-xs px-1 py-0.5 cursor-pointer"
               >
                 <option value="Automatic">Automatic</option>
                 <option value="Manual">Manual</option>

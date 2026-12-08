@@ -95,8 +95,8 @@ const AppContent: React.FC = () => {
   // Initializing state: probing real hardware
   if (!hasCheckedSystem && isInspectingHardware) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#000033] text-cyan-300 font-mono p-4">
-        <div className="w-full max-w-lg border-2 border-cyan-400 bg-black p-4 space-y-3 shadow-[0_0_20px_rgba(0,255,255,0.4)]">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-soft)] text-cyan-300 font-mono p-4">
+        <div className="w-full max-w-lg border-2 border-cyan-400 bg-[var(--chrome)] p-4 space-y-3 shadow-[0_0_20px_rgba(0,255,255,0.4)]">
           <div className="flex items-center gap-2 border-b border-cyan-500 pb-2">
             <Cpu className="w-5 h-5 text-yellow-300 animate-spin" />
             <span className="font-bold text-sm text-yellow-300">NEXUS BIOS / POST TELEMETRY</span>
@@ -119,8 +119,8 @@ const AppContent: React.FC = () => {
   // 1. Restriction: Mobile or Tablet Devices Blocked
   if (!isDesktopEnvironment) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#000022] text-white font-mono p-6 selection:bg-rose-500">
-        <div className="max-w-xl w-full border-4 border-rose-500 bg-black p-6 space-y-4 shadow-[0_0_30px_rgba(244,63,94,0.5)]">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6 selection:bg-rose-500">
+        <div className="max-w-xl w-full border-4 border-rose-500 bg-[var(--chrome)] p-6 space-y-4 shadow-[0_0_30px_rgba(244,63,94,0.5)]">
           <div className="flex items-center gap-3 border-b-2 border-rose-500 pb-3">
             <ShieldAlert className="w-8 h-8 text-rose-500" />
             <div>
@@ -141,7 +141,7 @@ const AppContent: React.FC = () => {
               <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
               <span>{t('appMobileInterfaceDisabled')}</span>
             </p>
-            <div className="p-3 bg-[#110000] border border-rose-800 text-[11px] space-y-1">
+            <div className="p-3 bg-[var(--danger-surface)] border border-rose-800 text-[11px] space-y-1">
               <div>• {t('appMobileDeviceDetected')}: <span className="text-yellow-300">{realReport?.software.userAgent || navigator.userAgent}</span></div>
               <div>• {t('appMobileResolution')}: <span className="text-yellow-300">{window.innerWidth} x {window.innerHeight}</span></div>
               <div>• {t('appMobileAllowedEnvs')}: <span className="text-emerald-400 font-bold">{t('appMobileAllowedEnvsValue')}</span></div>
@@ -158,8 +158,8 @@ const AppContent: React.FC = () => {
   // 2. Restriction: Unsupported Operating System (Not Windows or Linux)
   if (!isSupportedOS) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#000022] text-white font-mono p-6">
-        <div className="max-w-xl w-full border-4 border-rose-600 bg-black p-6 space-y-4 shadow-[0_0_30px_rgba(225,29,72,0.5)]">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
+        <div className="max-w-xl w-full border-4 border-rose-600 bg-[var(--chrome)] p-6 space-y-4 shadow-[0_0_30px_rgba(225,29,72,0.5)]">
           <div className="flex items-center gap-3 border-b-2 border-rose-600 pb-3">
             <AlertTriangle className="w-8 h-8 text-rose-500" />
             <div>
@@ -180,7 +180,7 @@ const AppContent: React.FC = () => {
               <AlertTriangle className="w-4 h-4 text-yellow-300 shrink-0" />
               <span>{t('appOsStrictDirective')}</span>
             </p>
-            <div className="p-3 bg-[#110000] border border-rose-800 text-[11px] space-y-1">
+            <div className="p-3 bg-[var(--danger-surface)] border border-rose-800 text-[11px] space-y-1">
               <div>• {t('appOsDetected')}: <span className="text-rose-400 font-bold">{realReport?.software.osName || hostInfo?.platform || t('appOsNotCompatible')}</span></div>
               <div>• {t('appOsHostPlatform')}: <span className="text-slate-300">{hostInfo?.platform || t('appOsUnknown')}</span></div>
             </div>
@@ -196,8 +196,8 @@ const AppContent: React.FC = () => {
   // 3. Restriction: No Real Hardware Detected (Show Nothing / Empty Guard)
   if (!isRealHardwareDetected) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#000022] text-white font-mono p-6">
-        <div className="max-w-lg w-full border-2 border-yellow-400 bg-black p-5 space-y-3 shadow-[0_0_20px_rgba(234,179,8,0.4)]">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
+        <div className="max-w-lg w-full border-2 border-yellow-400 bg-[var(--chrome)] p-5 space-y-3 shadow-[0_0_20px_rgba(234,179,8,0.4)]">
           <div className="flex items-center gap-2 border-b border-yellow-500 pb-2">
             <Monitor className="w-6 h-6 text-yellow-400" />
             <h2 className="text-sm font-bold text-yellow-300 uppercase">
@@ -220,7 +220,7 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#000033] text-white font-mono overflow-hidden select-none">
+    <div className="h-screen w-screen flex flex-col bg-[var(--panel-soft)] text-white font-mono overflow-hidden select-none">
       {/* Top Header Navigation */}
       <Header />
       <PrivilegeNotice />
@@ -231,7 +231,7 @@ const AppContent: React.FC = () => {
         <SidebarNav />
 
         {/* Main Content Workspace */}
-        <main className="flex-1 p-1 sm:p-2 w-full overflow-y-auto min-w-0 h-full relative z-10 bg-[#000022] border-2 border-cyan-400/50">
+        <main className="flex-1 p-1 sm:p-2 w-full overflow-y-auto min-w-0 h-full relative z-10 bg-[var(--panel-softest)] border-2 border-cyan-400/50">
           <Suspense fallback={<div className="p-4 text-cyan-300 text-sm">{t('appLoadingModule')}</div>}>
             {activeTab === 'dashboard' && <SmartCareDashboard />}
             {activeTab === 'drivers' && <DriverSoftwareUpdater />}

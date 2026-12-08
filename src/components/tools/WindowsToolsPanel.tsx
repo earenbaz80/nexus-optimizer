@@ -136,7 +136,7 @@ export const WindowsToolsPanel: React.FC = () => {
                 if (t === 'features' && features.length === 0) loadFeatures();
               }}
               className={`px-3 py-1.5 text-xs font-bold border cursor-pointer ${
-                tab === t ? 'bg-cyan-400 text-black border-white' : 'bg-[#000044] text-slate-300 border-cyan-800 hover:border-cyan-400'
+                tab === t ? 'bg-cyan-400 text-black border-white' : 'bg-[var(--panel-sunken)] text-slate-300 border-cyan-800 hover:border-cyan-400'
               }`}
             >
               {t === 'dns' ? 'DNS' : t === 'appx' ? 'AppX' : 'Features'}
@@ -153,7 +153,7 @@ export const WindowsToolsPanel: React.FC = () => {
                   key={preset.id}
                   onClick={() => setDns(preset.primary, preset.secondary)}
                   disabled={dnsLoading}
-                  className="px-3 py-2 text-xs bg-[#000044] border border-cyan-800 text-cyan-300 hover:border-cyan-400 cursor-pointer disabled:opacity-50 text-left"
+                  className="px-3 py-2 text-xs bg-[var(--panel-sunken)] border border-cyan-800 text-cyan-300 hover:border-cyan-400 cursor-pointer disabled:opacity-50 text-left"
                 >
                   {preset.name}
                 </button>
@@ -168,7 +168,7 @@ export const WindowsToolsPanel: React.FC = () => {
             {appxLoading && <p className="text-xs text-slate-400">Cargando...</p>}
             <div className="space-y-1 max-h-60 overflow-y-auto">
               {appxList.map((app) => (
-                <div key={app.PackageFullName} className="flex items-center justify-between p-2 bg-[#000044] border border-cyan-800 text-xs">
+                <div key={app.PackageFullName} className="flex items-center justify-between p-2 bg-[var(--panel-sunken)] border border-cyan-800 text-xs">
                   <div className="flex-1 min-w-0">
                     <div className="text-white font-bold truncate">{app.Name}</div>
                     <div className="text-slate-400 text-[10px] truncate">{app.Version}</div>
@@ -192,12 +192,12 @@ export const WindowsToolsPanel: React.FC = () => {
               placeholder="Filtrar features..."
               value={featureFilter}
               onChange={(e) => setFeatureFilter(e.target.value)}
-              className="w-full bg-[#000044] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+              className="w-full bg-[var(--panel-sunken)] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
             />
             {featuresLoading && <p className="text-xs text-slate-400">Cargando...</p>}
             <div className="space-y-1 max-h-60 overflow-y-auto">
               {filteredFeatures.map((feat) => (
-                <div key={feat.FeatureName} className="flex items-center justify-between p-2 bg-[#000044] border border-cyan-800 text-xs">
+                <div key={feat.FeatureName} className="flex items-center justify-between p-2 bg-[var(--panel-sunken)] border border-cyan-800 text-xs">
                   <div className="flex-1 min-w-0">
                     <div className="text-white font-bold truncate">{feat.FeatureName}</div>
                     <div className="text-slate-400 text-[10px]">{feat.State}</div>

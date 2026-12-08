@@ -74,12 +74,12 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
   }, [id, open]);
 
   const shell = variant === 'card'
-    ? 'border border-cyan-500/60 bg-[#000033]/60'
+    ? 'border border-cyan-500/60 bg-[var(--panel-soft)]/60'
     : '';
 
   return (
     <section className={`${shell} ${className}`}>
-      <div className={`flex items-center justify-between gap-2 ${variant === 'card' ? 'bg-[#000080] border-b border-cyan-500/40' : 'bg-[#000080] border border-cyan-600/60'} px-2 py-1`}>
+      <div className={`flex items-center justify-between gap-2 ${variant === 'card' ? 'bg-[var(--panel-bar)] border-b border-cyan-500/40' : 'bg-[var(--panel-bar)] border border-cyan-600/60'} px-2 py-1`}>
         <button
           type="button"
           onClick={() => setOpen(!open)}
@@ -96,7 +96,7 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
             {title}
           </span>
           {badge !== undefined && (
-            <span className="text-[10px] font-bold bg-black text-yellow-300 border border-cyan-700 px-1 shrink-0">
+            <span className="text-[10px] font-bold bg-[var(--chrome)] text-yellow-300 border border-cyan-700 px-1 shrink-0">
               {badge}
             </span>
           )}

@@ -133,7 +133,7 @@ export const ManualDriverScanner: React.FC = () => {
             className={`px-2.5 py-1 text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1 ${
               scanMode === 'quick'
                 ? 'bg-cyan-400 text-black border-white shadow-[0_0_8px_rgba(6,182,212,0.5)]'
-                : 'bg-[#000055] text-slate-300 border-cyan-800 hover:border-cyan-400'
+                : 'bg-[var(--panel-btn)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
           >
             <Zap className="w-3.5 h-3.5 inline" />
@@ -146,7 +146,7 @@ export const ManualDriverScanner: React.FC = () => {
             className={`px-2.5 py-1 text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1 ${
               scanMode === 'deep'
                 ? 'bg-cyan-400 text-black border-white shadow-[0_0_8px_rgba(6,182,212,0.5)]'
-                : 'bg-[#000055] text-slate-300 border-cyan-800 hover:border-cyan-400'
+                : 'bg-[var(--panel-btn)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
           >
             <Search className="w-3.5 h-3.5 inline" />
@@ -159,7 +159,7 @@ export const ManualDriverScanner: React.FC = () => {
             className={`px-2.5 py-1 text-xs font-bold border transition-colors cursor-pointer ${
               scanMode === 'custom'
                 ? 'bg-cyan-400 text-black border-white shadow-[0_0_8px_rgba(6,182,212,0.5)]'
-                : 'bg-[#000055] text-slate-300 border-cyan-800 hover:border-cyan-400'
+                : 'bg-[var(--panel-btn)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
           >
             <Sliders className="w-3 h-3 inline mr-1" />
@@ -172,7 +172,7 @@ export const ManualDriverScanner: React.FC = () => {
             className={`px-2.5 py-1 text-xs font-bold border transition-colors cursor-pointer ${
               scanMode === 'hwid'
                 ? 'bg-cyan-400 text-black border-white shadow-[0_0_8px_rgba(6,182,212,0.5)]'
-                : 'bg-[#000055] text-slate-300 border-cyan-800 hover:border-cyan-400'
+                : 'bg-[var(--panel-btn)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
           >
             <Search className="w-3 h-3 inline mr-1" />
@@ -183,7 +183,7 @@ export const ManualDriverScanner: React.FC = () => {
 
       {/* Mode Sub-Panels */}
       {scanMode === 'custom' && (
-        <div className="mt-2.5 p-2 bg-[#000044] border border-cyan-800 text-xs space-y-1.5">
+        <div className="mt-2.5 p-2 bg-[var(--panel-sunken)] border border-cyan-800 text-xs space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-cyan-300 font-bold">{t('manualScanSelectCategories')}</span>
             <div className="flex gap-2 text-[10px]">
@@ -210,8 +210,8 @@ export const ManualDriverScanner: React.FC = () => {
                   key={cat.id}
                   className={`flex items-center gap-1.5 p-1.5 border text-xs cursor-pointer select-none transition-colors ${
                     isChecked
-                      ? 'bg-[#000088] border-cyan-400 text-white font-bold'
-                      : 'bg-[#000033] border-slate-700 text-slate-400 hover:border-cyan-700'
+                      ? 'bg-[var(--panel-btn-hover)] border-cyan-400 text-white font-bold'
+                      : 'bg-[var(--panel-soft)] border-slate-700 text-slate-400 hover:border-cyan-700'
                   }`}
                 >
                   <input
@@ -230,7 +230,7 @@ export const ManualDriverScanner: React.FC = () => {
       )}
 
       {scanMode === 'hwid' && (
-        <div className="mt-2.5 p-2.5 bg-[#000044] border border-cyan-800 text-xs space-y-2">
+        <div className="mt-2.5 p-2.5 bg-[var(--panel-sunken)] border border-cyan-800 text-xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-cyan-300 font-bold">{t('manualScanHwidTitle')}</span>
             <span className="text-[10px] text-slate-400">{t('manualScanHwidExample')}</span>
@@ -243,7 +243,7 @@ export const ManualDriverScanner: React.FC = () => {
                 placeholder={t('manualScanHwidPlaceholder')}
                 value={hwIdSearch}
                 onChange={(e) => setHwIdSearch(e.target.value)}
-                className="w-full bg-[#000066] border border-cyan-400 pl-8 pr-2 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
+                className="w-full bg-[var(--panel-btn)] border border-cyan-400 pl-8 pr-2 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-yellow-300"
               />
             </div>
             {hwIdSearch && (
@@ -256,7 +256,7 @@ export const ManualDriverScanner: React.FC = () => {
             )}
           </div>
           {hwIdSearch && (
-            <div className="text-[11px] text-slate-300 bg-[#000022] p-2 border border-cyan-900 max-h-32 overflow-y-auto">
+            <div className="text-[11px] text-slate-300 bg-[var(--panel-softest)] p-2 border border-cyan-900 max-h-32 overflow-y-auto">
               <div className="font-bold text-yellow-300 mb-1">{t('manualScanMatchesTitle')}</div>
               {drivers
                 .filter(d => 
@@ -281,7 +281,7 @@ export const ManualDriverScanner: React.FC = () => {
 
       {/* In-Progress Live Visualizer */}
       {isScanningDrivers && (
-        <div className="mt-3 p-2.5 bg-[#000055] border-2 border-yellow-300 space-y-2 animate-pulse">
+        <div className="mt-3 p-2.5 bg-[var(--panel-btn)] border-2 border-yellow-300 space-y-2 animate-pulse">
           <div className="flex items-center justify-between text-xs">
             <span className="text-yellow-300 font-bold flex items-center gap-1.5">
               <RotateCcw className="w-3.5 h-3.5 animate-spin" />
@@ -292,7 +292,7 @@ export const ManualDriverScanner: React.FC = () => {
 
           <DosProgressBar value={driverScanProgress} showPercentage={false} color="cyan" />
 
-          <div className="text-[11px] text-cyan-200 font-mono bg-[#000033] px-2 py-1 border border-cyan-800 truncate">
+          <div className="text-[11px] text-cyan-200 font-mono bg-[var(--panel-soft)] px-2 py-1 border border-cyan-800 truncate">
             &gt; {driverScanCurrentDevice || t('manualScanInspecting')}
           </div>
         </div>
@@ -300,7 +300,7 @@ export const ManualDriverScanner: React.FC = () => {
 
       {/* Completed Results Summary */}
       {!isScanningDrivers && driverScanResults && (
-        <div className="mt-3 p-2.5 bg-[#002233] border border-emerald-400 space-y-2">
+        <div className="mt-3 p-2.5 bg-[var(--ok-surface)] border border-emerald-400 space-y-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-emerald-800 pb-1.5">
             <div className="flex items-center gap-1.5 text-xs text-emerald-300 font-bold">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -315,22 +315,22 @@ export const ManualDriverScanner: React.FC = () => {
           {/* Lo leído, sin estados que el host no informa: dispositivos, su firma
               real y el único estado de actualización disponible (software). */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-xs">
-            <div className="p-1.5 bg-[#000055] border border-cyan-800">
+            <div className="p-1.5 bg-[var(--panel-btn)] border border-cyan-800">
               <div className="text-lg font-bold text-white">{driverScanResults.scannedCount}</div>
               <div className="text-[10px] text-slate-300 uppercase">Dispositivos leídos</div>
             </div>
-            <div className="p-1.5 bg-[#000055] border border-cyan-800">
+            <div className="p-1.5 bg-[var(--panel-btn)] border border-cyan-800">
               <div className="text-lg font-bold text-emerald-300">{driverScanResults.whqlCount}</div>
               <div className="text-[10px] text-slate-300 uppercase">Con firma WHQL</div>
             </div>
-            <div className="p-1.5 bg-[#000055] border border-amber-600">
-              <div className="text-lg font-bold text-yellow-300">{driverScanResults.softwareOutdatedCount}</div>
-              <div className="text-[10px] text-yellow-300 uppercase">Software con actualización</div>
+            <div className="p-1.5 bg-[var(--panel-btn)] border border-amber-600">
+              <div className="text-lg font-bold text-yellow-300">{driverScanResults.softwareCount}</div>
+              <div className="text-[10px] text-yellow-300 uppercase">Paquetes de software</div>
             </div>
           </div>
           <div className="text-[10px] text-slate-400 leading-snug">
-            {driverScanResults.driverCount} controladores leídos. El host no informa qué versión está disponible:
-            la actualización de controladores no es verificable desde acá.
+            {driverScanResults.driverCount} controladores y {driverScanResults.softwareCount} paquetes de software
+            leídos. El host no informa qué versión está disponible: la actualización no es verificable desde acá.
           </div>
         </div>
       )}

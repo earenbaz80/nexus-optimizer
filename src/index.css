@@ -1,10 +1,33 @@
 @import "tailwindcss";
 
 @layer base {
+  /* Superficies de la interfaz: cada una es una variable con su valor claro.
+     Los componentes usan bg-[var(--panel-*)] / bg-[var(--chrome)] en vez de
+     hex fijos, así el tema claro no depende de parchear clases sueltas. */
   :root {
-    --navy-commander: #000080;
-    --navy-commander-dark: #000040;
-    --navy-commander-panel: #0000aa;
+    --panel-bar: #000080;        /* barra de título de panel */
+    --panel-head: #0000aa;       /* encabezado destacado */
+    --panel-btn: #000066;        /* entradas y botones hundidos */
+    --panel-btn-hover: #000088;  /* hover de esos botones */
+    --panel-deep: #000040;
+    --panel-sunken: #000044;
+    --panel-soft: #000033;
+    --panel-softest: #000028;
+    --table-head: #00aaaa;       /* cabecera de tabla (texto negro) */
+    --chrome: #000000;           /* chips, botones e íconos que eran negros */
+    --warn-surface: #332200;     /* avisos y recomendaciones */
+    --danger-surface: #110000;   /* errores y advertencias graves */
+    --ok-surface: #003322;       /* confirmaciones y resultados correctos */
+    --console: #000000;          /* terminal y código: se queda oscuro */
+    --console-ink: #67e8f9;
+    --panel-border: #00ffff;     /* borde de panel y relieve */
+    --panel-border-hi: #72ffff;
+    --panel-border-lo: #008888;
+
+    /* nombres históricos, se mantienen como alias */
+    --navy-commander: var(--panel-bar);
+    --navy-commander-dark: var(--panel-deep);
+    --navy-commander-panel: var(--panel-head);
     --cyan-commander: #00ffff;
     --yellow-commander: #ffff55;
     --white-commander: #ffffff;
@@ -13,11 +36,30 @@
 
   /* Light theme overrides */
   :root[data-theme="light"] {
+    --panel-bar: #c3d5e8;
+    --panel-head: #d7e3f1;
+    --panel-btn: #eef4fa;
+    --panel-btn-hover: #ffffff;
+    --panel-deep: #e7eef7;
+    --panel-sunken: #edf2f8;
+    --panel-soft: #f4f8fc;
+    --panel-softest: #fbfdff;
+    --table-head: #a8c8de;
+    --chrome: #e6edf5;
+    --warn-surface: #fff4dd;
+    --danger-surface: #ffe8e8;
+    --ok-surface: #e6f7ec;
+    --console: #0b0b0b;
+    --console-ink: #67e8f9;
+    --panel-border: #3f6f95;
+    --panel-border-hi: #6f9ec2;
+    --panel-border-lo: #2a4f6d;
+
     --navy-commander: #003366;
-    --navy-commander-dark: #e8e8f0;
-    --navy-commander-panel: #d0d0e8;
+    --navy-commander-dark: var(--panel-deep);
+    --navy-commander-panel: var(--panel-head);
     --cyan-commander: #003366;
-    --yellow-commander: #cc6600;
+    --yellow-commander: #7a3f00;
     --white-commander: #1a1a2e;
     --gray-commander: #555555;
   }
@@ -50,35 +92,140 @@
   /* Override common Tailwind color classes via CSS */
 }
 
-/* Light theme: override hardcoded dark backgrounds */
-:root[data-theme="light"] .bg-\[\#000033\],
-:root[data-theme="light"] .bg-\[\#000040\],
-:root[data-theme="light"] .bg-\[\#000022\],
-:root[data-theme="light"] .bg-\[\#000055\],
-:root[data-theme="light"] .bg-\[\#000066\] {
-  background-color: #ffffff !important;
-  border-color: #003366 !important;
+/* Superficies que deben seguir oscuras en tema claro (terminal, consola). */
+:root[data-theme="light"] .console-surface {
+  background-color: var(--console) !important;
+  color: var(--console-ink) !important;
+}
+
+:root[data-theme="light"] .console-surface .text-cyan-300,
+:root[data-theme="light"] .console-surface .text-cyan-200,
+:root[data-theme="light"] .console-surface .text-cyan-400 {
+  color: var(--console-ink) !important;
+}
+
+:root[data-theme="light"] .console-surface .text-white,
+:root[data-theme="light"] .console-surface .text-slate-300,
+:root[data-theme="light"] .console-surface .text-slate-400 {
+  color: #d7f7ff !important;
+}
+
+:root[data-theme="light"] .console-surface .text-emerald-300,
+:root[data-theme="light"] .console-surface .text-emerald-400 {
+  color: #6df28b !important;
+}
+
+:root[data-theme="light"] .console-surface .text-yellow-300,
+:root[data-theme="light"] .console-surface .text-amber-300 {
+  color: #ffe066 !important;
 }
 
 :root[data-theme="light"] .text-cyan-300,
 :root[data-theme="light"] .text-cyan-400,
-:root[data-theme="light"] .text-cyan-200 {
+:root[data-theme="light"] .text-cyan-200,
+:root[data-theme="light"] .text-cyan-100,
+:root[data-theme="light"] .text-cyan-400\/80,
+:root[data-theme="light"] .text-cyan-300\/80,
+:root[data-theme="light"] .text-cyan-600 {
   color: #003366 !important;
 }
 
+:root[data-theme="light"] .text-yellow-200,
 :root[data-theme="light"] .text-yellow-300,
-:root[data-theme="light"] .text-yellow-400 {
-  color: #cc6600 !important;
+:root[data-theme="light"] .text-yellow-400,
+:root[data-theme="light"] .text-amber-200,
+:root[data-theme="light"] .text-amber-300,
+:root[data-theme="light"] .text-amber-400 {
+  color: #7a3f00 !important;
+}
+
+:root[data-theme="light"] .text-emerald-200,
+:root[data-theme="light"] .text-emerald-300,
+:root[data-theme="light"] .text-emerald-400 {
+  color: #06543c !important;
+}
+
+:root[data-theme="light"] .text-rose-200,
+:root[data-theme="light"] .text-rose-300,
+:root[data-theme="light"] .text-rose-400,
+:root[data-theme="light"] .text-rose-500,
+:root[data-theme="light"] .text-rose-600,
+:root[data-theme="light"] .text-red-300,
+:root[data-theme="light"] .text-red-400 {
+  color: #8f1230 !important;
+}
+
+:root[data-theme="light"] .text-sky-300,
+:root[data-theme="light"] .text-green-300 {
+  color: #0b4a63 !important;
+}
+
+:root[data-theme="light"] .text-indigo-200,
+:root[data-theme="light"] .text-indigo-300,
+:root[data-theme="light"] .text-violet-300,
+:root[data-theme="light"] .text-purple-300 {
+  color: #3b2f7a !important;
+}
+
+:root[data-theme="light"] .text-lime-300 {
+  color: #3f5a00 !important;
 }
 
 :root[data-theme="light"] .text-white {
   color: #1a1a2e !important;
 }
 
-:root[data-theme="light"] .text-slate-300,
-:root[data-theme="light"] .text-slate-400,
+:root[data-theme="light"] .text-slate-100,
 :root[data-theme="light"] .text-slate-200 {
-  color: #444466 !important;
+  color: #2b3541 !important;
+}
+
+:root[data-theme="light"] .text-slate-300,
+:root[data-theme="light"] .text-slate-400 {
+  color: #3f4a58 !important;
+}
+
+:root[data-theme="light"] .text-slate-500,
+:root[data-theme="light"] .text-slate-600\/60 {
+  color: #4d5866 !important;
+}
+
+/* estados hover: el hover oscuro del tema noche se vuelve tinte claro */
+:root[data-theme="light"] .hover\:bg-cyan-950:hover,
+:root[data-theme="light"] .hover\:bg-cyan-900:hover,
+:root[data-theme="light"] .hover\:bg-cyan-800:hover {
+  background-color: #d8ecf9 !important;
+}
+
+:root[data-theme="light"] .hover\:text-cyan-300:hover {
+  color: #003366 !important;
+}
+
+:root[data-theme="light"] .hover\:text-yellow-200:hover,
+:root[data-theme="light"] .hover\:text-yellow-300:hover {
+  color: #7a3f00 !important;
+}
+
+:root[data-theme="light"] .hover\:text-emerald-200:hover,
+:root[data-theme="light"] .hover\:text-emerald-300:hover {
+  color: #06543c !important;
+}
+
+:root[data-theme="light"] .hover\:text-slate-300:hover {
+  color: #3f4a58 !important;
+}
+
+:root[data-theme="light"] .hover\:bg-yellow-200:hover {
+  background-color: #6d3b00 !important;
+}
+
+/* capas negras translúcidas (chips, separadores, sub-paneles): en claro pasan a tinte azul suave */
+:root[data-theme="light"] .bg-black\/15,
+:root[data-theme="light"] .bg-black\/30,
+:root[data-theme="light"] .bg-black\/40,
+:root[data-theme="light"] .bg-black\/60,
+:root[data-theme="light"] .bg-black\/70 {
+  background-color: rgba(0, 51, 102, 0.14) !important;
 }
 
 :root[data-theme="light"] .border-cyan-400,
@@ -88,13 +235,48 @@
 }
 
 :root[data-theme="light"] .bg-cyan-500\/20,
-:root[data-theme="light"] .bg-cyan-900 {
+:root[data-theme="light"] .bg-cyan-900,
+:root[data-theme="light"] .bg-cyan-800,
+:root[data-theme="light"] .bg-cyan-900\/80 {
   background-color: rgba(0, 51, 102, 0.1) !important;
+}
+
+/* chips y cajas que en oscuro son casi negras: en claro pasan a tinte suave */
+:root[data-theme="light"] .bg-cyan-950,
+:root[data-theme="light"] .bg-cyan-950\/95,
+:root[data-theme="light"] .bg-cyan-950\/40,
+:root[data-theme="light"] .bg-cyan-900\/40 {
+  background-color: #d8ecf9 !important;
+}
+
+:root[data-theme="light"] .bg-emerald-950,
+:root[data-theme="light"] .bg-emerald-900,
+:root[data-theme="light"] .bg-emerald-950\/80,
+:root[data-theme="light"] .bg-emerald-950\/60,
+:root[data-theme="light"] .bg-emerald-950\/40 {
+  background-color: #d8f3e7 !important;
+}
+
+:root[data-theme="light"] .bg-yellow-950,
+:root[data-theme="light"] .bg-amber-950,
+:root[data-theme="light"] .bg-yellow-950\/40 {
+  background-color: #fdf2cf !important;
+}
+
+:root[data-theme="light"] .bg-rose-950,
+:root[data-theme="light"] .bg-rose-900 {
+  background-color: #ffe1e6 !important;
+}
+
+:root[data-theme="light"] .bg-slate-800,
+:root[data-theme="light"] .bg-slate-900,
+:root[data-theme="light"] .bg-slate-900\/40 {
+  background-color: #e4eaf2 !important;
 }
 
 :root[data-theme="light"] .bg-yellow-400,
 :root[data-theme="light"] .bg-yellow-300 {
-  background-color: #cc6600 !important;
+  background-color: #8a4a00 !important;
   color: #ffffff !important;
 }
 
@@ -176,12 +358,12 @@ body.theme-cyber {
 
 /* Classic Commander Double-Border & Compact 3D Relief Panel Styling */
 .commander-panel {
-  background: #000080;
-  border: 2px solid #00ffff;
-  border-top-color: #72ffff;
-  border-left-color: #72ffff;
-  border-right-color: #008888;
-  border-bottom-color: #008888;
+  background: var(--panel-bar);
+  border: 2px solid var(--panel-border);
+  border-top-color: var(--panel-border-hi);
+  border-left-color: var(--panel-border-hi);
+  border-right-color: var(--panel-border-lo);
+  border-bottom-color: var(--panel-border-lo);
   box-shadow: 
     3px 3px 0px rgba(0, 0, 0, 0.85),
     inset 1px 1px 0px rgba(255, 255, 255, 0.35),
@@ -190,12 +372,12 @@ body.theme-cyber {
 }
 
 .commander-panel-elevated {
-  background: #0000a0;
-  border: 2px solid #00ffff;
-  border-top-color: #aaffff;
-  border-left-color: #aaffff;
-  border-right-color: #00aaaa;
-  border-bottom-color: #00aaaa;
+  background: var(--panel-head);
+  border: 2px solid var(--panel-border);
+  border-top-color: var(--panel-border-hi);
+  border-left-color: var(--panel-border-hi);
+  border-right-color: var(--panel-border-lo);
+  border-bottom-color: var(--panel-border-lo);
   box-shadow: 
     4px 4px 0px rgba(0, 0, 0, 0.9),
     inset 1px 1px 0px rgba(255, 255, 255, 0.45),
@@ -204,7 +386,7 @@ body.theme-cyber {
 }
 
 .commander-panel-amber {
-  background: #281e00;
+  background: var(--warn-surface);
   border: 2px solid #facc15;
   border-top-color: #fef08a;
   border-left-color: #fef08a;
@@ -218,7 +400,7 @@ body.theme-cyber {
 }
 
 .commander-panel-emerald {
-  background: #002814;
+  background: var(--ok-surface);
   border: 2px solid #10b981;
   border-top-color: #6ee7b7;
   border-left-color: #6ee7b7;
@@ -232,7 +414,7 @@ body.theme-cyber {
 }
 
 .commander-panel-crimson {
-  background: #32000f;
+  background: var(--danger-surface);
   border: 2px solid #f43f5e;
   border-top-color: #fda4af;
   border-left-color: #fda4af;
@@ -246,7 +428,7 @@ body.theme-cyber {
 }
 
 .commander-header-ribbon {
-  background: #00aaaa;
+  background: var(--table-head);
   color: #000000;
   font-weight: 800;
   font-family: 'Orbitron', 'Chakra Petch', sans-serif;
@@ -279,7 +461,7 @@ body.theme-cyber {
 
 /* Reusable 3D Relief & Bevel Utilities for Inner Cards, Inputs and Buttons */
 .dos-bevel-raised {
-  background: #000066;
+  background: var(--panel-btn);
   border-top: 1.5px solid rgba(255, 255, 255, 0.5);
   border-left: 1.5px solid rgba(255, 255, 255, 0.5);
   border-right: 1.5px solid rgba(0, 0, 0, 0.8);
@@ -350,7 +532,7 @@ body.theme-cyber {
 
 
 .dos-bevel-sunken {
-  background: #000033;
+  background: var(--panel-soft);
   border-top: 1.5px solid rgba(0, 0, 0, 0.9);
   border-left: 1.5px solid rgba(0, 0, 0, 0.9);
   border-right: 1.5px solid rgba(255, 255, 255, 0.3);
@@ -368,8 +550,8 @@ body.theme-cyber {
 }
 
 ::-webkit-scrollbar-track {
-  background: #000044;
-  border-left: 1px solid #00ffff;
+  background: var(--panel-sunken);
+  border-left: 1px solid var(--panel-border);
 }
 
 ::-webkit-scrollbar-thumb {
@@ -398,6 +580,28 @@ body.theme-cyber {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Foco de teclado visible en toda la app. Se usa :focus-visible para que el
+   ratón no dibuje el anillo, y !important para ganarle a las utilidades
+   focus:outline-none que traían algunos botones e inputs. */
+:root {
+  --focus-ring: #ffff55;
+}
+
+:root[data-theme="light"] {
+  --focus-ring: #0b4a63;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus-ring) !important;
+  outline-offset: 2px !important;
+}
+
+/* sobre terminal/consola (oscuras en ambos temas) el anillo vuelve a cyan */
+.console-surface :focus-visible,
+.console-surface:focus-visible {
+  outline-color: #67e8f9 !important;
 }
 
 
