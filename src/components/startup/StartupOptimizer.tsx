@@ -93,9 +93,11 @@ export const StartupOptimizer: React.FC = () => {
                         className={`text-xs sm:text-[13px] font-bold ${item.enabled ? 'text-white' : 'text-slate-400 line-through'}`}
                       />
                     </div>
-                    <div className="max-w-[200px] min-w-0">
-                      <MarqueeText text={`(${item.publisher})`} className="text-xs text-slate-300" />
-                    </div>
+                    {item.publisher?.trim() && (
+                      <div className="max-w-[200px] min-w-0">
+                        <MarqueeText text={item.publisher.trim()} className="text-xs text-slate-300" />
+                      </div>
+                    )}
 
                     <span className={`text-xs px-1.5 py-0.5 font-bold shrink-0 font-orbitron ${
                       item.enabled ? 'bg-[var(--panel-deep)] text-emerald-300 border border-emerald-500' : 'bg-[var(--panel-deep)] text-slate-400 border border-slate-500'

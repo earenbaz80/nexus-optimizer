@@ -52,7 +52,7 @@ Get-ItemProperty "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall
     $apps.Add([PSCustomObject]@{
         id = "reg64-" + $_.PSChildName
         name = [string]$_.DisplayName
-        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "Microsoft / Third Party" }
+        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "" }
         version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
         uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
         installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
@@ -68,7 +68,7 @@ Get-ItemProperty "HKLM:\\Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersi
     $apps.Add([PSCustomObject]@{
         id = "reg32-" + $_.PSChildName
         name = [string]$_.DisplayName
-        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "32-Bit Software" }
+        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "" }
         version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
         uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
         installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
@@ -84,7 +84,7 @@ Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall
     $apps.Add([PSCustomObject]@{
         id = "regusr-" + $_.PSChildName
         name = [string]$_.DisplayName
-        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "User App" }
+        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "" }
         version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
         uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
         installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
@@ -101,7 +101,7 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.NonRemova
     $apps.Add([PSCustomObject]@{
         id = "uwp-" + $_.PackageFullName
         name = $cleanName + " (Windows Store App)"
-        publisher = if ($_.PublisherId) { "Microsoft Store (" + $_.PublisherId + ")" } else { "Microsoft Store" }
+        publisher = if ($_.PublisherId) { "Microsoft Store (" + $_.PublisherId + ")" } else { "" }
         version = [string]$_.Version
         uninstallString = "Remove-AppxPackage -Package " + $_.PackageFullName
         installDate = "UWP System"
@@ -131,7 +131,7 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                     apps.push({
                         id: app.id || `app-${Math.random()}`,
                         name: app.name,
-                        publisher: app.publisher || 'Desconocido',
+                        publisher: typeof app.publisher === 'string' ? app.publisher.trim() : '',
                         version: typeof app.version === 'string' ? app.version.trim() : '',
                         uninstallString: app.uninstallString || '',
                         installDate: app.installDate || 'Desconocida',
@@ -166,7 +166,7 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                 apps.push({
                     id: `pkg-${pkg}`,
                     name: pkg,
-                    publisher: `Linux Package (${section || 'main'})`,
+                    publisher: '',
                     version: ver,
                     uninstallString: `sudo apt-get remove -y ${pkg}  (ejecutar manualmente en terminal)`,
                     installDate: 'Sistema Linux',

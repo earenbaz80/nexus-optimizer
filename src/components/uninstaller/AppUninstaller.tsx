@@ -192,9 +192,11 @@ export const AppUninstaller: React.FC = () => {
                       <div className="flex-1 min-w-0">
                         <MarqueeText text={app.name} className="text-xs sm:text-[13px] font-bold text-white" />
                       </div>
-                      <div className="max-w-[200px] min-w-0">
-                        <MarqueeText text={`(${app.publisher})`} className="text-xs text-slate-300" />
-                      </div>
+                      {app.publisher?.trim() && (
+                        <div className="max-w-[200px] min-w-0">
+                          <MarqueeText text={app.publisher.trim()} className="text-xs text-slate-300" />
+                        </div>
+                      )}
 
                       {app.isBloatware && (
                         <span className="text-xs bg-rose-950 text-rose-300 px-1.5 py-0.5 border border-rose-500 font-bold shrink-0 font-orbitron">

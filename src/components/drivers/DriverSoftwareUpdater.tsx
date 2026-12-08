@@ -357,9 +357,11 @@ export const DriverSoftwareUpdater: React.FC = () => {
                         <div className="flex-1 min-w-0">
                           <MarqueeText text={soft.name} className="text-xs sm:text-[13px] font-bold text-white" />
                         </div>
-                        <div className="max-w-[200px] min-w-0">
-                          <MarqueeText text={`(${soft.publisher})`} className="text-xs text-slate-300" />
-                        </div>
+                        {soft.publisher?.trim() && (
+                          <div className="max-w-[200px] min-w-0">
+                            <MarqueeText text={soft.publisher.trim()} className="text-xs text-slate-300" />
+                          </div>
+                        )}
                         <span className="text-xs text-cyan-300 bg-cyan-950 px-1 border border-cyan-800 shrink-0 font-mono">
                           [{soft.category}]
                         </span>
