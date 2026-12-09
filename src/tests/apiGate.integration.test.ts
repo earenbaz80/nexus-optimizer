@@ -30,13 +30,23 @@ const STUB_POWERCFG_LIST = [
   'Power Scheme GUID: a1841308-3541-4fab-bc81-f71556f20b4a  (Power saver)'
 ].join('\n');
 
+/**
+ * `tasklist /FO CSV` output the kill route parses to decide whether the PID is
+ * real and protected. Generic text is not a process name, so the route would
+ * answer 404 and the gate check would never see its 200.
+ */
+const STUB_TASKLIST = '"notepad.exe","2147483000","Console","1","12.345 K"';
+
 vi.mock('child_process', () => {
   // promisify() wraps exec/execFile and appends its callback last.
   const stub = (...args: unknown[]) => {
     const command = String(args[0] ?? '');
     const commandArgs = Array.isArray(args[1]) ? (args[1] as string[]) : [];
-    const stdout =
-      command.includes('powercfg') && commandArgs.includes('/list') ? STUB_POWERCFG_LIST : 'stub-output';
+    const stdout = command.includes('powercfg') && commandArgs.includes('/list')
+      ? STUB_POWERCFG_LIST
+      : command.includes('tasklist')
+        ? STUB_TASKLIST
+        : 'stub-output';
     const callback = args[args.length - 1];
     if (typeof callback === 'function') {
       (callback as (error: Error | null, result: unknown) => void)(null, {
