@@ -23,6 +23,7 @@ const ELEVATED_SIDS = ['S-1-16-12288', 'S-1-16-16384'];
 const CANCELED_KEY = 'hostElevationCanceled';
 const EXIT_CODE_KEY = 'hostElevationExitCode';
 const NO_RESULT_KEY = 'hostElevationNoResult';
+const DENIED_KEY = 'hostElevationDenied';
 const TIMEOUT_KEY = 'hostElevationTimeout';
 
 /**
@@ -208,7 +209,11 @@ async function runElevated(file, args, options = {}) {
       failure.code = exitCode;
       failure.stdout = stdout;
       failure.stderr = '';
-      if (!stdout) {
+      if (isPermissionError(stdout)) {
+        // Even elevated, Windows can deny the action (e.g. a self-protected
+        // process). The OS text comes in its own language, so send a key.
+        failure.messageKey = DENIED_KEY;
+      } else if (!stdout) {
         failure.messageKey = EXIT_CODE_KEY;
         failure.messageParams = { code: exitCode };
       }

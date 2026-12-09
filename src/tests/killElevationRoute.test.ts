@@ -7,12 +7,17 @@ import { TRANSLATIONS } from '../i18n/translations';
 
 /**
  * The kill route must send the elevation *key* inside the sentence, not the
- * English text of the helper error. The OS is stubbed: taskkill is denied, the
- * UAC launcher answers 1223, and the route must wrap the reason as
- * `{ key: 'hostElevationCanceled' }`.
+ * English text of the helper error. The OS is stubbed: taskkill is denied, and
+ * the UAC launcher either answers 1223 (canceled) or finishes with the same
+ * "Access is denied" from the elevated run. Both must arrive as keys.
  */
 
-vi.mock('child_process', () => {
+/** What the stubbed UAC launcher does. Set per test. */
+const control = vi.hoisted(() => ({ launcher: 'canceled' as 'canceled' | 'denied' }));
+
+vi.mock('child_process', async () => {
+  const fs = await import('node:fs');
+
   const run = (...args: unknown[]) => {
     const command = String(args[0] ?? '');
     const callArgs = Array.isArray(args[1]) ? (args[1] as string[]) : [];
@@ -34,6 +39,17 @@ vi.mock('child_process', () => {
       return reply(denied);
     }
     if (command.includes('powershell') && callArgs.includes('-Command')) {
+      if (control.launcher === 'denied') {
+        // The elevated run finished, but Windows still denied the action:
+        // the wrapper writes its output and exit code to temp files.
+        const inner = /-File','([^']+)'/.exec(callArgs.join(' '))?.[1];
+        if (inner) {
+          const dir = inner.replace(/[\\/][^\\/]+$/, '');
+          fs.writeFileSync(`${dir}/out.txt`, 'ERROR: Access is denied.\r\n', 'utf8');
+          fs.writeFileSync(`${dir}/code.txt`, '5', 'utf8');
+        }
+        return reply(null, '');
+      }
       const canceled = new Error(
         'Command failed: powershell.exe -Command Start-Process (The operation was canceled by the user.)'
       ) as Error & { stdout?: string };
@@ -67,14 +83,16 @@ afterAll(async () => {
   await new Promise<void>((resolve) => server?.close(() => resolve()));
 });
 
+const kill = () =>
+  fetch(`${base}/api/system/process/kill`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base, cookie: COOKIE },
+    body: JSON.stringify({ pid: 4242 })
+  });
+
 describe('POST /api/system/process/kill con UAC cancelado', () => {
   it('devuelve la clave anidada en vez del texto del helper', async () => {
-    const res = await fetch(`${base}/api/system/process/kill`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: base, cookie: COOKIE },
-      body: JSON.stringify({ pid: 4242 })
-    });
-
+    const res = await kill();
     const body = await res.json();
 
     expect(res.status).toBe(500);
@@ -85,16 +103,43 @@ describe('POST /api/system/process/kill con UAC cancelado', () => {
   });
 
   it('el texto final traduce la clave de elevación', async () => {
-    const res = await fetch(`${base}/api/system/process/kill`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: base, cookie: COOKIE },
-      body: JSON.stringify({ pid: 4242 })
-    });
-
+    const res = await kill();
     const body = await res.json();
     const text = responseText(body, (key) => TRANSLATIONS.fr[key] ?? key, 'fallback');
 
     expect(text).toContain(TRANSLATIONS.fr.hostElevationCanceled);
     expect(text).not.toContain('canceled by the user');
+  });
+});
+
+describe('POST /api/system/process/kill con UAC aprobado y "Access is denied"', () => {
+  it('devuelve la clave de denegación en vez del texto del sistema', async () => {
+    control.launcher = 'denied';
+    try {
+      const res = await kill();
+      const body = await res.json();
+
+      expect(res.status).toBe(500);
+      expect(body.success).toBe(false);
+      expect(body.messageKey).toBe('hostKillError');
+      expect(body.messageParams.message).toEqual({ key: 'hostElevationDenied' });
+      expect(JSON.stringify(body)).not.toContain('Access is denied');
+    } finally {
+      control.launcher = 'canceled';
+    }
+  });
+
+  it('el texto final traduce la denegación, no el texto en inglés', async () => {
+    control.launcher = 'denied';
+    try {
+      const res = await kill();
+      const body = await res.json();
+      const text = responseText(body, (key) => TRANSLATIONS.fr[key] ?? key, 'fallback');
+
+      expect(text).toContain(TRANSLATIONS.fr.hostElevationDenied);
+      expect(text).not.toContain('Access is denied');
+    } finally {
+      control.launcher = 'canceled';
+    }
   });
 });
