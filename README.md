@@ -34,4 +34,6 @@ A point fails when any of the four edges has no ring band, or when the ring has 
 
 The command needs the dev server on `http://127.0.0.1:3000` (`npm run dev` in another terminal). It exits with code 1 when any point fails, when the server returns an empty software inventory, or when the run cannot start. It exits with 0 only when every measured point passes.
 
+`npm run audit:focus:clip` is the test of that rule. It forces the light theme, moves the "Desinstalar" button 4 px inside a box with `overflow: hidden` that is 4 px larger than the button, so the ring fits on the top and left sides and is cut on the right and bottom. It expects the point to fail with `right` and `bottom` in `clipped`. Run it with the dev server up; it exits with code 1 when the clipping is detected, which is the expected result.
+
 `npm run check:focus` does the whole check in one command: it runs the build, starts the dev server on `127.0.0.1:3000`, runs the audit and stops the server it started. The CSS being measured is the CSS that ships. If a server already listens on `:3000`, it uses that one and leaves it running. It exits with the code of the audit.

@@ -31,7 +31,16 @@ const fs = require('fs');
 const path = require('path');
 
 const BASE = process.env.AUDIT_URL || 'http://127.0.0.1:3000/';
-const THEMES = process.env.FOCUS_THEME ? [process.env.FOCUS_THEME === 'light' ? 'light' : 'dark'] : ['dark', 'light'];
+// Prueba del recorte: envuelve el control indicado en un div con `overflow:
+// hidden` del mismo tamaño, para comprobar que el anillo exterior se recorta
+// y que el lado sale en `clipped`.
+//   electron scripts/run-focus-audit.cjs --clip-test=console-surface
+const CLIP_TEST =
+  process.env.FOCUS_CLIP_TEST ||
+  (process.argv.find((arg) => arg.startsWith('--clip-test=')) || '').slice('--clip-test='.length);
+const THEME_ARG = (process.argv.find((arg) => arg.startsWith('--theme=')) || '').slice('--theme='.length);
+const THEME_REQUEST = THEME_ARG || process.env.FOCUS_THEME;
+const THEMES = THEME_REQUEST ? [THEME_REQUEST === 'light' ? 'light' : 'dark'] : ['dark', 'light'];
 const MIN_RATIO = Number(process.env.FOCUS_MIN_RATIO || 3);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -278,6 +287,9 @@ app.whenReady().then(async () => {
       text: (el.textContent || '').trim().slice(0, 24),
       focusVisible: el.matches(':focus-visible'),
       outline: cs.outlineColor + ' / ' + cs.outlineWidth + ' / offset ' + cs.outlineOffset,
+      outlineColor: cs.outlineColor,
+      outlineWidthPx: Number.parseFloat(cs.outlineWidth) || 0,
+      outlineOffsetPx: Number.parseFloat(cs.outlineOffset) || 0,
       boxShadow: cs.boxShadow.slice(0, 70),
       consoleSurface: !!el.closest('.console-surface'),
       rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }
@@ -315,23 +327,40 @@ app.whenReady().then(async () => {
    * -6 (afuera) a +6 (adentro del elemento). Si un contenedor recorta el anillo,
    * el borde recortado muestra el fondo del contenedor en lugar del anillo.
    */
-  const measureEdge = async (rect) => {
+  const measureEdge = async (rect, ring) => {
     const cap = await snapshot();
     const centerX = rect.x + Math.floor(rect.w / 2);
     const centerY = rect.y + Math.floor(rect.h / 2);
     const rightX = rect.x + rect.w - 1;
     const bottomY = rect.y + rect.h - 1;
+    // Un lado tiene anillo si aparece una banda con el color y el ancho que el
+    // navegador declara para el outline, y en el lado correcto del borde: por
+    // fuera con offset positivo, por dentro con offset negativo. Sin eso, el
+    // relleno del mismo color que el anillo daría un falso positivo.
+    const hasRing = (bands) =>
+      ring.width > 0 && bands.some((b) => {
+        if (css(b.color) !== ring.color) return false;
+        if (b.pixels < Math.max(1, ring.width - 1)) return false;
+        return ring.offset > 0 ? b.to < 0 : b.from >= 0;
+      });
     const scan = (at) => {
       const pixels = [];
       for (let d = -6; d <= 6; d += 1) pixels.push({ d, c: at(d) });
       const bands = toBands(pixels);
-      return { bands, indicator: pickIndicator(bands), hairline: findHairline(bands, pickIndicator(bands)) };
+      return {
+        bands,
+        indicator: pickIndicator(bands),
+        hairline: findHairline(bands, pickIndicator(bands)),
+        ring: hasRing(bands)
+      };
     };
     const format = (bands) => bands.map((b) => `${b.from >= 0 ? '+' : ''}${b.from}: ${css(b.color)} x${b.pixels}`);
     const topEdge = scan((d) => cap.at(centerX, rect.y + d));
     const leftEdge = scan((d) => cap.at(rect.x + d, centerY));
-    const rightEdge = scan((d) => cap.at(rightX + d, centerY));
-    const bottomEdge = scan((d) => cap.at(centerX, bottomY + d));
+    // En el borde derecho e inferior la distancia se mide hacia adentro, para
+    // que `d` negativo sea siempre afuera y `d` positivo siempre adentro.
+    const rightEdge = scan((d) => cap.at(rightX - d, centerY));
+    const bottomEdge = scan((d) => cap.at(centerX, bottomY - d));
     return {
       exterior: css(topEdge.bands[0].color),
       interior: css(topEdge.bands[topEdge.bands.length - 1].color),
@@ -343,6 +372,7 @@ app.whenReady().then(async () => {
       left: leftEdge.indicator,
       right: rightEdge.indicator,
       bottom: bottomEdge.indicator,
+      ringAt: { top: topEdge.ring, left: leftEdge.ring, right: rightEdge.ring, bottom: bottomEdge.ring },
       hairlineTop: topEdge.hairline,
       hairlineLeft: leftEdge.hairline,
       hairlineRight: rightEdge.hairline,
@@ -425,16 +455,70 @@ app.whenReady().then(async () => {
         results.push({ id: target.id, label: target.label, error: focused.error });
         continue;
       }
-      const edge = await measureEdge(focused.state.rect);
+
+      // Prueba opcional: el mismo control, pero metido en un contenedor con
+      // `overflow: hidden` un poco más chico que el botón más su anillo.
+      // El botón se corre 4px, así el contenedor deja ver el anillo arriba y a
+      // la izquierda, y lo recorta a la derecha y abajo.
+      if (CLIP_TEST && target.id === CLIP_TEST) {
+        const wrapped = await js(`(() => {
+          const el = document.activeElement;
+          if (!el || !el.parentNode) return { error: 'sin elemento activo para recortar' };
+          const r = el.getBoundingClientRect();
+          const wrap = document.createElement('div');
+          wrap.setAttribute('data-clip-test', '1');
+          wrap.style.cssText = 'position:relative;overflow:hidden;display:inline-block;vertical-align:top;width:' +
+            (Math.round(r.width) + 4) + 'px;height:' + (Math.round(r.height) + 4) + 'px;';
+          el.parentNode.insertBefore(wrap, el);
+          wrap.appendChild(el);
+          el.style.position = 'relative';
+          el.style.left = '4px';
+          el.style.top = '4px';
+          el.focus();
+          return { ok: true };
+        })()`);
+        if (wrapped.error) {
+          results.push({ id: target.id, label: target.label, error: wrapped.error });
+          continue;
+        }
+        await sleep(300);
+        const wrapState = await js(`(() => {
+          const wrap = document.querySelector('[data-clip-test]');
+          const el = document.activeElement;
+          if (!wrap) return { error: 'el contenedor de prueba desapareció del DOM' };
+          if (!el || !wrap.contains(el)) return { error: 'el foco quedó fuera del contenedor de prueba' };
+          const w = wrap.getBoundingClientRect();
+          const e = el.getBoundingClientRect();
+          return {
+            wrap: { x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.width), h: Math.round(w.height) },
+            el: { x: Math.round(e.x), y: Math.round(e.y), w: Math.round(e.width), h: Math.round(e.height) }
+          };
+        })()`);
+        if (wrapState.error) {
+          results.push({ id: target.id, label: target.label, error: wrapState.error });
+          continue;
+        }
+        console.log('FOCUS_CLIP_BOX ' + JSON.stringify(wrapState));
+        const clippedState = await activeState();
+        if (clippedState.rect) focused = { state: clippedState };
+        console.log('FOCUS_CLIP_TEST ' + target.id + ': control corrido 4px dentro de un contenedor con overflow:hidden de ' +
+          (focused.state.rect.w + 4) + 'x' + (focused.state.rect.h + 4) + '; el anillo de la derecha y el de abajo no caben');
+      }
+
+      const edge = await measureEdge(focused.state.rect, {
+        color: focused.state.outlineColor,
+        width: focused.state.outlineWidthPx,
+        offset: focused.state.outlineOffsetPx
+      });
       const { top, left, right, bottom } = edge;
       const edges = [top, left, right, bottom];
-      const clipped = ['top', 'left', 'right', 'bottom'].filter((side) => !edge[side]);
+      const clipped = ['top', 'left', 'right', 'bottom'].filter((side) => !edge.ringAt[side]);
       const inConsole = target.id !== 'console-surface' || focused.state.consoleSurface;
       if (!inConsole) {
         results.push({ id: target.id, label: target.label, error: 'el elemento activo quedó fuera de la consola' });
         continue;
       }
-      const passes = edges.every((band) => band && band.passes) && focused.state.focusVisible;
+      const passes = edges.every((band) => band && band.passes) && clipped.length === 0 && focused.state.focusVisible;
       results.push({
         id: target.id,
         label: target.label,
@@ -458,6 +542,7 @@ app.whenReady().then(async () => {
         hairlineBottom: edge.hairlineBottom,
         // Lados sin banda de borde: ahí el contenedor recortó el anillo.
         clipped,
+        clipTest: CLIP_TEST === target.id,
         passes
       });
 
