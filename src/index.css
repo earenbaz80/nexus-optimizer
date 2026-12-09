@@ -649,11 +649,27 @@ body:focus-visible {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85) !important;
 }
 
-/* sobre terminal/consola (oscuras en ambos temas) el anillo vuelve a cyan */
+/* Sobre terminal/consola (oscuras en ambos temas) el cromo es teal, y el cyan
+   del anillo daba 1,38:1 contra él. Ahora el anillo se dibuja por fuera: un
+   halo claro de 1px separa el borde del elemento, y el anillo oscuro de 2px se
+   lee contra el teal (6,8:1) y contra el halo (19:1). El box-shadow interno
+   anterior quedaba tapado por el outline y no llegaba a pintarse. */
 .console-surface :focus-visible,
 .console-surface:focus-visible {
-  outline-color: #67e8f9 !important;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6) !important;
+  outline: 2px solid #0b0b0b !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Botones de peligro del Desinstalador. En tema claro el relleno rosa deja el
+   anillo interior en 2,57:1, así que el anillo va por fuera como en la consola:
+   los mismos 3px de --focus-ring separados 2px del borde, sobre el fondo del
+   panel en los dos lados (6,4:1). El tema oscuro no necesita el cambio: su
+   anillo amarillo por dentro ya pasa contra el rosa. */
+:root[data-theme="light"] .focus-ring-outside:focus-visible {
+  outline: 3px solid var(--focus-ring) !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
 }
 
 

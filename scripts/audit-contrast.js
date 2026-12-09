@@ -10,8 +10,11 @@
  *  - si una capa trae `background-image` con gradientes, extrae sus paradas de
  *    color y calcula el contraste contra cada una, quedándose con la peor —
  *    el texto puede caer sobre cualquier punto del degradado;
- *  - si hay una imagen (`url(...)`) debajo, no inventa: lo marca como no
- *    resoluble y lo informa aparte.
+ *  - si una capa trae una imagen (`url(...)`), se carga en un canvas y se usan
+ *    el píxel más oscuro y el más claro como extremos: el texto puede caer
+ *    sobre cualquier parte de la imagen, así que se mide el peor caso. Las
+ *    imágenes se resuelven antes de auditar con `resolveImages()`; la que no se
+ *    pudo cargar se informa como no resoluble, con su motivo.
  *
  * Uso:
  *   window.auditContrast()            // todo el documento
@@ -134,6 +137,60 @@
     return stops;
   };
 
+  /** URLs de todas las imágenes de un `background-image`. */
+  const imageUrls = (backgroundImage) => {
+    if (!backgroundImage || backgroundImage === 'none') return [];
+    const urls = [];
+    const re = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
+    let m;
+    while ((m = re.exec(backgroundImage))) {
+      const url = m[2].trim();
+      if (url && url !== 'none') urls.push(url);
+    }
+    return urls;
+  };
+
+  /**
+   * Colores extremos de una imagen de fondo, medidos con un canvas.
+   * Se descartan los píxeles transparentes: debajo de ellos se ve la capa
+   * siguiente, que ya se compone aparte.
+   * @type {Map<string, {stops: any[], failed: string|null, width?: number, height?: number}>}
+   */
+  const imageCache = new Map();
+
+  const loadImageColors = (url) =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = Math.max(1, Math.min(48, img.naturalWidth || 1));
+          const h = Math.max(1, Math.min(48, img.naturalHeight || 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, w, h);
+          const data = ctx.getImageData(0, 0, w, h).data;
+          const pixels = [];
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3] < 250) continue;
+            pixels.push({ r: data[i], g: data[i + 1], b: data[i + 2], a: 1 });
+          }
+          if (!pixels.length) {
+            resolve({ stops: [], failed: 'la imagen no tiene píxeles opacos' });
+            return;
+          }
+          pixels.sort((a, b) => luminance(a) - luminance(b));
+          const pick = (pct) => pixels[Math.round((pixels.length - 1) * pct)];
+          resolve({ stops: [pick(0.02), pick(0.98)], failed: null, width: img.naturalWidth, height: img.naturalHeight });
+        } catch (err) {
+          resolve({ stops: [], failed: String((err && err.message) || err) });
+        }
+      };
+      img.onerror = () => resolve({ stops: [], failed: 'no se pudo cargar la imagen' });
+      img.src = url;
+    });
+
   /**
    * Fondos candidatos para un elemento: cada combinación posible de paradas de
    * gradiente compuesta con las capas de arriba. Se acota a las paradas con
@@ -143,6 +200,7 @@
   const backgroundsFor = (el) => {
     const layers = [];
     let unresolvedImage = false;
+    const unresolvedUrls = [];
     let node = el;
     let base = null;
 
@@ -150,7 +208,16 @@
       const cs = getComputedStyle(node);
       const img = cs.backgroundImage;
       const stops = gradientStops(img);
-      if (img && img !== 'none' && /url\(/i.test(img) && stops.length === 0) unresolvedImage = true;
+      // Una imagen de fondo no tiene un color: se usan sus píxeles extremos,
+      // ya medidos por resolveImages(), como candidatos del peor caso.
+      for (const url of imageUrls(img)) {
+        const cached = imageCache.get(url);
+        if (cached && cached.stops.length) layers.push({ kind: 'image', stops: cached.stops, url });
+        else {
+          unresolvedImage = true;
+          unresolvedUrls.push(url);
+        }
+      }
       const color = parseColor(cs.backgroundColor) || { r: 0, g: 0, b: 0, a: 0 };
 
       if (stops.length) layers.push({ kind: 'gradient', stops });
@@ -195,7 +262,13 @@
       if (!unique.some((u) => u.r === c.r && u.g === c.g && u.b === c.b)) unique.push(c);
     }
     const extremes = unique.length <= 2 ? unique : [unique[0], unique[unique.length - 1]];
-    return { backgrounds: extremes, hasGradient: layers.some((l) => l.kind === 'gradient'), unresolvedImage };
+    return {
+      backgrounds: extremes,
+      hasGradient: layers.some((l) => l.kind === 'gradient'),
+      hasImage: layers.some((l) => l.kind === 'image'),
+      unresolvedImage,
+      unresolvedUrls
+    };
   };
 
   const selectorFor = (el) => {
@@ -256,7 +329,7 @@
       const isLarge = fontSize >= 24 || (fontSize >= 18.66 && weight >= 700);
       const minRatio = isLarge ? Math.max(3, defaultMin - 1.5) : defaultMin;
 
-      const { backgrounds, hasGradient, unresolvedImage } = backgroundsFor(el);
+      const { backgrounds, hasGradient, hasImage, unresolvedImage, unresolvedUrls } = backgroundsFor(el);
       const fg = fgRaw.a === 1 ? fgRaw : blend(fgRaw, backgrounds[0]);
 
       let worst = null;
@@ -269,7 +342,8 @@
         unresolved.push({
           selector: selectorFor(el),
           text: textNode.nodeValue.trim().slice(0, 48),
-          reason: 'background-image con url()'
+          reason: 'background-image con url() sin resolver',
+          urls: unresolvedUrls.slice(0, 3)
         });
         continue;
       }
@@ -282,7 +356,8 @@
           ratio: worst ? Number(worst.ratio.toFixed(2)) : null,
           fg: toCss(fg),
           bg: worst ? toCss(worst.bg) : null,
-          gradient: hasGradient
+          gradient: hasGradient,
+          image: hasImage
         });
       }
       if (worst && worst.ratio < minRatio) {
@@ -294,6 +369,7 @@
           fg: toCss(fg),
           bg: toCss(worst.bg),
           gradient: hasGradient,
+          image: hasImage,
           fontSize: Math.round(fontSize)
         });
         if (issues.length >= maxIssues) break;
@@ -316,4 +392,48 @@
   };
   /** Diagnóstico: paradas de gradiente detectadas en un background-image. */
   window.auditContrast.gradientStops = (value) => gradientStops(value).map(toCss);
+  /**
+   * Carga en un canvas las imágenes usadas como fondo dentro de `root`, para
+   * que la auditoría pueda medir el texto que va encima.
+   */
+  window.auditContrast.resolveImages = async (root) => {
+    const host = root || document.body;
+    const urls = new Set();
+    imageUrls(getComputedStyle(host).backgroundImage).forEach((u) => urls.add(u));
+    for (const el of host.querySelectorAll('*')) {
+      imageUrls(getComputedStyle(el).backgroundImage).forEach((u) => urls.add(u));
+    }
+    const result = { found: urls.size, resolved: 0, failed: [], urls: [...urls] };
+    for (const url of urls) {
+      if (!imageCache.has(url)) imageCache.set(url, await loadImageColors(url));
+      const cached = imageCache.get(url);
+      if (cached.stops.length) result.resolved += 1;
+      else result.failed.push({ url, reason: cached.failed || 'sin colores' });
+    }
+    return result;
+  };
+  /** Lista las imágenes de fondo del subárbol con los colores que resolvió. */
+  window.auditContrast.imageBackgrounds = (root) => {
+    const host = root || document.body;
+    const seen = new Map();
+    const collect = (el) => {
+      for (const url of imageUrls(getComputedStyle(el).backgroundImage)) {
+        if (seen.has(url)) {
+          seen.get(url).uses += 1;
+          continue;
+        }
+        const cached = imageCache.get(url);
+        seen.set(url, {
+          url,
+          uses: 1,
+          resolved: !!(cached && cached.stops.length),
+          stops: cached ? cached.stops.map(toCss) : [],
+          reason: cached ? cached.failed : 'no resuelta'
+        });
+      }
+    };
+    collect(host);
+    for (const el of host.querySelectorAll('*')) collect(el);
+    return [...seen.values()];
+  };
 })();

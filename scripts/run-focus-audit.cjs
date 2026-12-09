@@ -1,0 +1,484 @@
+/**
+ * Auditor del anillo de foco: mide en píxeles reales el borde que dibujan las
+ * reglas `:focus-visible`, para comprobarlo después de cada cambio de CSS.
+ *
+ *   npm run audit:focus              (requiere el server de dev en :3000)
+ *   FOCUS_THEME=light npm run audit:focus
+ *   FOCUS_MIN_RATIO=100 npm run audit:focus   (fuerza fallas para probar el código)
+ *
+ * Sale con código 1 si algún punto falla o si el server no lista programas
+ * instalados; con 0 sólo cuando los puntos medidos pasan.
+ *
+ * Recorre los cuatro puntos que importan: el botón del header, el botón
+ * "Desinstalar" del Desinstalador, el campo del modal CLI y un botón dentro de
+ * la superficie de consola. En cada uno:
+ *  - enfoca con foco de teclado (anterior + Tab) o directo si es un campo;
+ *  - comprueba que `:focus-visible` coincida;
+ *  - captura un frame de la ventana offscreen y lee la columna de píxeles que
+ *    cruza el borde superior y la fila que cruza el borde izquierdo;
+ *  - agrupa píxeles iguales en bandas y elige como indicador la banda que
+ *    contrasta más contra sus dos vecinas;
+ *  - da veredicto AA 1.4.11: el indicador necesita 3:1 contra cada vecina.
+ *
+ * Escribe verification/focus-audit.json (oscuro) y focus-audit-light.json.
+ */
+const { app, BrowserWindow, session } = require('electron');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const BASE = process.env.AUDIT_URL || 'http://127.0.0.1:3000/';
+const THEMES = process.env.FOCUS_THEME ? [process.env.FOCUS_THEME === 'light' ? 'light' : 'dark'] : ['dark', 'light'];
+const MIN_RATIO = Number(process.env.FOCUS_MIN_RATIO || 3);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function getSessionCookie() {
+  return new Promise((resolve, reject) => {
+    const req = http.get(BASE, { headers: { Accept: 'text/html' } }, (res) => {
+      const raw = res.headers['set-cookie'] || [];
+      res.resume();
+      const hit = raw.map((c) => c.split(';')[0]).find((c) => c.startsWith('nexus_session='));
+      if (hit) resolve(hit.split('=')[1]);
+      else reject(new Error('el server no entregó cookie de sesión'));
+    });
+    req.on('error', reject);
+    req.setTimeout(15000, () => req.destroy(new Error('timeout pidiendo la cookie')));
+  });
+}
+
+/**
+ * Sin programas instalados no hay botón "Desinstalar" que medir y el chequeo
+ * pasaría sin haber mirado ese punto. Se lee el inventario antes de abrir la
+ * ventana y, si viene vacío, el script termina con error.
+ */
+function readInventory(cookie) {
+  return new Promise((resolve) => {
+    const url = new URL('api/system/software', BASE).toString();
+    const req = http.get(url, { headers: { Accept: 'application/json', Cookie: `nexus_session=${cookie}` } }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => {
+        try {
+          const data = JSON.parse(body);
+          resolve({ status: res.statusCode, count: Array.isArray(data.software) ? data.software.length : -1 });
+        } catch (err) {
+          resolve({ status: res.statusCode, count: -1, error: err.message });
+        }
+      });
+    });
+    req.on('error', (err) => resolve({ count: -1, error: err.message }));
+    req.setTimeout(90000, () => req.destroy(new Error('timeout leyendo el inventario')));
+  });
+}
+
+const channel = (v) => {
+  const s = v / 255;
+  return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+};
+const luminance = (c) => 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+const ratio = (a, b) => {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return Number(((Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)).toFixed(2));
+};
+const css = (c) => `rgb(${c.r}, ${c.g}, ${c.b})`;
+const same = (a, b) => a.r === b.r && a.g === b.g && a.b === b.b;
+
+/** Agrupa píxeles contiguos del mismo color en bandas con su ancho. */
+function toBands(pixels) {
+  const bands = [];
+  for (const pixel of pixels) {
+    const last = bands[bands.length - 1];
+    if (last && same(last.color, pixel.c)) {
+      last.pixels += 1;
+      last.to = pixel.d;
+    } else {
+      bands.push({ from: pixel.d, to: pixel.d, pixels: 1, color: pixel.c });
+    }
+  }
+  return bands;
+}
+
+/**
+ * El indicador es la banda del borde que más contrasta contra sus dos vecinas.
+ * Una hairline interior no gana: su vecina de adentro es el propio elemento.
+ */
+function pickIndicator(bands) {
+  let best = null;
+  for (let i = 0; i < bands.length; i++) {
+    const band = bands[i];
+    if (i === 0 || i === bands.length - 1) continue;
+    const before = bands[i - 1];
+    const after = bands[i + 1];
+    const contrastBefore = ratio(band.color, before.color);
+    const contrastAfter = ratio(band.color, after.color);
+    const min = Math.min(contrastBefore, contrastAfter);
+    if (!best || min > best.min) {
+      best = {
+        index: i,
+        color: css(band.color),
+        width: band.pixels,
+        from: band.from,
+        to: band.to,
+        contrastBefore,
+        contrastAfter,
+        beforeColor: css(before.color),
+        afterColor: css(after.color),
+        min,
+        passes: min >= MIN_RATIO
+      };
+    }
+  }
+  return best;
+}
+
+/**
+ * Hairline: banda angosta y clara junto al borde. Si la banda elegida como
+ * indicador ya es clara y de 1-2px (p. ej. la línea blanca de la consola en
+ * tema claro), esa misma banda cuenta como hairline: se informa con
+ * `sameAsIndicator: true` en vez de decir que no hay hairline.
+ */
+function describeBand(bands, index, sameAsIndicator) {
+  const band = bands[index];
+  const before = bands[index - 1];
+  const after = bands[index + 1];
+  return {
+    color: css(band.color),
+    width: band.pixels,
+    from: band.from,
+    to: band.to,
+    contrastBefore: ratio(band.color, before.color),
+    contrastAfter: ratio(band.color, after.color),
+    beforeColor: css(before.color),
+    afterColor: css(after.color),
+    sameAsIndicator,
+    visible: true
+  };
+}
+
+const isHairline = (band) => band.pixels <= 2 && luminance(band.color) >= 0.6;
+
+/** El fondo de la página no es una hairline: es el hueco entre anillo y borde. */
+const isPageBackground = (bands, index) =>
+  same(bands[index].color, bands[0].color) || same(bands[index].color, bands[bands.length - 1].color);
+
+function findHairline(bands, indicator) {
+  if (indicator) {
+    const own = bands[indicator.index];
+    if (own && isHairline(own)) return describeBand(bands, indicator.index, true);
+  }
+  for (let i = 1; i < bands.length - 1; i += 1) {
+    if (indicator && indicator.index === i) continue;
+    if (!isHairline(bands[i]) || isPageBackground(bands, i)) continue;
+    return describeBand(bands, i, false);
+  }
+  return {
+    color: null,
+    width: 0,
+    sameAsIndicator: false,
+    visible: false,
+    reason: 'ninguna banda clara de 1-2px sobre el borde: el box-shadow interior queda bajo el outline'
+  };
+}
+
+const TARGETS = [
+  {
+    id: 'header',
+    label: 'Botón del header (CLI)',
+    openTab: null,
+    byTab: true,
+    expr: "[...document.querySelectorAll('header button')].find((b) => /Terminal|CLI/i.test(b.getAttribute('title') || ''))"
+  },
+  {
+    id: 'uninstaller',
+    label: 'Botón "Desinstalar"',
+    openTab: '6. Desinstalador',
+    waitAfterTab: 5500,
+    byTab: true,
+    expr: "[...document.querySelectorAll('main button')].find((b) => /Desinstalar/i.test(b.innerText || ''))"
+  },
+  {
+    id: 'console-input',
+    label: 'Campo del modal CLI',
+    openTab: null,
+    openModal: true,
+    byTab: false,
+    expr: "[...document.querySelectorAll('[class*=\"fixed inset-0\"] input, [class*=\"fixed inset-0\"] textarea')].find((i) => i.getClientRects().length)"
+  },
+  {
+    id: 'console-surface',
+    label: 'Botón dentro de la consola',
+    openTab: null,
+    openModal: true,
+    byTab: false,
+    // El botón de cerrar es el único `button.console-surface` y siempre existe
+    // cuando el modal está abierto: así no se mide un control de otro panel.
+    expr: "[...document.querySelectorAll('button.console-surface')].find((b) => b.getClientRects().length)"
+  }
+];
+
+app.disableHardwareAcceleration();
+
+app.whenReady().then(async () => {
+  const cookie = await getSessionCookie();
+  const inventory = await readInventory(cookie);
+  if (inventory.count <= 0) {
+    console.log('FOCUS_ERROR inventario vacío en ' + BASE + ': ' + JSON.stringify(inventory));
+    console.log('FOCUS_ERROR se necesita al menos un programa instalado para medir el botón "Desinstalar"');
+    app.exit(1);
+    return;
+  }
+  console.log('FOCUS_INVENTORY programas=' + inventory.count);
+  await session.defaultSession.cookies.set({ url: BASE, name: 'nexus_session', value: cookie, httpOnly: true });
+
+  const win = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    show: false,
+    webPreferences: { offscreen: true, backgroundThrottling: false }
+  });
+  win.webContents.setFrameRate(30);
+
+  let lastPaint = null;
+  win.webContents.on('paint', (_event, _dirty, image) => { lastPaint = image; });
+
+  const js = (code) => win.webContents.executeJavaScript(code, true);
+
+  /** Fuerza un frame y devuelve una función para leer píxeles en sRGB (bitmap BGRA). */
+  const snapshot = async () => {
+    lastPaint = null;
+    win.webContents.invalidate();
+    for (let i = 0; i < 40 && !lastPaint; i++) await sleep(50);
+    if (!lastPaint) throw new Error('la ventana no pintó ningún frame');
+    const bitmap = lastPaint.toBitmap();
+    const { width } = lastPaint.getSize();
+    return { at: (x, y) => { const i = (y * width + x) * 4; return { r: bitmap[i + 2], g: bitmap[i + 1], b: bitmap[i] }; } };
+  };
+
+  const activeState = () => js(`(() => {
+    const el = document.activeElement;
+    if (!el || el === document.body) return { tag: 'BODY' };
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      tag: el.tagName,
+      text: (el.textContent || '').trim().slice(0, 24),
+      focusVisible: el.matches(':focus-visible'),
+      outline: cs.outlineColor + ' / ' + cs.outlineWidth + ' / offset ' + cs.outlineOffset,
+      boxShadow: cs.boxShadow.slice(0, 70),
+      consoleSurface: !!el.closest('.console-surface'),
+      rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }
+    };
+  })()`);
+
+  const focusTarget = async (target) => {
+    const prep = await js(`(() => {
+      const el = ${target.expr};
+      if (!el) return { error: 'elemento no encontrado' };
+      ${target.byTab
+        ? `const focusables = [...document.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')]
+             .filter((e) => e.getClientRects().length && !e.disabled);
+           const index = focusables.indexOf(el);
+           if (index <= 0) return { error: 'sin elemento anterior para llegar con Tab' };
+           focusables[index - 1].focus();`
+        : 'el.focus();'}
+      return { tag: el.tagName };
+    })()`);
+    if (prep.error) return { error: prep.error };
+    if (target.byTab) {
+      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
+      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
+      await sleep(350);
+    } else {
+      await sleep(250);
+    }
+    const state = await activeState();
+    if (!state.rect) return { error: 'no hay elemento activo' };
+    return { state };
+  };
+
+  const measureEdge = async (rect) => {
+    const cap = await snapshot();
+    const centerX = rect.x + Math.floor(rect.w / 2);
+    const centerY = rect.y + Math.floor(rect.h / 2);
+    const vertical = [];
+    for (let d = -6; d <= 6; d += 1) vertical.push({ d, c: cap.at(centerX, rect.y + d) });
+    const horizontal = [];
+    for (let d = -6; d <= 6; d += 1) horizontal.push({ d, c: cap.at(rect.x + d, centerY) });
+    const topBands = toBands(vertical);
+    const leftBands = toBands(horizontal);
+    const top = pickIndicator(topBands);
+    const left = pickIndicator(leftBands);
+    return {
+      exterior: css(topBands[0].color),
+      interior: css(topBands[topBands.length - 1].color),
+      bands: topBands.map((b) => `${b.from >= 0 ? '+' : ''}${b.from}: ${css(b.color)} x${b.pixels}`),
+      leftBands: leftBands.map((b) => `${b.from >= 0 ? '+' : ''}${b.from}: ${css(b.color)} x${b.pixels}`),
+      top,
+      left,
+      hairlineTop: findHairline(topBands, top),
+      hairlineLeft: findHairline(leftBands, left)
+    };
+  };
+
+  const out = { generatedAt: new Date().toISOString(), minRatio: MIN_RATIO, themes: {} };
+
+  for (const theme of THEMES) {
+    await win.loadURL(BASE);
+    await js(`localStorage.setItem('nexus_theme', ${JSON.stringify(theme)})`);
+    await win.webContents.reload();
+    await sleep(1800);
+    for (let i = 0; i < 120; i++) {
+      if (await js("!!document.querySelector('aside button')")) break;
+      await sleep(500);
+    }
+    win.focus();
+    try {
+      win.webContents.debugger.attach('1.3');
+    } catch (err) {
+      // Ya estaba enganchado: las vueltas siguientes del bucle lo reutilizan.
+    }
+    await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+
+    const results = [];
+    let currentTab = null;
+
+    for (const target of TARGETS) {
+      if (target.openTab && currentTab !== target.openTab) {
+        const clicked = await js(`(() => {
+          const b = [...document.querySelectorAll('aside button')].find((x) => (x.innerText || '').replace(/\\s+/g, ' ').trim().startsWith(${JSON.stringify(target.openTab)}));
+          if (!b) return false;
+          b.click();
+          return true;
+        })()`);
+        if (!clicked) {
+          results.push({ id: target.id, label: target.label, error: 'no se encontró la pestaña' });
+          continue;
+        }
+        currentTab = target.openTab;
+        await sleep(target.waitAfterTab || 2500);
+      }
+      if (target.openModal) {
+        // Cierra el modal si quedó abierto, lo abre y espera a que la consola
+        // exista: un clic a ciegas podía cerrar el modal de la vuelta anterior.
+        const opened = await js(`(async () => {
+          const hasConsole = () => !!document.querySelector('.console-surface');
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          if (hasConsole()) {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            for (let i = 0; i < 20 && hasConsole(); i++) await wait(100);
+          }
+          const b = [...document.querySelectorAll('header button')].find((x) => /Terminal|CLI/i.test(x.getAttribute('title') || ''));
+          if (!b) return { error: 'no hay botón CLI en el header' };
+          b.click();
+          for (let i = 0; i < 40; i++) {
+            if (hasConsole()) { await wait(300); return { ok: true }; }
+            await wait(100);
+          }
+          return { error: 'el modal CLI no abrió la consola' };
+        })()`);
+        if (opened.error) {
+          results.push({ id: target.id, label: target.label, error: opened.error });
+          continue;
+        }
+      }
+
+      // El modal puede devolver el foco a su campo después de abrirse; en el
+      // botón de la consola se reintenta hasta que el activo sea el correcto.
+      let focused = await focusTarget(target);
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const wrong = focused.error || (target.id === 'console-surface' && !focused.state.consoleSurface);
+        if (!wrong) break;
+        await sleep(300);
+        focused = await focusTarget(target);
+      }
+      if (focused.error) {
+        results.push({ id: target.id, label: target.label, error: focused.error });
+        continue;
+      }
+      const edge = await measureEdge(focused.state.rect);
+      const top = edge.top;
+      const left = edge.left;
+      const inConsole = target.id !== 'console-surface' || focused.state.consoleSurface;
+      if (!inConsole) {
+        results.push({ id: target.id, label: target.label, error: 'el elemento activo quedó fuera de la consola' });
+        continue;
+      }
+      const passes = !!top && !!left && top.passes && left.passes && focused.state.focusVisible;
+      results.push({
+        id: target.id,
+        label: target.label,
+        outline: focused.state.outline,
+        boxShadow: focused.state.boxShadow,
+        focusVisible: focused.state.focusVisible,
+        consoleSurface: focused.state.consoleSurface,
+        pixels: edge.bands,
+        pixelsLeft: edge.leftBands,
+        exterior: edge.exterior,
+        interior: edge.interior,
+        indicatorTop: top,
+        indicatorLeft: left,
+        hairlineTop: edge.hairlineTop,
+        hairlineLeft: edge.hairlineLeft,
+        passes
+      });
+
+      // El modal CLI se cierra antes de medir el siguiente punto.
+      if (target.openModal) {
+        await js(`(async () => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          for (let i = 0; i < 20 && document.querySelector('.console-surface'); i++) await new Promise((r) => setTimeout(r, 100));
+        })()`);
+      }
+    }
+
+    out.themes[theme] = { results, failures: results.filter((r) => !r.passes).length };
+    const file = path.join(__dirname, '..', 'verification', theme === 'light' ? 'focus-audit-light.json' : 'focus-audit.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ theme, ...out.themes[theme] }, null, 2));
+    out.themes[theme].file = file;
+  }
+
+  for (const [theme, data] of Object.entries(out.themes)) {
+    for (const result of data.results) {
+      if (result.error) {
+        console.log(`FOCUS ${theme} | ${result.label}: ${result.error}`);
+        continue;
+      }
+      const top = result.indicatorTop;
+      const detail = top
+        ? `${top.color} x${top.width}px, ${top.contrastBefore}:1 antes, ${top.contrastAfter}:1 después`
+        : 'sin banda de borde';
+      const hair = result.hairlineTop;
+      const hairDetail = hair && hair.visible
+        ? `hairline ${hair.color} x${hair.width}px, ${hair.contrastBefore}:1 / ${hair.contrastAfter}:1${hair.sameAsIndicator ? ' (misma banda que el indicador)' : ''}`
+        : 'hairline no visible';
+      console.log(`FOCUS ${theme} | ${result.label}: ${result.passes ? 'PASA' : 'FALLA'} | ${result.outline} | ${detail} | ${hairDetail} | ${result.pixels.join(' ')}`);
+    }
+  }
+  console.log('FOCUS_RESULT ' + JSON.stringify({
+    themes: Object.fromEntries(Object.entries(out.themes).map(([theme, data]) => [theme, {
+      file: data.file,
+      failures: data.failures,
+      results: data.results.map((r) => ({
+        id: r.id,
+        passes: r.passes,
+        error: r.error,
+        min: r.indicatorTop ? r.indicatorTop.min : null,
+        hairline: r.hairlineTop ? { visible: r.hairlineTop.visible, sameAsIndicator: r.hairlineTop.sameAsIndicator, color: r.hairlineTop.color } : null
+      }))
+    }]))
+  }));
+
+  // Código de salida para usarlo como chequeo: 1 si algún punto falla, 0 si pasa.
+  const failures = Object.values(out.themes).reduce((total, data) => total + data.failures, 0);
+  const code = failures > 0 ? 1 : 0;
+  console.log('FOCUS_EXIT ' + JSON.stringify({ failures, code }));
+  await sleep(150);
+  app.exit(code);
+}).catch((err) => {
+  console.log('FOCUS_ERROR ' + String((err && err.message) || err));
+  app.exit(1);
+});
