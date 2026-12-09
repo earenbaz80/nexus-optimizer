@@ -39,7 +39,7 @@ export const ServiceManager: React.FC = () => {
         body: JSON.stringify({ name, startupType: type }),
       });
       const data = await res.json();
-      showToast(responseText(data, t, t('svcUpdated')));
+      showToast(responseText(data, t, t('svcUpdated')), true);
       setServices((prev) =>
         prev.map((s) => (s.Name === name ? { ...s, StartType: type } : s))
       );

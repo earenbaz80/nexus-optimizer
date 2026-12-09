@@ -7,6 +7,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import type { HostMessage } from './src/shared/hostMessages';
+import { errorDetail } from './src/shared/errorDetail.js';
 import crypto from 'crypto';
 import {
   getRealInstalledApps,
@@ -440,7 +441,7 @@ export async function createApp() {
     } catch (err: any) {
       res
         .status(500)
-        .json({ success: false, messageKey: 'hostKillError', messageParams: { message: err.message } });
+        .json({ success: false, messageKey: 'hostKillError', messageParams: { message: errorDetail(err) } });
     }
   });
 
@@ -464,7 +465,7 @@ export async function createApp() {
     } catch (err: any) {
       res
         .status(500)
-        .json({ success: false, messageKey: 'hostDnsError', messageParams: { message: err.message } });
+        .json({ success: false, messageKey: 'hostDnsError', messageParams: { message: errorDetail(err) } });
     }
   });
 
@@ -485,7 +486,7 @@ export async function createApp() {
     } catch (err: any) {
       res
         .status(500)
-        .json({ success: false, messageKey: 'hostTcpError', messageParams: { message: err.message } });
+        .json({ success: false, messageKey: 'hostTcpError', messageParams: { message: errorDetail(err) } });
     }
   });
 
@@ -504,7 +505,7 @@ export async function createApp() {
     } catch (err: any) {
       res
         .status(500)
-        .json({ success: false, messageKey: 'hostScanError', messageParams: { message: err.message } });
+        .json({ success: false, messageKey: 'hostScanError', messageParams: { message: errorDetail(err) } });
     }
   });
 
@@ -620,7 +621,7 @@ export async function createApp() {
     } catch (err: any) {
       return res.status(500).json({
         messageKey: 'hostCommandError',
-        messageParams: { id: commandId, message: err.message }
+        messageParams: { id: commandId, message: errorDetail(err) }
       });
     }
   });
@@ -763,7 +764,7 @@ export async function createApp() {
     } catch (err) {
       res
         .status(500)
-        .json({ success: false, messageKey: 'hostPowerReadError', messageParams: { message: (err as Error).message } });
+        .json({ success: false, messageKey: 'hostPowerReadError', messageParams: { message: errorDetail(err) } });
     }
   });
 
@@ -817,7 +818,7 @@ export async function createApp() {
         .json({
           success: false,
           messageKey: 'hostPowerChangeError',
-          messageParams: { message: (err as Error).message }
+          messageParams: { message: errorDetail(err) }
         });
     }
   });

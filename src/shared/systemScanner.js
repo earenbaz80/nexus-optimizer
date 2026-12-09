@@ -4,6 +4,7 @@
  */
 import { exec, execFile } from 'child_process';
 import { runPrivileged } from './privileges.js';
+import { errorDetail } from './errorDetail.js';
 import { runPowerShellSlot } from './powerShellGate.js';
 import { classifyDriverSignature } from './driverSignature.js';
 import { promisify } from 'util';
@@ -650,7 +651,7 @@ export async function executeRealUninstall(data) {
                 return { success: true, messageKey: 'hostUwpUninstalled', messageParams: { name: data.packageName }, message: `Windows Store app (${data.packageName}) uninstalled.` };
             }
             catch (err) {
-                return { success: false, messageKey: 'hostUwpUninstallError', messageParams: { message: err.message }, message: `Error uninstalling UWP: ${err.message}` };
+                return { success: false, messageKey: 'hostUwpUninstallError', messageParams: { message: errorDetail(err) }, message: `Error uninstalling UWP: ${err.message}` };
             }
         }
     }
@@ -669,7 +670,7 @@ export async function executeRealUninstall(data) {
                 return { success: true, messageKey: 'hostUninstallDone', message: 'Uninstall process completed.' };
             }
             catch (err) {
-                return { success: false, messageKey: 'hostUninstallRunError', messageParams: { message: err.message }, message: `Error running the uninstaller: ${err.message}` };
+                return { success: false, messageKey: 'hostUninstallRunError', messageParams: { message: errorDetail(err) }, message: `Error running the uninstaller: ${err.message}` };
             }
         }
         else if (isLinux) {
@@ -746,7 +747,7 @@ export async function executeFixRegistryItem(data) {
         };
     }
     catch (err) {
-        return { success: false, messageKey: 'hostRegistryFixError', messageParams: { message: err.message }, message: `Error changing the registry: ${err.message}` };
+        return { success: false, messageKey: 'hostRegistryFixError', messageParams: { message: errorDetail(err) }, message: `Error changing the registry: ${err.message}` };
     }
 }
 /**
@@ -774,7 +775,7 @@ export async function executeToggleStartupItem(data) {
         return { success: true, messageKey: 'hostStartupDisabled', messageParams: { name: data.valueName }, message: `Startup entry ${data.valueName} disabled in the registry.` };
     }
     catch (err) {
-        return { success: false, messageKey: 'hostStartupError', messageParams: { message: err.message }, message: `Startup error: ${err.message}` };
+        return { success: false, messageKey: 'hostStartupError', messageParams: { message: errorDetail(err) }, message: `Startup error: ${err.message}` };
     }
 }
 /**

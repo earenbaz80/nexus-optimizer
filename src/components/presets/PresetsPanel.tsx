@@ -33,7 +33,7 @@ export const PresetsPanel: React.FC = () => {
         body: JSON.stringify({ presetId }),
       });
       const data = await res.json();
-      showToast(outcomeText(data, t) ?? (data.success ? t('presetsApplied') : t('presetsError')));
+      showToast(outcomeText(data, t) ?? (data.success ? t('presetsApplied') : t('presetsError')), true);
     } catch {
       showToast(t('presetsErrConnection'));
     } finally {

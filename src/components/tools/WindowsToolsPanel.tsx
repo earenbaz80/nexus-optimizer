@@ -75,7 +75,7 @@ export const WindowsToolsPanel: React.FC = () => {
         body: JSON.stringify({ primary, secondary }),
       });
       const data = await res.json();
-      showToast(responseText(data, t, t('wintoolsDnsUpdated')));
+      showToast(responseText(data, t, t('wintoolsDnsUpdated')), true);
     } catch {
       showToast(t('wintoolsErrDns'));
     } finally {
@@ -91,7 +91,7 @@ export const WindowsToolsPanel: React.FC = () => {
         body: JSON.stringify({ packageFullName: pkg }),
       });
       const data = await res.json();
-      showToast(responseText(data, t, t('hostAppxRemoved')));
+      showToast(responseText(data, t, t('hostAppxRemoved')), true);
       setAppxList((prev) => prev.filter((a) => a.PackageFullName !== pkg));
     } catch {
       showToast(t('wintoolsErrAppx'));
@@ -106,7 +106,7 @@ export const WindowsToolsPanel: React.FC = () => {
         body: JSON.stringify({ featureName: name, enable }),
       });
       const data = await res.json();
-      showToast(responseText(data, t, t('wintoolsFeatureUpdated')));
+      showToast(responseText(data, t, t('wintoolsFeatureUpdated')), true);
       setFeatures((prev) =>
         prev.map((f) => (f.FeatureName === name ? { ...f, State: enable ? 'Enabled' : 'Disabled' } : f))
       );

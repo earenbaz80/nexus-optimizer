@@ -19,7 +19,7 @@ export const WindowsUpdatePanel: React.FC = () => {
         body: JSON.stringify({ tweakId, action: 'apply' }),
       });
       const data = await res.json();
-      showToast(outcomeText(data, t) ?? (data.success ? t('winUpdateApplied') : t('winUpdateError')));
+      showToast(outcomeText(data, t) ?? (data.success ? t('winUpdateApplied') : t('winUpdateError')), true);
     } catch {
       showToast(t('winUpdateErrConnection'));
     } finally {
@@ -36,7 +36,7 @@ export const WindowsUpdatePanel: React.FC = () => {
         body: JSON.stringify({ tweakId: 'wu-pause-updates', action: 'apply' }),
       });
       const data = await res.json();
-      showToast(outcomeText(data, t) ?? t('winUpdatePaused'));
+      showToast(outcomeText(data, t) ?? t('winUpdatePaused'), true);
     } catch {
       showToast(t('winUpdateErrPause'));
     } finally {

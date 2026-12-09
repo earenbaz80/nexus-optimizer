@@ -1295,6 +1295,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     menuHelp: "Ayuda",
     menuAbout: "Acerca de Nexus Optimizer",
     hostElevationNoResult: "El comando elevado no devolvió ningún resultado.",
+    hostElevationTimeout: "Windows no respondió al pedido de administrador.",
   },
   en: {
     // Header & Nav
@@ -2577,6 +2578,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     menuHelp: "Help",
     menuAbout: "About Nexus Optimizer",
     hostElevationNoResult: "The elevated command did not return a result.",
+    hostElevationTimeout: "Windows did not answer the administrator prompt.",
   },
   de: {
     // Header & Nav
@@ -3855,6 +3857,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     menuHelp: "Hilfe",
     menuAbout: "Über Nexus Optimizer",
     hostElevationNoResult: "Der erhöhte Befehl hat kein Ergebnis zurückgegeben.",
+    hostElevationTimeout: "Windows hat nicht auf die Administratoranfrage geantwortet.",
   },
   fr: {
     // Header & Nav
@@ -5133,6 +5136,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     menuHelp: "Aide",
     menuAbout: "À propos de Nexus Optimizer",
     hostElevationNoResult: "La commande élevée n’a renvoyé aucun résultat.",
+    hostElevationTimeout: "Windows n’a pas répondu à la demande d’administrateur.",
   },
   it: {
     // Header & Nav
@@ -6411,6 +6415,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     menuHelp: "Guida",
     menuAbout: "Informazioni su Nexus Optimizer",
     hostElevationNoResult: "Il comando elevato non ha restituito alcun risultato.",
+    hostElevationTimeout: "Windows non ha risposto alla richiesta di amministratore.",
   },
   pt: {
     // Header & Nav
@@ -7689,6 +7694,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     menuHelp: "Ajuda",
     menuAbout: "Acerca do Nexus Optimizer",
     hostElevationNoResult: "O comando elevado não devolveu nenhum resultado.",
+    hostElevationTimeout: "O Windows não respondeu ao pedido de administrador.",
   },
   ja: {
     // Header & Nav
@@ -8967,6 +8973,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     menuHelp: "ヘルプ",
     menuAbout: "Nexus Optimizer について",
     hostElevationNoResult: "昇格したコマンドから結果が返されませんでした。",
+    hostElevationTimeout: "Windows が管理者の確認に応答しませんでした。",
   }
 };
 

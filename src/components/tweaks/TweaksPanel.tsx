@@ -39,7 +39,7 @@ export const TweaksPanel: React.FC = () => {
       });
       const data = await res.json();
       if (data.success) {
-        showToast(outcomeText(data, t) ?? t('tweaksApplied'));
+        showToast(outcomeText(data, t) ?? t('tweaksApplied'), true);
         if (action === 'apply') {
           setApplied((prev) => new Set(prev).add(tweakId));
         } else {
@@ -50,7 +50,7 @@ export const TweaksPanel: React.FC = () => {
           });
         }
       } else {
-        showToast(outcomeText(data, t) ?? t('tweaksErrApply'));
+        showToast(outcomeText(data, t) ?? t('tweaksErrApply'), true);
       }
     } catch (err) {
       showToast(t('tweaksErrConnection'));

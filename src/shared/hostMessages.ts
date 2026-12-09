@@ -6,13 +6,23 @@
  * plain `text` is kept for a message that is data, not app copy, e.g. what a
  * system command printed.
  */
+
+/** A value for a sentence: text, a number, or another message to translate. */
+export type HostParam = string | number | { key: string; params?: Record<string, HostParam> };
+
 export type HostMessage =
-  | { key: string; params?: Record<string, string | number> }
+  | { key: string; params?: Record<string, HostParam> }
   | { text: string };
 
 /** Params object, or undefined when the body sent something else. */
-function paramsOf(raw: unknown): Record<string, string | number> | undefined {
-  return raw && typeof raw === 'object' ? (raw as Record<string, string | number>) : undefined;
+function paramsOf(raw: unknown): Record<string, HostParam> | undefined {
+  return raw && typeof raw === 'object' ? (raw as Record<string, HostParam>) : undefined;
+}
+
+/** A param can be its own message, e.g. an elevation error inside a sentence. */
+function paramText(value: HostParam, translate: (key: string) => string): string {
+  if (value && typeof value === 'object' && 'key' in value) return hostText(value, translate);
+  return String(value);
 }
 
 /**
@@ -84,7 +94,7 @@ export function hostText(message: HostMessage, translate: (key: string) => strin
   const template = translate(message.key);
   if (!message.params) return template;
   return Object.entries(message.params).reduce(
-    (acc, [name, value]) => acc.replace(`{${name}}`, String(value)),
+    (acc, [name, value]) => acc.replace(`{${name}}`, paramText(value, translate)),
     template
   );
 }

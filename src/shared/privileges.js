@@ -23,6 +23,7 @@ const ELEVATED_SIDS = ['S-1-16-12288', 'S-1-16-16384'];
 const CANCELED_KEY = 'hostElevationCanceled';
 const EXIT_CODE_KEY = 'hostElevationExitCode';
 const NO_RESULT_KEY = 'hostElevationNoResult';
+const TIMEOUT_KEY = 'hostElevationTimeout';
 
 /**
  * Reads `whoami /groups` output and tells whether the token is elevated.
@@ -162,13 +163,21 @@ async function runElevated(file, args, options = {}) {
     fs.writeFileSync(inner, buildElevatedWrapperScript({ file, args, outFile, codeFile }), 'utf8');
     const launch = buildElevationLaunch(inner);
 
+    // The wait must cover the user's decision at the Windows prompt, which is
+    // longer than the command timeout and does not depend on it.
+    const waitMs = Math.max((options.timeout || 120000) + 30000, 180000);
     try {
       await execFileAsync(launch.file, launch.args, {
-        timeout: (options.timeout || 120000) + 30000,
+        timeout: waitMs,
         windowsHide: true,
         maxBuffer: 1024 * 1024,
       });
     } catch (err) {
+      if (err?.killed || err?.signal === 'SIGTERM') {
+        const timedOut = new Error('Windows did not answer the administrator prompt.');
+        timedOut.messageKey = TIMEOUT_KEY;
+        throw timedOut;
+      }
       if (isElevationCanceled(err)) {
         const canceled = new Error(CANCELED_KEY);
         canceled.code = 'NEXUS_ELEVATION_CANCELED';

@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   minimize: () => ipcRenderer.invoke('app:minimize'),
   maximize: () => ipcRenderer.invoke('app:maximize'),
   close: () => ipcRenderer.invoke('app:close'),
+  focusWindow: () => ipcRenderer.send('app:focus-window'),
   getVersion: () => ipcRenderer.invoke('app:get-version'),
   isPackaged: () => ipcRenderer.invoke('app:is-packaged'),
   // Base URL of the API the main process started; the session cookie is

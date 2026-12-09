@@ -102,6 +102,13 @@ function applyAppMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
 }
 
+ipcMain.on('app:focus-window', () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+});
+
 ipcMain.on('app:set-menu-labels', (_event, labels) => {
   if (!labels || typeof labels !== 'object') return;
   const next = { ...DEFAULT_MENU_LABELS };

@@ -5,6 +5,7 @@ export interface ElectronAPI {
   minimize?: () => void;
   maximize?: () => void;
   close?: () => void;
+  focusWindow?: () => void;
   getVersion?: () => Promise<string>;
   isPackaged?: () => Promise<boolean>;
   /** Base URL of the API the shell started, e.g. http://127.0.0.1:53124 */

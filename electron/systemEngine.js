@@ -5,6 +5,7 @@
  */
 
 import { exec } from 'child_process';
+import { errorDetail } from '../src/shared/errorDetail.js';
 import { promisify } from 'util';
 import os from 'os';
 import fs from 'fs';
@@ -185,7 +186,7 @@ export async function executeKillProcess(pid) {
     return {
       success: false,
       messageKey: 'hostKillFailedDetail',
-      messageParams: { pid, message: err.message }
+      messageParams: { pid, message: errorDetail(err) }
     };
   }
 }
@@ -203,7 +204,7 @@ export async function executeFlushDns() {
     await execAsync('sudo dscacheutil -flushcache; sudo killall -m DNSResponder');
     return { success: true, messageKey: 'hostDnsMacDone' };
   } catch (err) {
-    return { success: false, messageKey: 'hostDnsFlushError', messageParams: { message: err.message } };
+    return { success: false, messageKey: 'hostDnsFlushError', messageParams: { message: errorDetail(err) } };
   }
 }
 
@@ -219,7 +220,7 @@ export async function executeTuneTcp() {
     }
     return { success: false, messageKey: 'hostTcpUnsupported' };
   } catch (err) {
-    return { success: false, messageKey: 'hostTcpFlushError', messageParams: { message: err.message } };
+    return { success: false, messageKey: 'hostTcpFlushError', messageParams: { message: errorDetail(err) } };
   }
 }
 
@@ -234,7 +235,7 @@ export async function executeScanDrivers() {
       ? { success: true, message: output }
       : { success: true, messageKey: 'hostScanPnpQuiet' };
   } catch (err) {
-    return { success: false, messageKey: 'hostScanFailedDetail', messageParams: { message: err.message } };
+    return { success: false, messageKey: 'hostScanFailedDetail', messageParams: { message: errorDetail(err) } };
   }
 }
 

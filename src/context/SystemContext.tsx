@@ -224,7 +224,7 @@ interface SystemContextType {
   
   // UI Notifications
   toastMessage: string | null;
-  showToast: (msg: string) => void;
+  showToast: (msg: string, bringToFront?: boolean) => void;
 
   // Sidebar Collapsible state
   isSidebarCollapsed: boolean;
@@ -530,11 +530,20 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [toolkitStatusMessage, setToolkitStatusMessage] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, bringToFront = false) => {
     setToastMessage(msg);
+    // An answer that comes back after a Windows prompt needs to be seen: bring
+    // the window back. Background notices must not steal focus.
+    if (bringToFront) {
+      try {
+        window.electronAPI?.focusWindow?.();
+      } catch {
+        // ignore
+      }
+    }
     setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 4000);
+    }, 8000);
   }, []);
 
   // Backup/restore of configuration (#backup)
