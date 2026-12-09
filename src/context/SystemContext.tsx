@@ -1047,7 +1047,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       );
     } catch (err) {
       // Without a real plan change the label would lie, so keep the old one.
-      showToast(t('toastPowerFailed').replace('{message}', (err as Error).message));
+      showToast(t('hostPowerChangeError').replace('{message}', (err as Error).message));
     }
   };
 
@@ -1734,11 +1734,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast(t('toastDnsPurging'));
     const res = await executeRealFlushDns();
     if (!res.success) {
-      showToast(res.message || t('toastDnsFailed'));
+      showToast(res.message || t('hostDnsFailed'));
       return;
     }
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(res.message || t('toastDnsDone'));
+    showToast(res.message || t('hostDnsDone'));
 
     const run: AuditTextRecord = {
       kind: 'dns',
@@ -1759,11 +1759,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast(t('toastTcpTuning'));
     const res = await executeRealOptimizeTcp();
     if (!res.success) {
-      showToast(res.message || t('toastTcpFailed'));
+      showToast(res.message || t('hostTcpFailed'));
       return;
     }
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(res.message || t('toastTcpDone'));
+    showToast(res.message || t('hostTcpDone'));
 
     const run: AuditTextRecord = {
       kind: 'tcp',
