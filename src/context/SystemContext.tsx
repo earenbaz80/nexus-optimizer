@@ -31,8 +31,6 @@ import {
   fetchRealHostProcesses,
   fetchRealHostDrivers,
   fetchRealHostSoftware,
-  fetchRealHostServices,
-  fetchRealHostConfiguration,
   fetchRealHostDisks,
   measureRealPing,
   executeRealUninstallApp,
@@ -52,6 +50,7 @@ import {
   RealHostInfo,
   RealHostProcess
 } from '../utils/realSystemEngine';
+import { useHostInspection, HostInspection, HostPhase } from '../hooks/useHostInspection';
 import { buildScanCategories, summarizeScan, summarizeOptimization } from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
 import { actionsHeading, describeActions, incompleteRunMessage } from '../shared/actions';
@@ -108,6 +107,10 @@ interface SystemContextType {
   isRealHardwareDetected: boolean;
   isDesktopEnvironment: boolean;
   hasCheckedSystem: boolean;
+  /** Phase of the host read: idle, loading, ready or error. */
+  hostPhase: HostPhase;
+  /** Reason of the failed host read, or null. */
+  hostError: string | null;
   
   // CRT Color Theme Switcher
   crtTheme: 'commander' | 'green' | 'amber' | 'cyber';
@@ -527,7 +530,6 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     score = Math.max(0, Math.min(100, score));
     setHealthScore(score);
   }, [registryItems, startupItems, hostInfo]);
-  const [isInspectingHardware, setIsInspectingHardware] = useState<boolean>(true);
   const [isRefreshingProcesses, setIsRefreshingProcesses] = useState<boolean>(false);
 
   // Telemetry state: nothing is reported until a probe answers. No 42% RAM, no
@@ -640,31 +642,20 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [showToast]);
 
-  // Refresh Hardware, Storage and Processes with 100% REAL data
-  const refreshRealHardwareReport = useCallback(async () => {
-    setIsInspectingHardware(true);
-    try {
-      const [
-        report, 
-        audit, 
-        host, 
-        hostProcesses, 
-        hostDrivers, 
-        hostSoftware, 
-        hostServices, 
-        hostConfigs, 
-        pingResult
-      ] = await Promise.all([
-        getFullSystemReport(),
-        auditRealClientStorage(),
-        fetchRealHostInfo(),
-        fetchRealHostProcesses(),
-        fetchRealHostDrivers(),
-        fetchRealHostSoftware(),
-        fetchRealHostServices(),
-        fetchRealHostConfiguration(),
-        measureRealPing()
-      ]);
+  // Maps one host inspection into the UI state. The read itself, its phase and
+  // the retry live in useHostInspection.
+  const applyHostInspection = useCallback((inspection: HostInspection) => {
+    const {
+      report,
+      audit,
+      host,
+      processes: hostProcesses,
+      drivers: hostDrivers,
+      software: hostSoftware,
+      services: hostServices,
+      configs: hostConfigs,
+      pingMs
+    } = inspection;
 
       // A fresh inspection re-reads everything but audio: keep the frequency
       // and latency the user probed, instead of dropping them back to null.
@@ -707,7 +698,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       // Update scan categories with actual live measurements
-      setScanCategories(buildScanCategories({ audit, host, report, pingMs: pingResult.latencyMs, unavailable: t('measurementUnavailable') }));
+      setScanCategories(buildScanCategories({ audit, host, report, pingMs, unavailable: t('measurementUnavailable') }));
 
       // Build 100% Real Drivers list
       const combinedDrivers: DriverItem[] = [...hostDrivers];
@@ -779,22 +770,16 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         };
       });
 
-    } catch (err) {
-      console.error('Error during real telemetry inspection:', err);
-      setIsSupportedOS(false);
-      setIsRealHardwareDetected(false);
-      setDrivers([]);
-      setSoftware([]);
-      setProcesses([]);
-    } finally {
-      setIsInspectingHardware(false);
-    }
-  }, []);
+  }, [t]);
 
-  // Run hardware detection on mount
-  useEffect(() => {
-    refreshRealHardwareReport();
-  }, [refreshRealHardwareReport]);
+  // Host layer: fetching, phase and retry. The screens read the phase, so a
+  // failed read shows its own notice in place of the "computers only" guard.
+  const {
+    phase: hostPhase,
+    error: hostError,
+    reload: refreshRealHardwareReport
+  } = useHostInspection(applyHostInspection);
+  const isInspectingHardware = hostPhase === 'idle' || hostPhase === 'loading';
 
   // Live telemetry: re-reads the host over IPC inside Electron or over the local
   // API elsewhere, every TELEMETRY_POLL_MS, and pauses while the window is hidden.
@@ -1665,6 +1650,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isRealHardwareDetected,
         isDesktopEnvironment,
         hasCheckedSystem,
+        hostPhase,
+        hostError,
         crtTheme,
         setCrtTheme,
         language,

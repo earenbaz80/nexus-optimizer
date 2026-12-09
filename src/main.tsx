@@ -34,10 +34,12 @@ if (import.meta.env.PROD && !isElectronShell && typeof window !== 'undefined' &&
   }
 }
 
-// Render root with error boundary
+// Render root with error boundary. No fallback prop: `fallback={<App />}`
+// remounted the tree that just failed, and a second throw left the window
+// blank. The boundary now shows its own retry panel.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ErrorBoundary fallback={<App />}>
+    <ErrorBoundary>
       <App />
     </ErrorBoundary>
   </StrictMode>

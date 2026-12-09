@@ -45,6 +45,8 @@ const AppContent: React.FC = () => {
     isRealHardwareDetected,
     isDesktopEnvironment,
     hasCheckedSystem,
+    hostPhase,
+    hostError,
     realReport,
     hostInfo,
     refreshRealHardwareReport,
@@ -111,6 +113,52 @@ const AppContent: React.FC = () => {
             <RefreshCw className="w-4 h-4 animate-spin text-cyan-400" />
             <span>{t('appPostValidating')}</span>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 0. Host layer: the local server did not answer. This is not a mobile
+  // device, so it must not show the "computers only" guard; it says what
+  // failed and lets the user retry.
+  if (hostPhase === 'error') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
+        <div className="max-w-xl w-full border-4 border-amber-400 bg-[var(--chrome)] p-6 space-y-4 shadow-[0_0_30px_rgba(251,191,36,0.45)]">
+          <div className="flex items-center gap-3 border-b-2 border-amber-400 pb-3">
+            <AlertTriangle className="w-8 h-8 text-amber-400" />
+            <div>
+              <h1 className="text-base font-extrabold text-amber-300 tracking-wider">
+                {t('appHostErrorTitle')}
+              </h1>
+              <p className="text-[11px] text-slate-400">
+                {t('appHostErrorSubtitle')}
+              </p>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-300 leading-relaxed">
+            {t('appHostErrorBody')}
+          </p>
+
+          {hostError && (
+            <p className="text-[11px] text-amber-200 bg-[var(--danger-surface)] border border-amber-700 p-2 break-words">
+              {hostError}
+            </p>
+          )}
+
+          <button
+            onClick={() => { void refreshRealHardwareReport(); }}
+            disabled={isInspectingHardware}
+            className="px-3 py-1.5 bg-amber-400 text-black font-bold text-xs hover:bg-amber-300 disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isInspectingHardware ? 'animate-spin' : ''}`} />
+            <span>{t('appHostErrorRetry')}</span>
+          </button>
+
+          <p className="text-[11px] text-slate-400">
+            {t('appHostErrorHint')}
+          </p>
         </div>
       </div>
     );
