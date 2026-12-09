@@ -270,7 +270,13 @@ export const ManualDriverScanner: React.FC = () => {
                       <div className="text-[10px] text-cyan-400 font-mono">{d.hardwareId}</div>
                     </div>
                     <span className={`text-[10px] px-1 border ${d.signature === 'whql' ? 'bg-emerald-950 text-emerald-300 border-emerald-500' : d.signature === 'unsigned' ? 'bg-rose-950 text-rose-300 border-rose-500' : 'bg-cyan-950 text-cyan-300 border-cyan-700'}`}>
-                      {d.signature === 'whql' ? 'WHQL' : d.signature === 'vendor' ? 'Firmado' : d.signature === 'unsigned' ? 'Firma inválida' : 'Firma no verificable'}
+                      {d.signature === 'whql'
+                        ? 'WHQL'
+                        : d.signature === 'vendor'
+                        ? t('drvSigVendor')
+                        : d.signature === 'unsigned'
+                        ? t('drvSigInvalid')
+                        : t('drvSigUnverified')}
                     </span>
                   </div>
                 ))}

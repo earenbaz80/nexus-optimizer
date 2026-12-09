@@ -324,8 +324,8 @@ export const SmartCareDashboard: React.FC = () => {
               </div>
               <div>
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-200 text-xs font-bold">CARGA CPU</span>
-                  <HelpTooltip title="Carga del Procesador" text="Uso en tiempo real de los núcleos del procesador físico." />
+                  <span className="text-slate-200 text-xs font-bold">{t('scCpuLabel')}</span>
+                  <HelpTooltip title={t('scCpuTooltipTitle')} text={t('scCpuTooltipText')} />
                 </div>
                 <span className="text-yellow-300 font-extrabold text-sm sm:text-base font-orbitron crt-glow-yellow block mt-0.5">
                   {telemetry.cpuTotal === null ? t('measurementUnavailable') : `${telemetry.cpuTotal}%`}
