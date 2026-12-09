@@ -113,7 +113,9 @@ export const DriverSoftwareUpdater: React.FC = () => {
               </span>
             </h2>
             <p className="text-xs text-slate-300">
-              {driverPlatform === 'windows' ? t('drvHeroDescWindows') : t('drvHeroDescLinux')}
+              {driverPlatform === 'windows'
+                ? `${t('drvHeroDescWindows')}${t('hostNoUpdateNote')}`
+                : t('drvHeroDescLinux')}
             </p>
           </div>
 
@@ -208,6 +210,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
             <Filter className="w-3 h-3 text-cyan-400 ml-1" />
             <span className="text-slate-300">
               {t('drvFilterInstalledNote').replace('{count}', String(drivers.length + software.length))}
+              {t('hostNoUpdateNote')}
             </span>
           </div>
         )}

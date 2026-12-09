@@ -121,11 +121,11 @@ lsmod | head -n 25
             <h4 className="text-xs font-bold text-white uppercase flex items-center gap-2">
               <span>{t('nativeHardwareScanCommands')}</span>
               <span className="text-[10px] text-yellow-300 bg-[var(--panel-btn)] px-1 border border-yellow-400">
-                EJECUCIÓN MANUAL
+                {t('wntManualRun')}
               </span>
             </h4>
             <p className="text-[11px] text-slate-300">
-              Scripts para ejecutar en tu sistema con herramientas oficiales (PowerShell, pnputil, winget, lspci, lscpu). La app solo los muestra y los copia.
+              {t('wntIntro')}
             </p>
           </div>
         </div>
@@ -144,7 +144,7 @@ lsmod | head -n 25
             className={`px-2 py-0.5 border cursor-pointer flex items-center gap-1 ${
               activeToolTab === 'winget' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[var(--panel-sunken)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
-            aria-label="Actualizador de software winget"
+            aria-label={t('wntTabWinget')}
           >
             <Package className="w-3.5 h-3.5" />
             <span>winget</span>
@@ -154,7 +154,7 @@ lsmod | head -n 25
             className={`px-2 py-0.5 border cursor-pointer flex items-center gap-1 ${
               activeToolTab === 'cmd' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[var(--panel-sunken)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
-            aria-label="Símbolo del sistema CMD (.bat)"
+            aria-label={t('wntTabCmd')}
           >
             <FileCode className="w-3.5 h-3.5" />
             <span>CMD (.bat)</span>
@@ -164,7 +164,7 @@ lsmod | head -n 25
             className={`px-2 py-0.5 border cursor-pointer flex items-center gap-1 ${
               activeToolTab === 'linux' ? 'bg-cyan-400 text-black font-bold border-white' : 'bg-[var(--panel-sunken)] text-slate-300 border-cyan-800 hover:border-cyan-400'
             }`}
-            aria-label="Terminal Bash Linux"
+            aria-label={t('wntTabLinux')}
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>Linux Bash</span>
@@ -177,13 +177,13 @@ lsmod | head -n 25
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-cyan-300 text-[11px] font-bold">
-                Script PowerShell para forzar redetección de hardware y listar controladores firmados:
+                {t('wntPsScanDesc')}
               </span>
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => copyToClipboard(powershellDriverScan, 'ps-scan')}
                   className="px-2 py-0.5 bg-cyan-900 hover:bg-cyan-800 text-cyan-200 border border-cyan-500 flex items-center gap-1 cursor-pointer"
-                  aria-label="Copiar script PowerShell de escaneo"
+                  aria-label={t('wntCopyPsScan')}
                 >
                   {copiedKey === 'ps-scan' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedKey === 'ps-scan' ? t('copiedLabel') : t('copyLabel')}</span>
@@ -191,7 +191,7 @@ lsmod | head -n 25
                 <button
                   onClick={() => downloadScriptFile(powershellDriverScan, 'NexusOptimizer-Scan.ps1')}
                   className="px-2 py-0.5 bg-yellow-400 hover:bg-yellow-300 text-black font-bold flex items-center gap-1 cursor-pointer"
-                  aria-label="Descargar script PowerShell de escaneo"
+                  aria-label={t('wntDownloadPsScan')}
                 >
                   <Download className="w-3 h-3" />
                   <span>{t('downloadPs1')}</span>
@@ -208,12 +208,12 @@ lsmod | head -n 25
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-cyan-300 text-[11px] font-bold">
-                Actualizador oficial de software de Windows (Windows Package Manager):
+                {t('wntWingetDesc')}
               </span>
               <button
                 onClick={() => copyToClipboard('winget upgrade --all --include-unknown', 'winget-all')}
                 className="px-2 py-0.5 bg-cyan-900 hover:bg-cyan-800 text-cyan-200 border border-cyan-500 flex items-center gap-1 cursor-pointer"
-                aria-label="Copiar comando winget upgrade --all --include-unknown"
+                aria-label={t('wntCopyWinget')}
               >
                 {copiedKey === 'winget-all' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                 <span>{copiedKey === 'winget-all' ? t('copiedLabel') : t('copyCommandLabel')}</span>
@@ -229,7 +229,7 @@ lsmod | head -n 25
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-cyan-300 text-[11px] font-bold">
-                Archivo por lotes CMD (.bat) para auditoría de controladores en Windows:
+                {t('wntCmdDesc')}
               </span>
               <button
                 onClick={() => downloadScriptFile(cmdDriverQuery, 'NexusOptimizer-Audit.bat')}
@@ -249,13 +249,13 @@ lsmod | head -n 25
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-cyan-300 text-[11px] font-bold">
-                Comandos de inspección de hardware y controladores en GNU/Linux Desktop:
+                {t('wntLinuxDesc')}
               </span>
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => copyToClipboard(linuxTerminalCommands, 'linux-cmd')}
                   className="px-2 py-0.5 bg-cyan-900 hover:bg-cyan-800 text-cyan-200 border border-cyan-500 flex items-center gap-1 cursor-pointer"
-                  aria-label="Copiar comandos terminal Linux"
+                  aria-label={t('wntCopyLinux')}
                 >
                   {copiedKey === 'linux-cmd' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedKey === 'linux-cmd' ? t('copiedLabel') : t('copyLabel')}</span>
@@ -263,7 +263,7 @@ lsmod | head -n 25
                 <button
                   onClick={() => downloadScriptFile(linuxTerminalCommands, 'nexusoptimizer-linux.sh')}
                   className="px-2 py-0.5 bg-yellow-400 hover:bg-yellow-300 text-black font-bold flex items-center gap-1 cursor-pointer"
-                  aria-label="Descargar script Linux .sh"
+                  aria-label={t('wntDownloadLinux')}
                 >
                   <Download className="w-3 h-3" />
                   <span>{t('downloadSh')}</span>

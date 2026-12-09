@@ -243,12 +243,15 @@ const toProcessItems = (hostProcesses: RealHostProcess[] | null | undefined): Pr
  * size and its kind; it never reports an available version, an update state or
  * a severity, so none of those is invented here.
  */
-const toSoftwareItems = (rows: any[] | null | undefined): SoftwareItem[] =>
+const toSoftwareItems = (
+  rows: any[] | null | undefined,
+  fallbackCategory: string
+): SoftwareItem[] =>
   (rows ?? []).map((s) => ({
     id: s.id,
     name: s.name,
     publisher: s.publisher || '',
-    category: s.category || 'Software del sistema',
+    category: s.category || fallbackCategory,
     currentVersion: s.currentVersion || s.version || '',
     sizeMb: typeof s.sizeMb === 'number' ? s.sizeMb : null
   }));
@@ -477,11 +480,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       a.download = 'nexus-optimizer-config.json';
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Configuración exportada.');
+      showToast(t('toastConfigExported'));
     } catch {
-      showToast('Error exportando configuración.');
+      showToast(t('toastConfigExportFailed'));
     }
-  }, [theme, soundBeepEnabled, showToast]);
+  }, [theme, soundBeepEnabled, showToast, t]);
 
   const importConfig = useCallback(async (file: File) => {
     try {
@@ -489,11 +492,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const config = JSON.parse(text);
       if (config.theme) setTheme(config.theme);
       if (typeof config.soundBeepEnabled === 'boolean') setSoundBeepEnabled(config.soundBeepEnabled);
-      showToast('Configuración importada.');
+      showToast(t('toastConfigImported'));
     } catch {
-      showToast('Error importando configuración.');
+      showToast(t('toastConfigImportFailed'));
     }
-  }, [setTheme, setSoundBeepEnabled, showToast]);
+  }, [setTheme, setSoundBeepEnabled, showToast, t]);
 
   // CRT Theme Switcher
   const [crtTheme, setCrtTheme] = useState<'commander' | 'green' | 'amber' | 'cyber'>('commander');
@@ -562,7 +565,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     id: s.id,
     name: s.name,
     publisher: s.publisher,
-    installDate: s.installDate || 'Instalado en el sistema',
+    installDate: s.installDate || t('installedOnHost'),
     sizeMb: s.sizeMb,
     version: s.currentVersion || s.version || '',
     uninstallString: s.uninstallString,
@@ -581,7 +584,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const readHostInventory = async (): Promise<{ software: any[]; apps: InstalledAppItem[] } | null> => {
     const hostSoftware = await readHostSoftware();
     if (!hostSoftware) return null;
-    return { software: toSoftwareItems(hostSoftware), apps: hostSoftware.map(toInstalledApp) };
+    return {
+      software: toSoftwareItems(hostSoftware, t('softwareSystemCategory')),
+      apps: hostSoftware.map(toInstalledApp)
+    };
   };
 
   /**
@@ -590,20 +596,20 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
    */
   const refreshInstalledApps = async (): Promise<boolean> => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Releyendo el inventario del host...');
+    showToast(t('toastInventoryReloading'));
 
     const inventory = await readHostInventory();
     // An empty answer means the read failed, not that the PC has no software:
     // keep the current list instead of blanking it.
     if (!inventory || inventory.apps.length === 0) {
-      showToast('No se pudo leer el inventario del host (respuesta vacía). Reintentá en unos segundos.');
+      showToast(t('toastInventoryEmpty'));
       return false;
     }
 
     setSoftware(inventory.software);
     setInstalledApps(inventory.apps);
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(`Inventario actualizado: ${inventory.apps.length} aplicaciones instaladas.`);
+    showToast(t('toastInventoryUpdated').replace('{count}', String(inventory.apps.length)));
     return true;
   };
 
@@ -632,15 +638,15 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const rows = toProcessItems(await fetchRealHostProcesses());
       setProcesses(rows);
       showToast(rows.length > 0
-        ? `Lista de procesos releída: ${rows.length} procesos en ejecución.`
-        : 'El host no devolvió procesos: la lista quedó vacía.');
+        ? t('toastProcessesReloaded').replace('{count}', String(rows.length))
+        : t('toastProcessesEmpty'));
     } catch (err) {
       console.error('Error refreshing host processes:', err);
-      showToast('No se pudo releer la lista de procesos: el host no respondió.');
+      showToast(t('toastProcessesFailed'));
     } finally {
       setIsRefreshingProcesses(false);
     }
-  }, [showToast]);
+  }, [showToast, t]);
 
   // Maps one host inspection into the UI state. The read itself, its phase and
   // the retry live in useHostInspection.
@@ -709,7 +715,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setDrivers(combinedDrivers);
 
       // Real Software from host
-      setSoftware(toSoftwareItems(hostSoftware));
+      setSoftware(toSoftwareItems(hostSoftware, t('softwareSystemCategory')));
 
       // Real Installed Apps (mirrors real software packages for uninstaller view)
       setInstalledApps(hostSoftware.map(toInstalledApp));
@@ -965,7 +971,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         body: JSON.stringify({ profile })
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.message || 'el host rechazó el cambio');
+      if (!data.success) throw new Error(data.message || t('toastPowerRejected'));
 
       setBoostProfileState(profile);
       if (data.active?.name) setActivePowerPlan(data.active.name);
@@ -973,14 +979,14 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         id: `log-${Date.now()}`,
         timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
         category: 'Optimization',
-        action: `Perfil de energía cambiado a: ${profile.toUpperCase()}`,
-        details: data.message || 'Plan de energía de Windows actualizado.'
+        action: t('auditPowerChanged').replace('{profile}', profile.toUpperCase()),
+        details: data.message || t('auditPowerUpdated')
       };
       setAuditLogs((prev) => [log, ...prev]);
-      showToast(data.message || `Perfil activo: ${profile.toUpperCase()}.`);
+      showToast(data.message || t('toastProfileActive').replace('{profile}', profile.toUpperCase()));
     } catch (err) {
       // Without a real plan change the label would lie, so keep the old one.
-      showToast(`No se pudo cambiar el plan de energía: ${(err as Error).message}`);
+      showToast(t('toastPowerFailed').replace('{message}', (err as Error).message));
     }
   };
 
@@ -1023,16 +1029,16 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     // El progreso es la cantidad de sondas que terminaron, no un temporizador:
     // cada paso lee algo real del navegador o del host.
-    setCurrentScanningCategory('Midiendo almacenamiento del cliente...');
+    setCurrentScanningCategory(t('scanPhaseStorage'));
     const audit = await auditRealClientStorage().catch(() => null);
     setScanProgress(33);
 
-    setCurrentScanningCategory('Leyendo estado del host...');
+    setCurrentScanningCategory(t('scanPhaseHost'));
     const host = await fetchRealHostInfo();
     const report = await getFullSystemReport().catch(() => null);
     setScanProgress(66);
 
-    setCurrentScanningCategory('Midiendo latencia de red...');
+    setCurrentScanningCategory(t('scanPhasePing'));
     const ping = await measureRealPing();
     setScanProgress(100);
 
@@ -1059,8 +1065,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (soundBeepEnabled) soundEffects.actionSuccess();
     showToast(
       summary.success
-        ? `Diagnóstico real: ${foundCount} elementos, ${recoverableMb.toFixed(1)} MB recuperables.`
-        : `Diagnóstico incompleto: ${summary.failed.join(' ')}`
+        ? t('toastDiagDone')
+            .replace('{count}', String(foundCount))
+            .replace('{mb}', recoverableMb.toFixed(1))
+        : t('toastDiagIncomplete').replace('{message}', summary.failed.join(' '))
     );
   };
 
@@ -1070,7 +1078,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     setScanState('fixing');
     setScanProgress(0);
-    setCurrentScanningCategory('Purgando caché y búferes...');
+    setCurrentScanningCategory(t('scanPhasePurge'));
 
     const beforeRamUsedGb = telemetry.ramUsedGb;
     const beforeRamPct = telemetry.ramPercentage;
@@ -1083,7 +1091,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     // La RAM de después se vuelve a leer del host: restarle los MB borrados era
     // una cuenta inventada que además no medía memoria liberada.
-    setCurrentScanningCategory('Releyendo memoria del host...');
+    setCurrentScanningCategory(t('scanPhaseRam'));
     const afterHost = await fetchRealHostInfo();
     setScanProgress(90);
 
@@ -1095,7 +1103,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (summary.applied.length > 0) {
       setTotalIssuesRepaired((prev) => prev + summary.applied.length);
     }
-    setLastOptimizationDate('Ahora mismo');
+    setLastOptimizationDate(t('lastOptNow'));
     setScanCategories((prev) =>
       prev.map((cat) =>
         summary.cleanedCategoryIds.includes(cat.id) ? { ...cat, status: 'clean', count: 0, sizeMb: 0 } : cat
@@ -1117,23 +1125,27 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const ramLine =
       summary.afterRamUsedGb === null
-        ? `RAM antes: ${beforeRamUsedGb} GB (${beforeRamPct}%). Después: el host no respondió a la relectura.`
-        : `RAM: ${beforeRamUsedGb} GB (${beforeRamPct}%) -> ${summary.afterRamUsedGb} GB (${summary.afterRamPct}%).`;
+        ? t('auditRamBeforeUnread')
+            .replace('{before}', String(beforeRamUsedGb))
+            .replace('{pct}', String(beforeRamPct))
+        : t('auditRamLine')
+            .replace('{before}', String(beforeRamUsedGb))
+            .replace('{beforePct}', String(beforeRamPct))
+            .replace('{after}', String(summary.afterRamUsedGb))
+            .replace('{afterPct}', String(summary.afterRamPct));
 
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: summary.success
-        ? 'Limpieza profunda y purga de búferes completadas'
-        : 'Limpieza profunda terminada con errores',
+      action: summary.success ? t('auditCleanDone') : t('auditCleanErrors'),
       details: [
         ...summary.details,
         ramLine,
         summary.applied.length > 0
           ? `${actionsHeading(summary.applied.length)}: ${summary.applied.join('; ')}.`
-          : 'No se completó ninguna acción.',
-        ...(summary.failed.length > 0 ? [`Fallos: ${summary.failed.join(' ')}`] : [])
+          : t('auditNoAction'),
+        ...(summary.failed.length > 0 ? [t('auditFailures').replace('{list}', summary.failed.join(' '))] : [])
       ].join(' '),
       freedSpaceMb: summary.freedMb,
       itemsRepaired: summary.applied.length
@@ -1143,9 +1155,20 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     if (summary.success) {
       if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(`Optimización real: ${summary.freedMb} MB liberados, ${describeActions(summary.applied.length)}. ${ramLine}`);
+      showToast(
+        t('toastOptDone')
+          .replace('{free}', String(summary.freedMb))
+          .replace('{actions}', describeActions(summary.applied.length))
+          .replace('{ram}', ramLine)
+      );
     } else {
-      showToast(incompleteRunMessage('Optimización', summary.applied.length, summary.failed));
+      showToast(
+        incompleteRunMessage(t('runOptSubject'), summary.applied.length, summary.failed, {
+          template: t('runIncompleteTemplate'),
+          one: t('actionsOne'),
+          many: t('actionsMany')
+        })
+      );
     }
   };
 
@@ -1161,8 +1184,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setDriverPlatformState(platform);
     setDriverScanResults(null);
     if (soundBeepEnabled) soundEffects.navClick();
-    showToast(`Plataforma: ${platform === 'windows' ? 'Windows Desktop (Win32 / DirectX)' : 'GNU/Linux Desktop (Kernel / X11 / Wayland)'}`);
-  }, [soundBeepEnabled, showToast]);
+    showToast(
+      t('toastPlatform').replace(
+        '{platform}',
+        platform === 'windows' ? 'Windows Desktop (Win32 / DirectX)' : 'GNU/Linux Desktop (Kernel / X11 / Wayland)'
+      )
+    );
+  }, [soundBeepEnabled, showToast, t]);
 
   const cancelDriverScan = useCallback(() => {
     driverScanRunRef.current += 1;
@@ -1174,8 +1202,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setDriverScanProgress(0);
     setDriverScanCurrentDevice('');
     if (soundBeepEnabled) soundEffects.navClick();
-    showToast('Escaneo de controladores cancelado.');
-  }, [soundBeepEnabled, showToast]);
+    showToast(t('toastScanCancelled'));
+  }, [soundBeepEnabled, showToast, t]);
 
   // Real Driver & Software Scanner Engine
   const startManualDriverScan = useCallback(async (
@@ -1190,19 +1218,19 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     // Trigger real hardware bus scan on host; report a real failure instead of
     // swallowing it (the inventory below is refreshed from its own fetch).
     void executeRealHardwareDriverScan().then((res) => {
-      if (!res.success) showToast(res.message || 'No se pudo escanear el hardware del host.');
+      if (!res.success) showToast(res.message || t('toastScanHwFailed'));
     });
 
     const runId = ++driverScanRunRef.current;
     setDriverScanProgress(15);
-    setDriverScanCurrentDevice('Escaneando el bus de hardware del host...');
+    setDriverScanCurrentDevice(t('scanPhaseHwBus'));
 
     const scan = await executeRealHardwareDriverScan();
     if (driverScanRunRef.current !== runId) return;
-    if (!scan.success) showToast(scan.message || 'No se pudo escanear el hardware del host.');
+    if (!scan.success) showToast(scan.message || t('toastScanHwFailed'));
 
     setDriverScanProgress(55);
-    setDriverScanCurrentDevice('Releyendo controladores y software del host...');
+    setDriverScanCurrentDevice(t('scanPhaseDrivers'));
     const [freshDrivers, freshSoftware] = await Promise.all([
       fetchRealHostDrivers(),
       fetchRealHostSoftware()
@@ -1212,7 +1240,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const driverList = Array.isArray(freshDrivers) ? freshDrivers : [];
     const softwareList = Array.isArray(freshSoftware) ? freshSoftware : [];
     setDrivers(driverList);
-    setSoftware(toSoftwareItems(softwareList));
+    setSoftware(toSoftwareItems(softwareList, t('softwareSystemCategory')));
 
     // Ni dispositivos ni paquetes traen estado de actualización: el host solo
     // informa la versión instalada (y, en drivers, la firma del catálogo), así
@@ -1231,32 +1259,45 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       lastScanTime: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
     });
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(`Escaneo finalizado: ${driverList.length} controladores y ${softwareList.length} paquetes de software leídos. La actualización de controladores no es verificable desde el host.`);
-  }, [soundBeepEnabled, showToast]);
+    showToast(
+      t('toastDriverScanDone')
+        .replace('{drivers}', String(driverList.length))
+        .replace('{software}', String(softwareList.length))
+    );
+  }, [soundBeepEnabled, showToast, t]);
 
   const verifySingleDriver = useCallback(async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
     const driver = drivers.find((d) => d.id === id);
     if (!driver) {
-      showToast('Controlador no encontrado.');
+      showToast(t('toastDriverNotFound'));
       return;
     }
     if (driver.signature === 'whql') {
-      showToast(driver.name + ': firma WHQL válida (' + (driver.signerName || 'Microsoft Windows Hardware Compatibility Publisher') + '). Versión instalada ' + driver.currentVersion + '.');
+      showToast(
+        t('toastDriverWhql')
+          .replace('{name}', driver.name)
+          .replace('{signer}', driver.signerName || 'Microsoft Windows Hardware Compatibility Publisher')
+          .replace('{version}', driver.currentVersion)
+      );
     } else if (driver.signature === 'vendor') {
-      showToast(driver.name + ': catálogo con firma válida de ' + (driver.signerName || 'un tercero') + ', sin certificación WHQL.');
+      showToast(
+        t('toastDriverVendor')
+          .replace('{name}', driver.name)
+          .replace('{signer}', driver.signerName || t('signerThirdParty'))
+      );
     } else if (driver.signature === 'unsigned') {
-      showToast(driver.name + ': el catalogo del paquete no valida su firma. Revisalo antes de usarlo.');
+      showToast(t('toastDriverUnsigned').replace('{name}', driver.name));
     } else {
-      showToast(driver.name + ': no hay catalogo legible para este dispositivo; la firma queda sin verificar.');
+      showToast(t('toastDriverUnverifiable').replace('{name}', driver.name));
     }
     if (soundBeepEnabled) soundEffects.actionSuccess();
-  }, [soundBeepEnabled, showToast, drivers]);
+  }, [soundBeepEnabled, showToast, drivers, t]);
 
   const verifySingleSoftware = useCallback(async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('La verificación automática de paquetes no está disponible; revisa el instalador del fabricante.');
-  }, [soundBeepEnabled, showToast]);
+    showToast(t('toastSoftwareVerifyUnavailable'));
+  }, [soundBeepEnabled, showToast, t]);
 
   const openExternalUrl = async (url: string) => {
     const electronAPI = window.electronAPI;
@@ -1269,26 +1310,26 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const updateSingleDriver = async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Las actualizaciones de controladores se gestionan desde Windows Update o el fabricante.');
+    showToast(t('toastDriverUpdateManaged'));
     await openExternalUrl('ms-settings:windowsupdate');
     if (soundBeepEnabled) soundEffects.actionSuccess();
   };
 
   const updateAllDrivers = async () => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Abriendo Windows Update para actualizar controladores...');
+    showToast(t('toastOpeningWinUpdate'));
     await openExternalUrl('ms-settings:windowsupdate');
     if (soundBeepEnabled) soundEffects.actionSuccess();
   };
 
   const updateSingleSoftware = (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('La actualización de software no se automatiza; usá el instalador del fabricante.');
+    showToast(t('toastSoftwareUpdateManual'));
   };
 
   const updateAllSoftware = () => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('La actualización de software no se automatiza; usá los instaladores de los fabricantes.');
+    showToast(t('toastSoftwareUpdateManualAll'));
   };
 
   const toggleRegistryItem = (id: string) => {
@@ -1306,11 +1347,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const fixSelectedRegistryItems = async () => {
     const selectedItems = registryItems.filter((i) => i.selected && !i.isFixed);
     if (selectedItems.length === 0) {
-      showToast('No hay parámetros pendientes de configurar.');
+      showToast(t('toastRegistryNothing'));
       return;
     }
 
-    showToast(`Reparando y optimizando ${selectedItems.length} entradas de registro...`);
+    showToast(t('toastRegistryFixing').replace('{count}', String(selectedItems.length)));
 
     const results: ActionResult[] = [];
     for (const item of selectedItems) {
@@ -1336,11 +1377,15 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     if (failed.length > 0) {
       showToast(
-        `${succeeded.length} de ${selectedItems.length} entradas reparadas. ${failed.length} fallaron: ${failed[0].message}`
+        t('toastRegistryPartial')
+          .replace('{ok}', String(succeeded.length))
+          .replace('{total}', String(selectedItems.length))
+          .replace('{failed}', String(failed.length))
+          .replace('{message}', failed[0].message)
       );
     } else {
       if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(`${succeeded.length} entradas de registro reparadas en Windows.`);
+      showToast(t('toastRegistryFixed').replace('{count}', String(succeeded.length)));
     }
   };
 
@@ -1351,15 +1396,15 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       try {
         const res = await electronAPI.openSystemRestore();
         if (res && res.success) {
-          showToast('Se abrió Restaurar sistema de Windows. Creá o revertí puntos desde ahí.');
+          showToast(t('toastRestoreOpened'));
         } else {
-          showToast(res?.error || 'No se pudo abrir Restaurar sistema de Windows.');
+          showToast(res?.error || t('toastRestoreFailed'));
         }
       } catch {
-        showToast('No se pudo abrir Restaurar sistema de Windows.');
+        showToast(t('toastRestoreFailed'));
       }
     } else {
-      showToast('Abrí el menú Inicio, buscá "Restaurar sistema" y creá/revertí puntos desde ahí (rstrui.exe).');
+      showToast(t('toastRestoreManual'));
     }
     if (soundBeepEnabled) soundEffects.actionSuccess();
   };
@@ -1370,13 +1415,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const killProcess = async (pid: number) => {
     const proc = processes.find((p) => p.pid === pid);
     if (soundBeepEnabled) soundEffects.scanFound();
-    showToast(`Finalizando proceso PID ${pid}...`);
+    showToast(t('toastKilling').replace('{pid}', String(pid)));
 
     const result = await executeRealKillProcess(pid);
 
     // Only mutate the list when the process really died.
     if (!result.success) {
-      showToast(result.message || `No se pudo finalizar el proceso ${proc?.name || 'PID ' + pid}.`);
+      showToast(result.message || t('toastKillFailed').replace('{name}', proc?.name || 'PID ' + pid));
       return;
     }
 
@@ -1386,11 +1431,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: `Proceso detenido: ${proc?.name || 'PID ' + pid} (PID: ${pid})`,
-      details: result.message || `Liberados ${proc?.memoryMb || 0} MB de memoria.`
+      action: t('auditProcessStopped')
+        .replace('{name}', proc?.name || 'PID ' + pid)
+        .replace('{pid}', String(pid)),
+      details: result.message || t('auditMemoryFreed').replace('{mb}', String(proc?.memoryMb || 0))
     };
     setAuditLogs((prev) => [newLog, ...prev]);
-    showToast(result.message || `Proceso ${proc?.name || pid} finalizado.`);
+    showToast(result.message || t('toastKilled').replace('{name}', proc?.name || String(pid)));
   };
 
   const purgeRamNow = async () => {
@@ -1421,23 +1468,25 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const ramLine =
       afterGb === null
-        ? 'RAM después: el host no respondió a la relectura.'
-        : `RAM: ${summary.beforeRamUsedGb ?? '?'} GB (${summary.beforeRamPct ?? '?'}%) -> ${afterGb} GB (${summary.afterRamPct ?? '?'}%).`;
+        ? t('auditRamAfterUnread')
+        : t('auditRamLine')
+            .replace('{before}', String(summary.beforeRamUsedGb ?? '?'))
+            .replace('{beforePct}', String(summary.beforeRamPct ?? '?'))
+            .replace('{after}', String(afterGb))
+            .replace('{afterPct}', String(summary.afterRamPct ?? '?'));
 
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: summary.success
-        ? 'Purga de memoria RAM ejecutada'
-        : 'Purga de memoria RAM incompleta',
+      action: summary.success ? t('auditRamPurgeDone') : t('auditRamPurgeIncomplete'),
       details: [
         ...summary.details,
         ramLine,
         summary.applied.length > 0
           ? `${actionsHeading(summary.applied.length)}: ${summary.applied.join('; ')}.`
-          : 'No se completó ninguna acción.',
-        ...(summary.failed.length > 0 ? [`Fallos: ${summary.failed.join(' ')}`] : [])
+          : t('auditNoAction'),
+        ...(summary.failed.length > 0 ? [t('auditFailures').replace('{list}', summary.failed.join(' '))] : [])
       ].join(' '),
       freedSpaceMb: summary.freedMb
     };
@@ -1445,9 +1494,19 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     if (summary.success) {
       if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(`Purga de RAM: ${summary.freedMb} MB medidos. ${ramLine}`);
+      showToast(
+        t('toastRamPurge')
+          .replace('{free}', String(summary.freedMb))
+          .replace('{ram}', ramLine)
+      );
     } else {
-      showToast(incompleteRunMessage('Purga de RAM', summary.applied.length, summary.failed));
+      showToast(
+        incompleteRunMessage(t('runRamSubject'), summary.applied.length, summary.failed, {
+          template: t('runIncompleteTemplate'),
+          one: t('actionsOne'),
+          many: t('actionsMany')
+        })
+      );
     }
   };
 
@@ -1469,7 +1528,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!result.success) {
       showToast(
         result.message ||
-          `No se pudo ${newEnabled ? 'habilitar' : 'deshabilitar'} '${item.name}'.`
+          t(newEnabled ? 'toastStartupFailedEnable' : 'toastStartupFailedDisable').replace('{name}', item.name)
       );
       return;
     }
@@ -1477,7 +1536,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setStartupItems((prev) =>
       prev.map((s) => (s.id === id ? { ...s, enabled: newEnabled } : s))
     );
-    showToast(`Elemento de inicio '${item.name}' ${newEnabled ? 'habilitado' : 'deshabilitado'}.`);
+    showToast(
+      t(newEnabled ? 'toastStartupEnabled' : 'toastStartupDisabled').replace('{name}', item.name)
+    );
   };
 
   // `setStartupDelay` y `autoOptimizeStartup` se eliminaron: solo mutaban estado
@@ -1490,7 +1551,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!app) return;
 
     if (soundBeepEnabled) soundEffects.scanFound();
-    showToast(`Iniciando desinstalador oficial para: ${app.name}...`);
+    showToast(t('toastUninstallStarting').replace('{name}', app.name));
 
     const result = await executeRealUninstallApp({
       uninstallString: app.uninstallString,
@@ -1500,7 +1561,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
 
     if (!result.success) {
-      showToast(result.message || `No se pudo lanzar el desinstalador de ${app.name}.`);
+      showToast(result.message || t('toastUninstallLaunchFailed').replace('{name}', app.name));
       return;
     }
 
@@ -1512,17 +1573,19 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     if (stillInstalled === null) {
       showToast(
-        `${result.message} No se pudo releer el inventario del host: ${app.name} queda en la lista. Usá «Actualizar inventario» para reintentar.`
+        t('toastUninstallUnread')
+          .replace('{message}', result.message)
+          .replace('{name}', app.name)
       );
     } else if (stillInstalled.length > 0) {
-      showToast(`${app.name} sigue instalada: el desinstalador terminó sin quitarla.`);
+      showToast(t('toastUninstallStillInstalled').replace('{name}', app.name));
     } else if (confirmedRemoved.length > 0) {
       // Only this row leaves the list; the rest comes from the host read above,
       // so an unrelated entry can never disappear because of it.
       setInstalledApps((prev) => prev.filter((item) => item.id !== app.id));
       setSoftware((prev) => prev.filter((item) => item.id !== app.id));
       if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(`${app.name} desinstalada y quitada del inventario.`);
+      showToast(t('toastUninstalled').replace('{name}', app.name));
     }
   };
 
@@ -1533,11 +1596,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       .filter((app): app is InstalledAppItem => Boolean(app));
 
     if (apps.length === 0) {
-      showToast('No hay aplicaciones seleccionadas para desinstalar.');
+      showToast(t('toastUninstallNothing'));
       return;
     }
 
-    showToast(`Iniciando desinstalación en lote de ${apps.length} programas...`);
+    showToast(t('toastBatchUninstallStarting').replace('{count}', String(apps.length)));
 
     const results: ActionResult[] = [];
     for (const app of apps) {
@@ -1566,37 +1629,45 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
 
     const summary: string[] = [];
-    if (confirmedRemoved.length > 0) summary.push(`${confirmedRemoved.length} desinstaladas`);
-    if (stillInstalled && stillInstalled.length > 0) {
-      summary.push(`${stillInstalled.length} siguen en el inventario`);
+    if (confirmedRemoved.length > 0) {
+      summary.push(t('toastBatchRemoved').replace('{count}', String(confirmedRemoved.length)));
     }
-    if (failed.length > 0) summary.push(`${failed.length} fallaron: ${failed[0].message}`);
+    if (stillInstalled && stillInstalled.length > 0) {
+      summary.push(t('toastBatchStill').replace('{count}', String(stillInstalled.length)));
+    }
+    if (failed.length > 0) {
+      summary.push(
+        t('toastBatchFailed')
+          .replace('{count}', String(failed.length))
+          .replace('{message}', failed[0].message)
+      );
+    }
     if (stillInstalled === null && succeeded.length > 0) {
-      summary.push('no se pudo releer el inventario: usá «Actualizar inventario» para reintentar');
+      summary.push(t('toastBatchUnread'));
     }
 
     if (confirmedRemoved.length > 0 && soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(summary.length > 0 ? summary.join(' · ') : 'No hubo cambios que confirmar.');
+    showToast(summary.length > 0 ? summary.join(' · ') : t('toastNoChanges'));
   };
 
   // (createRestorePoint/rollbackRestorePoint/deleteRestorePoint eliminados: usar openSystemRestore)
 
   const flushDnsCache = async () => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Purgando caché de resolución DNS del sistema...');
+    showToast(t('toastDnsPurging'));
     const res = await executeRealFlushDns();
     if (!res.success) {
-      showToast(res.message || 'No se pudo purgar la caché DNS del sistema.');
+      showToast(res.message || t('toastDnsFailed'));
       return;
     }
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(res.message || 'Caché DNS del sistema purgada.');
+    showToast(res.message || t('toastDnsDone'));
 
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: 'Flush DNS ejecutado',
+      action: t('auditDnsFlushed'),
       details: res.message
     };
     setAuditLogs((prev) => [newLog, ...prev]);
@@ -1604,20 +1675,20 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const optimizeTcpStack = async () => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('Sintonizando pila de red TCP/IP...');
+    showToast(t('toastTcpTuning'));
     const res = await executeRealOptimizeTcp();
     if (!res.success) {
-      showToast(res.message || 'No se pudo optimizar la pila TCP/IP.');
+      showToast(res.message || t('toastTcpFailed'));
       return;
     }
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(res.message || 'Pila TCP/IP optimizada.');
+    showToast(res.message || t('toastTcpDone'));
 
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: 'Optimización de red TCP ejecutada',
+      action: t('auditTcpOptimized'),
       details: res.message
     };
     setAuditLogs((prev) => [newLog, ...prev]);

@@ -17,6 +17,13 @@ import { soundEffects } from '../../utils/audioBeep';
 
 type ScriptType = 'custom' | 'powershell' | 'batch' | 'bash';
 
+const CATEGORY_KEYS = {
+  performance: 'nscriptCatPerformance',
+  cleanup: 'nscriptCatCleanup',
+  network: 'nscriptCatNetwork',
+  privacy: 'nscriptCatPrivacy'
+} as const;
+
 interface TweakOption {
   id: string;
   labelKey: string;
@@ -409,7 +416,7 @@ echo ">>> Sistema optimizado con éxito."
       showToast(t('customScriptCopied'));
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      showToast('Error al copiar script');
+      showToast(t('nscriptCopyFailed'));
     }
   };
 
@@ -426,9 +433,9 @@ echo ">>> Sistema optimizado con éxito."
       URL.revokeObjectURL(url);
 
       if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast(`Archivo descargado: ${currentFilename}`);
+      showToast(t('nscriptDownloaded').replace('{name}', currentFilename));
     } catch {
-      showToast('Error al descargar archivo');
+      showToast(t('nscriptDownloadFailed'));
     }
   };
 
@@ -452,7 +459,7 @@ echo ">>> Sistema optimizado con éxito."
               className="px-3 py-1.5 bg-[var(--panel-bar)] border border-cyan-400 text-cyan-300 hover:bg-cyan-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? '¡Copiado!' : t('copyScript')}</span>
+              <span>{copied ? t('nscriptCopied') : t('copyScript')}</span>
             </button>
 
             <button
@@ -512,7 +519,7 @@ echo ">>> Sistema optimizado con éxito."
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-cyan-500/40 pb-2">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-yellow-300">
-                1. SELECCIONA LOS MÓDULOS DE KERNEL:
+                {t('nscriptSelectModules')}
               </span>
               <span className="text-[11px] text-cyan-300 bg-[var(--chrome)] px-1.5 py-0.2 border border-cyan-500">
                 {selectedCount} {t('selectedTweaksCount')}
@@ -580,7 +587,7 @@ echo ">>> Sistema optimizado con éxito."
                       {t(tweak.labelKey)}
                     </span>
                     <span className="text-[10px] text-cyan-300/80 uppercase block">
-                      Categoría: {tweak.category}
+                      {t('nscriptCategoryLabel').replace('{category}', t(CATEGORY_KEYS[tweak.category]))}
                     </span>
                   </div>
                 </div>
@@ -598,7 +605,7 @@ echo ">>> Sistema optimizado con éxito."
             <span className="truncate">{currentFilename}</span>
           </div>
           <span className="text-[10px] text-slate-300 shrink-0 font-normal">
-            {currentDisplayContent.split('\n').length} líneas de código
+            {t('nscriptLines').replace('{count}', String(currentDisplayContent.split('\n').length))}
           </span>
         </div>
 

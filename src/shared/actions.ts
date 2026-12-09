@@ -18,11 +18,32 @@ export function actionsHeading(count: number): string {
   return count === 1 ? 'Acción completada' : 'Acciones completadas';
 }
 
+/**
+ * Texts for an incomplete run, so the caller can pass the active language:
+ * `template` gets `{subject}`, `{actions}` and `{failed}`, `many` gets `{count}`.
+ */
+export interface RunTexts {
+  template: string;
+  one: string;
+  many: string;
+}
+
+const SPANISH_RUN_TEXTS: RunTexts = {
+  template: '{subject} incompleta: {actions}. {failed}',
+  one: '1 acción completada',
+  many: '{count} acciones completadas'
+};
+
 /** The toast for a run that finished with failures, e.g. "Optimización incompleta: …". */
 export function incompleteRunMessage(
   subject: string,
   appliedCount: number,
-  failed: string[]
+  failed: string[],
+  texts: RunTexts = SPANISH_RUN_TEXTS
 ): string {
-  return `${subject} incompleta: ${describeActions(appliedCount)}. ${failed.join(' ')}`;
+  const actions = appliedCount === 1 ? texts.one : texts.many.replace('{count}', String(appliedCount));
+  return texts.template
+    .replace('{subject}', subject)
+    .replace('{actions}', actions)
+    .replace('{failed}', failed.join(' '));
 }
