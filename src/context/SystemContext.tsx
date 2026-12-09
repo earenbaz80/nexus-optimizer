@@ -60,7 +60,8 @@ import {
   type ScanReadings
 } from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
-import { actionsHeading, describeActions, incompleteRunMessage } from '../shared/actions';
+import { describeActions, incompleteRunMessage } from '../shared/actions';
+import { buildRunAuditTexts, type RunAuditRecord } from '../shared/auditLog';
 import {
   TELEMETRY_POLL_MS,
   appendHistoryValue,
@@ -376,6 +377,22 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // The readings the categories were built from: a language change rebuilds
   // their texts instead of freezing the scan language.
   const scanReadingsRef = useRef<ScanReadings | null>(null);
+
+  // A run's audit entry keeps the measured outcome, so its texts follow the
+  // language instead of freezing the one that was active when it ended.
+  useEffect(() => {
+    setAuditLogs((prev) => {
+      let changed = false;
+      const next = prev.map((log) => {
+        if (!log.run) return log;
+        const texts = buildRunAuditTexts(log.run, t);
+        if (texts.action === log.action && texts.details === log.details) return log;
+        changed = true;
+        return { ...log, action: texts.action, details: texts.details };
+      });
+      return changed ? next : prev;
+    });
+  }, [t]);
 
   useEffect(() => {
     const readings = scanReadingsRef.current;
@@ -1172,24 +1189,21 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             .replace('{after}', String(summary.afterRamUsedGb))
             .replace('{afterPct}', String(summary.afterRamPct));
 
+    const run: RunAuditRecord = {
+      kind: 'optimization',
+      purge,
+      clean,
+      categories: scanCategories.map((cat) => ({ id: cat.id, selected: cat.selected })),
+      afterHost,
+      beforeRamUsedGb,
+      beforeRamPct
+    };
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: summary.success ? t('auditCleanDone') : t('auditCleanErrors'),
-      details: [
-        ...summary.details,
-        ramLine,
-        summary.applied.length > 0
-          ? `${actionsHeading(summary.applied.length, {
-              one: t('actionsHeadingOne'),
-              many: t('actionsHeadingMany')
-            })}: ${summary.applied.join('; ')}.`
-          : t('auditNoAction'),
-        ...(summary.failed.length > 0 ? [t('auditFailures').replace('{list}', summary.failed.join(' '))] : [])
-      ].join(' '),
-      freedSpaceMb: summary.freedMb,
-      itemsRepaired: summary.applied.length
+      ...buildRunAuditTexts(run, t),
+      run
     };
     setAuditLogs((prev) => [newLog, ...prev]);
     setScanState('completed');
@@ -1519,23 +1533,19 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             .replace('{after}', String(afterGb))
             .replace('{afterPct}', String(summary.afterRamPct ?? '?'));
 
+    const run: RunAuditRecord = {
+      kind: 'ramPurge',
+      purge: res,
+      hostPurge,
+      beforeHost,
+      afterHost
+    };
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: summary.success ? t('auditRamPurgeDone') : t('auditRamPurgeIncomplete'),
-      details: [
-        ...summary.details,
-        ramLine,
-        summary.applied.length > 0
-          ? `${actionsHeading(summary.applied.length, {
-              one: t('actionsHeadingOne'),
-              many: t('actionsHeadingMany')
-            })}: ${summary.applied.join('; ')}.`
-          : t('auditNoAction'),
-        ...(summary.failed.length > 0 ? [t('auditFailures').replace('{list}', summary.failed.join(' '))] : [])
-      ].join(' '),
-      freedSpaceMb: summary.freedMb
+      ...buildRunAuditTexts(run, t),
+      run
     };
     setAuditLogs((prev) => [newLog, ...prev]);
 
