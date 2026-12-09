@@ -107,120 +107,16 @@ function readInventory(cookie) {
   });
 }
 
-const channel = (v) => {
-  const s = v / 255;
-  return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-};
-const luminance = (c) => 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
-const ratio = (a, b) => {
-  const la = luminance(a);
-  const lb = luminance(b);
-  return Number(((Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)).toFixed(2));
-};
-const css = (c) => `rgb(${c.r}, ${c.g}, ${c.b})`;
-const same = (a, b) => a.r === b.r && a.g === b.g && a.b === b.b;
+// Lectura de bandas y detección de anillo por lado: scripts/focus-bands.cjs,
+// con pruebas de vitest que no necesitan Electron.
+const { css, scanEdge } = require('./focus-bands.cjs');
 
-/** Agrupa píxeles contiguos del mismo color en bandas con su ancho. */
-function toBands(pixels) {
-  const bands = [];
-  for (const pixel of pixels) {
-    const last = bands[bands.length - 1];
-    if (last && same(last.color, pixel.c)) {
-      last.pixels += 1;
-      last.to = pixel.d;
-    } else {
-      bands.push({ from: pixel.d, to: pixel.d, pixels: 1, color: pixel.c });
-    }
-  }
-  return bands;
-}
-
-/**
- * El indicador es la banda del borde que más contrasta contra sus dos vecinas.
- * Una hairline interior no gana: su vecina de adentro es el propio elemento.
- */
-function pickIndicator(bands) {
-  let best = null;
-  for (let i = 0; i < bands.length; i++) {
-    const band = bands[i];
-    if (i === 0 || i === bands.length - 1) continue;
-    const before = bands[i - 1];
-    const after = bands[i + 1];
-    const contrastBefore = ratio(band.color, before.color);
-    const contrastAfter = ratio(band.color, after.color);
-    const min = Math.min(contrastBefore, contrastAfter);
-    if (!best || min > best.min) {
-      best = {
-        index: i,
-        color: css(band.color),
-        width: band.pixels,
-        from: band.from,
-        to: band.to,
-        contrastBefore,
-        contrastAfter,
-        beforeColor: css(before.color),
-        afterColor: css(after.color),
-        min,
-        passes: min >= MIN_RATIO
-      };
-    }
-  }
-  return best;
-}
-
-/**
- * Hairline: banda angosta y clara junto al borde. Si la banda elegida como
- * indicador ya es clara y de 1-2px (p. ej. la línea blanca de la consola en
- * tema claro), esa misma banda cuenta como hairline: se informa con
- * `sameAsIndicator: true` en vez de decir que no hay hairline.
- */
-function describeBand(bands, index, sameAsIndicator) {
-  const band = bands[index];
-  const before = bands[index - 1];
-  const after = bands[index + 1];
-  return {
-    color: css(band.color),
-    width: band.pixels,
-    from: band.from,
-    to: band.to,
-    contrastBefore: ratio(band.color, before.color),
-    contrastAfter: ratio(band.color, after.color),
-    beforeColor: css(before.color),
-    afterColor: css(after.color),
-    sameAsIndicator,
-    visible: true
-  };
-}
-
-const isHairline = (band) => band.pixels <= 2 && luminance(band.color) >= 0.6;
-
-/** El fondo de la página no es una hairline: es el hueco entre anillo y borde. */
-const isPageBackground = (bands, index) =>
-  same(bands[index].color, bands[0].color) || same(bands[index].color, bands[bands.length - 1].color);
-
-function findHairline(bands, indicator) {
-  if (indicator) {
-    const own = bands[indicator.index];
-    if (own && isHairline(own)) return describeBand(bands, indicator.index, true);
-  }
-  for (let i = 1; i < bands.length - 1; i += 1) {
-    if (indicator && indicator.index === i) continue;
-    if (!isHairline(bands[i]) || isPageBackground(bands, i)) continue;
-    return describeBand(bands, i, false);
-  }
-  return {
-    color: null,
-    width: 0,
-    sameAsIndicator: false,
-    visible: false,
-    reason: 'ninguna banda clara de 1-2px sobre el borde: el box-shadow interior queda bajo el outline'
-  };
-}
 
 const TARGETS = [
   {
     id: 'header',
     label: 'Botón del header (CLI)',
+    tags: ['BUTTON'],
     openTab: null,
     byTab: true,
     expr: "[...document.querySelectorAll('header button')].find((b) => /Terminal|CLI/i.test(b.getAttribute('title') || ''))"
@@ -228,6 +124,7 @@ const TARGETS = [
   {
     id: 'uninstaller',
     label: 'Botón "Desinstalar"',
+    tags: ['BUTTON'],
     openTab: '6. Desinstalador',
     waitAfterTab: 5500,
     byTab: true,
@@ -236,6 +133,7 @@ const TARGETS = [
   {
     id: 'console-input',
     label: 'Campo del modal CLI',
+    tags: ['INPUT', 'TEXTAREA'],
     openTab: null,
     openModal: true,
     byTab: false,
@@ -380,6 +278,7 @@ app.whenReady().then(async () => {
     const r = el.getBoundingClientRect();
     return {
       tag: el.tagName,
+      isTarget: el === window.__focusTargetEl,
       text: (el.textContent || '').trim().slice(0, 24),
       focusVisible: el.matches(':focus-visible'),
       outline: cs.outlineColor + ' / ' + cs.outlineWidth + ' / offset ' + cs.outlineOffset,
@@ -445,7 +344,18 @@ app.whenReady().then(async () => {
       await sleep(200);
     }
     const final = await activeState();
-    return final.rect ? { state: final } : { error: 'no hay elemento activo' };
+    if (!final.rect) return { error: 'no hay elemento activo' };
+
+    // El punto mide el control que él eligió. Si otro control tomó el foco (el
+    // modal devuelve el foco a su botón, por ejemplo), el veredicto cambiaría
+    // con el layout sin avisar: mejor fallar y decir qué se midió.
+    if (!final.isTarget) {
+      return { error: `el foco quedó en otro control (${final.tag} "${final.text}") en vez del del punto` };
+    }
+    if (target.tags && !target.tags.includes(final.tag)) {
+      return { error: `el control medido es ${final.tag}, no ${target.tags.join(' ni ')}` };
+    }
+    return { state: final };
   };
 
   /**
@@ -472,23 +382,8 @@ app.whenReady().then(async () => {
     const reach = Math.max(6, Math.round(6 * Math.max(scaleX, scaleY)));
     // Un lado tiene anillo si aparece una banda con el color y el ancho que el
     // navegador declara para el outline, y en el lado correcto del borde: por
-    // fuera con offset positivo, por dentro con offset negativo. Sin eso, el
-    // relleno del mismo color que el anillo daría un falso positivo.
-    const hasRing = (bands) =>
-      ring.width > 0 && bands.some((b) => {
-        if (css(b.color) !== ring.color) return false;
-        if (b.pixels < Math.max(1, ringWidth - 1)) return false;
-        // Un píxel de tolerancia: con zoom o escala de pantalla el borde cae
-        // entre dos píxeles de la captura.
-        return ring.offset > 0 ? b.to <= 0 : b.from >= -1;
-      });
-    const scan = (at) => {
-      const pixels = [];
-      for (let d = -reach; d <= reach; d += 1) pixels.push({ d, c: at(d) });
-      const bands = toBands(pixels);
-      const indicator = pickIndicator(bands);
-      return { bands, indicator, hairline: findHairline(bands, indicator), ring: hasRing(bands) };
-    };
+    // fuera con offset positivo, por dentro con offset negativo.
+    const scan = (at) => scanEdge(at, reach, { color: ring.color, width: ringWidth, offset: ring.offset }, MIN_RATIO);
     const format = (bands) => bands.map((b) => `${b.from >= 0 ? '+' : ''}${b.from}: ${css(b.color)} x${b.pixels}`);
     const topEdge = scan((d) => cap.atDevice(centerX, y0 + d));
     const leftEdge = scan((d) => cap.atDevice(x0 + d, centerY));
@@ -648,6 +543,10 @@ app.whenReady().then(async () => {
         }
         console.log('FOCUS_CLIP_BOX ' + JSON.stringify(wrapState));
         const clippedState = await activeState();
+        if (!clippedState.isTarget) {
+          results.push({ id: target.id, label: target.label, error: 'el recorte movió el foco a otro control' });
+          continue;
+        }
         if (clippedState.rect) focused = { state: clippedState };
         if (wrapped.method === 'clip-path') {
           console.log('FOCUS_CLIP_TEST ' + target.id + ': anillo interior recortado con clip-path' +

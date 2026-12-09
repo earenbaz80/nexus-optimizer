@@ -30,7 +30,7 @@ View your app in AI Studio: https://ai.studio/apps/61c6a2c5-84b6-4f33-93aa-d4845
 
 For each control it reports the indicator band on each edge, its width and its contrast against both neighbours, plus the hairline when one is visible. It writes `verification/focus-audit.json` and `verification/focus-audit-light.json`.
 
-A point fails when any of the four edges has no ring band, or when the ring has less than 3:1 against a neighbour. A missing band means the ring is not painted on that side, usually because the container clipped it with `overflow`.
+A point fails when any of the four edges has no ring band, or when the ring has less than 3:1 against a neighbour. A missing band means the ring is not painted on that side, usually because the container clipped it with `overflow`. A point also fails when the control that holds the focus is not the one the point selected, or is not the expected type: a modal that moves the focus must not change the measured control when the layout changes.
 
 The window is 1400x900 by default. Add `--size=900x800` (or set `AUDIT_SIZE`) to measure a narrower layout. Add `--app` to measure inside the real Electron window instead: it runs `electron/main.js`, loads the built `dist/index.html` with the app preload and CSP, and reads pixels with `capturePage`. The app window appears on screen while it runs.
 
