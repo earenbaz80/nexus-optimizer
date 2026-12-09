@@ -14,11 +14,14 @@
  * la superficie de consola. En cada uno:
  *  - enfoca con foco de teclado (anterior + Tab) o directo si es un campo;
  *  - comprueba que `:focus-visible` coincida;
- *  - captura un frame de la ventana offscreen y lee la columna de píxeles que
- *    cruza el borde superior y la fila que cruza el borde izquierdo;
+ *  - captura un frame de la ventana offscreen y lee los píxeles que cruzan los
+ *    cuatro bordes: columna en el superior y el inferior, fila en el izquierdo
+ *    y el derecho;
  *  - agrupa píxeles iguales en bandas y elige como indicador la banda que
  *    contrasta más contra sus dos vecinas;
- *  - da veredicto AA 1.4.11: el indicador necesita 3:1 contra cada vecina.
+ *  - da veredicto AA 1.4.11: los cuatro indicadores necesitan 3:1 contra cada
+ *    vecina. Un lado sin banda de borde marca el anillo como recortado por el
+ *    `overflow` del contenedor.
  *
  * Escribe verification/focus-audit.json (oscuro) y focus-audit-light.json.
  */
@@ -253,8 +256,16 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 40 && !lastPaint; i++) await sleep(50);
     if (!lastPaint) throw new Error('la ventana no pintó ningún frame');
     const bitmap = lastPaint.toBitmap();
-    const { width } = lastPaint.getSize();
-    return { at: (x, y) => { const i = (y * width + x) * 4; return { r: bitmap[i + 2], g: bitmap[i + 1], b: bitmap[i] }; } };
+    const { width, height } = lastPaint.getSize();
+    return {
+      at: (x, y) => {
+        // Los bordes del control pueden caer fuera del bitmap si la ventana es chica.
+        const px = Math.min(Math.max(x, 0), width - 1);
+        const py = Math.min(Math.max(y, 0), height - 1);
+        const i = (py * width + px) * 4;
+        return { r: bitmap[i + 2], g: bitmap[i + 1], b: bitmap[i] };
+      }
+    };
   };
 
   const activeState = () => js(`(() => {
@@ -299,27 +310,43 @@ app.whenReady().then(async () => {
     return { state };
   };
 
+  /**
+   * Lee los cuatro bordes del control. `d` es la distancia al borde exterior, de
+   * -6 (afuera) a +6 (adentro del elemento). Si un contenedor recorta el anillo,
+   * el borde recortado muestra el fondo del contenedor en lugar del anillo.
+   */
   const measureEdge = async (rect) => {
     const cap = await snapshot();
     const centerX = rect.x + Math.floor(rect.w / 2);
     const centerY = rect.y + Math.floor(rect.h / 2);
-    const vertical = [];
-    for (let d = -6; d <= 6; d += 1) vertical.push({ d, c: cap.at(centerX, rect.y + d) });
-    const horizontal = [];
-    for (let d = -6; d <= 6; d += 1) horizontal.push({ d, c: cap.at(rect.x + d, centerY) });
-    const topBands = toBands(vertical);
-    const leftBands = toBands(horizontal);
-    const top = pickIndicator(topBands);
-    const left = pickIndicator(leftBands);
+    const rightX = rect.x + rect.w - 1;
+    const bottomY = rect.y + rect.h - 1;
+    const scan = (at) => {
+      const pixels = [];
+      for (let d = -6; d <= 6; d += 1) pixels.push({ d, c: at(d) });
+      const bands = toBands(pixels);
+      return { bands, indicator: pickIndicator(bands), hairline: findHairline(bands, pickIndicator(bands)) };
+    };
+    const format = (bands) => bands.map((b) => `${b.from >= 0 ? '+' : ''}${b.from}: ${css(b.color)} x${b.pixels}`);
+    const topEdge = scan((d) => cap.at(centerX, rect.y + d));
+    const leftEdge = scan((d) => cap.at(rect.x + d, centerY));
+    const rightEdge = scan((d) => cap.at(rightX + d, centerY));
+    const bottomEdge = scan((d) => cap.at(centerX, bottomY + d));
     return {
-      exterior: css(topBands[0].color),
-      interior: css(topBands[topBands.length - 1].color),
-      bands: topBands.map((b) => `${b.from >= 0 ? '+' : ''}${b.from}: ${css(b.color)} x${b.pixels}`),
-      leftBands: leftBands.map((b) => `${b.from >= 0 ? '+' : ''}${b.from}: ${css(b.color)} x${b.pixels}`),
-      top,
-      left,
-      hairlineTop: findHairline(topBands, top),
-      hairlineLeft: findHairline(leftBands, left)
+      exterior: css(topEdge.bands[0].color),
+      interior: css(topEdge.bands[topEdge.bands.length - 1].color),
+      bands: format(topEdge.bands),
+      leftBands: format(leftEdge.bands),
+      rightBands: format(rightEdge.bands),
+      bottomBands: format(bottomEdge.bands),
+      top: topEdge.indicator,
+      left: leftEdge.indicator,
+      right: rightEdge.indicator,
+      bottom: bottomEdge.indicator,
+      hairlineTop: topEdge.hairline,
+      hairlineLeft: leftEdge.hairline,
+      hairlineRight: rightEdge.hairline,
+      hairlineBottom: bottomEdge.hairline
     };
   };
 
@@ -399,14 +426,15 @@ app.whenReady().then(async () => {
         continue;
       }
       const edge = await measureEdge(focused.state.rect);
-      const top = edge.top;
-      const left = edge.left;
+      const { top, left, right, bottom } = edge;
+      const edges = [top, left, right, bottom];
+      const clipped = ['top', 'left', 'right', 'bottom'].filter((side) => !edge[side]);
       const inConsole = target.id !== 'console-surface' || focused.state.consoleSurface;
       if (!inConsole) {
         results.push({ id: target.id, label: target.label, error: 'el elemento activo quedó fuera de la consola' });
         continue;
       }
-      const passes = !!top && !!left && top.passes && left.passes && focused.state.focusVisible;
+      const passes = edges.every((band) => band && band.passes) && focused.state.focusVisible;
       results.push({
         id: target.id,
         label: target.label,
@@ -416,12 +444,20 @@ app.whenReady().then(async () => {
         consoleSurface: focused.state.consoleSurface,
         pixels: edge.bands,
         pixelsLeft: edge.leftBands,
+        pixelsRight: edge.rightBands,
+        pixelsBottom: edge.bottomBands,
         exterior: edge.exterior,
         interior: edge.interior,
         indicatorTop: top,
         indicatorLeft: left,
+        indicatorRight: right,
+        indicatorBottom: bottom,
         hairlineTop: edge.hairlineTop,
         hairlineLeft: edge.hairlineLeft,
+        hairlineRight: edge.hairlineRight,
+        hairlineBottom: edge.hairlineBottom,
+        // Lados sin banda de borde: ahí el contenedor recortó el anillo.
+        clipped,
         passes
       });
 
@@ -455,7 +491,14 @@ app.whenReady().then(async () => {
       const hairDetail = hair && hair.visible
         ? `hairline ${hair.color} x${hair.width}px, ${hair.contrastBefore}:1 / ${hair.contrastAfter}:1${hair.sameAsIndicator ? ' (misma banda que el indicador)' : ''}`
         : 'hairline no visible';
-      console.log(`FOCUS ${theme} | ${result.label}: ${result.passes ? 'PASA' : 'FALLA'} | ${result.outline} | ${detail} | ${hairDetail} | ${result.pixels.join(' ')}`);
+      const edgeDetail = ['Top', 'Left', 'Right', 'Bottom']
+        .map((side, i) => {
+          const band = result['indicator' + side];
+          return band ? `${side[0]} ${band.min}:1` : `${side[0]} sin banda`;
+        })
+        .join(', ');
+      const clippedDetail = result.clipped.length ? ` | recortado: ${result.clipped.join(',')}` : '';
+      console.log(`FOCUS ${theme} | ${result.label}: ${result.passes ? 'PASA' : 'FALLA'} | ${result.outline} | ${detail} | bordes ${edgeDetail}${clippedDetail} | ${hairDetail} | ${result.pixels.join(' ')}`);
     }
   }
   console.log('FOCUS_RESULT ' + JSON.stringify({
@@ -466,7 +509,12 @@ app.whenReady().then(async () => {
         id: r.id,
         passes: r.passes,
         error: r.error,
-        min: r.indicatorTop ? r.indicatorTop.min : null,
+        min: ['Top', 'Left', 'Right', 'Bottom'].reduce((min, side) => {
+          const band = r['indicator' + side];
+          if (!band) return min;
+          return min === null || band.min < min ? band.min : min;
+        }, null),
+        clipped: r.clipped,
         hairline: r.hairlineTop ? { visible: r.hairlineTop.visible, sameAsIndicator: r.hairlineTop.sameAsIndicator, color: r.hairlineTop.color } : null
       }))
     }]))

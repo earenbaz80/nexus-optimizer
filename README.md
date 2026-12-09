@@ -21,15 +21,17 @@ View your app in AI Studio: https://ai.studio/apps/61c6a2c5-84b6-4f33-93aa-d4845
 
 ## Focus ring check
 
-`npm run audit:focus` measures the keyboard focus ring in real pixels, in the dark and the light theme. It opens an offscreen window and reads the pixel column and row across the edge of four controls:
+`npm run audit:focus` measures the keyboard focus ring in real pixels, in the dark and the light theme. It opens an offscreen window and reads a line of pixels across all four edges of each control: top, left, right and bottom. The four controls are:
 
 - the CLI button in the header;
 - the "Desinstalar" button in the uninstaller;
 - the field of the CLI modal;
 - a button inside the console surface.
 
-For each control it reports the indicator band, its width and its contrast against both neighbours, plus the hairline when one is visible. It writes `verification/focus-audit.json` and `verification/focus-audit-light.json`.
+For each control it reports the indicator band on each edge, its width and its contrast against both neighbours, plus the hairline when one is visible. It writes `verification/focus-audit.json` and `verification/focus-audit-light.json`.
+
+A point fails when any of the four edges has no ring band, or when the ring has less than 3:1 against a neighbour. A missing band means the ring is not painted on that side, usually because the container clipped it with `overflow`.
 
 The command needs the dev server on `http://127.0.0.1:3000` (`npm run dev` in another terminal). It exits with code 1 when any point fails, when the server returns an empty software inventory, or when the run cannot start. It exits with 0 only when every measured point passes.
 
-`npm run check:focus` runs the build first and then `npm run audit:focus`, so the CSS being measured is the CSS that ships. The dev server must be running before you call it.
+`npm run check:focus` does the whole check in one command: it runs the build, starts the dev server on `127.0.0.1:3000`, runs the audit and stops the server it started. The CSS being measured is the CSS that ships. If a server already listens on `:3000`, it uses that one and leaves it running. It exits with the code of the audit.
