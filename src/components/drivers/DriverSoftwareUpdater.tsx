@@ -63,15 +63,13 @@ export const DriverSoftwareUpdater: React.FC = () => {
           </div>
           <div>
             <div className="text-xs font-bold text-white uppercase flex items-center gap-2">
-              <span>ENTORNO DE ORDENADOR DETECTADO:</span>
+              <span>{t('drvEnvDetected')}</span>
               <span className="px-1.5 py-0.2 text-[10px] font-bold border bg-cyan-950 text-cyan-300 border-cyan-400">
                 {driverPlatform === 'windows' ? 'WINDOWS DESKTOP PC' : 'GNU/LINUX DESKTOP'}
               </span>
             </div>
             <p className="text-[11px] text-slate-300">
-              {driverPlatform === 'windows'
-                ? 'Inspección de hardware Win32, adaptadores DirectX, firma del catálogo de cada driver y subsistemas Windows.'
-                : 'Inspección de kernel Linux, adaptadores de red, controladoras de disco y paquetes del sistema.'}
+              {driverPlatform === 'windows' ? t('drvPlatformDescWindows') : t('drvPlatformDescLinux')}
             </p>
           </div>
         </div>
@@ -109,15 +107,13 @@ export const DriverSoftwareUpdater: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
           <div className="space-y-0.5">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <span>{drivers.length} CONTROLADORES LEÍDOS</span>
+              <span>{t('drvHeroDriversCount').replace('{count}', String(drivers.length))}</span>
               <span className="text-[10px] px-1.5 py-0.5 bg-cyan-950 text-cyan-300 border border-cyan-700 font-bold">
-                {software.length} SOFTWARE INSTALADO
+                {t('drvHeroSoftwareCount').replace('{count}', String(software.length))}
               </span>
             </h2>
             <p className="text-xs text-slate-300">
-              {driverPlatform === 'windows'
-                ? 'Se muestra la versión instalada, su fecha y la firma del catálogo. El host no informa qué versión está disponible: la actualización no es verificable desde acá.'
-                : 'Se muestran los módulos que el kernel informa. La actualización de controladores no es verificable desde acá.'}
+              {driverPlatform === 'windows' ? t('drvHeroDescWindows') : t('drvHeroDescLinux')}
             </p>
           </div>
 
@@ -126,10 +122,10 @@ export const DriverSoftwareUpdater: React.FC = () => {
             <button
               onClick={() => updateAllDrivers()}
               className="px-3.5 py-1.5 bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-1.5 border border-white hover:bg-yellow-200 cursor-pointer min-h-[34px] shadow-[0_0_8px_rgba(250,204,21,0.4)] active:scale-95"
-              title="Abre la configuración de Windows Update; la app no descarga ni instala controladores"
+              title={t('drvOpenWinUpdateTitle')}
             >
               <Download className="w-3.5 h-3.5" />
-              <span>ABRIR WINDOWS UPDATE</span>
+              <span>{t('drvOpenWinUpdate')}</span>
             </button>
           </div>
         </div>
@@ -137,7 +133,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
 
       <CollapsibleSection
         id="drivers-catalog"
-        title="Controladores y software"
+        title={t('drvCatalogTitle')}
         badge={drivers.length + software.length}
         contentClassName="space-y-2"
       >
@@ -211,8 +207,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
           <div className="flex items-center gap-1 text-[11px] bg-[var(--panel-btn)] p-1 border border-cyan-900">
             <Filter className="w-3 h-3 text-cyan-400 ml-1" />
             <span className="text-slate-300">
-              Todo lo listado está instalado ({drivers.length + software.length} paquetes). El host no informa
-              qué versión está disponible: la actualización no es verificable desde acá.
+              {t('drvFilterInstalledNote').replace('{count}', String(drivers.length + software.length))}
             </span>
           </div>
         )}
@@ -232,13 +227,13 @@ export const DriverSoftwareUpdater: React.FC = () => {
               <Cpu className="w-3.5 h-3.5 text-black" />
               <span>{t('hw_devices_title')}</span>
             </span>
-            <span>{drivers.length} LEÍDOS · ACTUALIZACIÓN NO VERIFICABLE</span>
+            <span>{t('drvDriversHeaderCount').replace('{count}', String(drivers.length))}</span>
           </div>
 
           <div className="space-y-1.5">
             {filteredDrivers.length === 0 ? (
               <div className="p-4 text-center text-xs text-yellow-300 border border-cyan-800 bg-[var(--panel-soft)]">
-                No se detectaron controladores en este filtro. Solo se muestran componentes 100% reales.
+                {t('drvDriversEmpty')}
               </div>
             ) : (
               filteredDrivers.map((driver) => {
@@ -285,9 +280,9 @@ export const DriverSoftwareUpdater: React.FC = () => {
                       <button
                         onClick={() => verifySingleDriver(driver.id)}
                         className="px-2.5 py-1.5 min-h-[32px] bg-[var(--panel-btn)] text-cyan-200 hover:text-white border border-cyan-500 hover:bg-[var(--panel-btn-hover)] text-xs font-bold cursor-pointer"
-                        title="Leer el firmante del paquete de controlador publicado (WHQL solo si lo firma Microsoft)"
+                        title={t('drvVerifyTitle')}
                       >
-                        Verificar
+                        {t('drvVerify')}
                       </button>
 
                       <button
@@ -302,22 +297,22 @@ export const DriverSoftwareUpdater: React.FC = () => {
                   {/* Expanded Item View */}
                   {isExpanded && (
                     <div className="mt-2 pt-2 border-t border-cyan-900 text-xs space-y-1 bg-[var(--panel-soft)] p-2">
-                      <div className="text-cyan-300 font-bold text-[11px]">Información Técnica y Diagnóstico de Dispositivo:</div>
+                      <div className="text-cyan-300 font-bold text-[11px]">{t('drvTechInfo')}</div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
                         <div>
-                          <span className="text-slate-400">Hardware ID completo:</span>
+                          <span className="text-slate-400">{t('drvHardwareIdLabel')}</span>
                           <div className="text-yellow-300 font-mono select-all break-all">{driver.hardwareId}</div>
                         </div>
                         <div>
-                          <span className="text-slate-400">Certificación y Seguridad:</span>
+                          <span className="text-slate-400">{t('drvSignatureLabel')}</span>
                           <div className="text-white">
                             {driver.signature === 'whql'
                               ? `WHQL · ${driver.signerName ?? 'Microsoft Windows Hardware Compatibility Publisher'}`
                               : driver.signature === 'vendor'
-                                ? `Firmado sin WHQL · ${driver.signerName ?? 'firmante no informado'}`
+                                ? t('drvSignedNoWhql').replace('{signer}', driver.signerName ?? t('drvSignerUnknown'))
                                 : driver.signature === 'unsigned'
-                                  ? 'Catálogo con firma inválida'
-                                  : 'Firma no verificable (sin catálogo legible)'}
+                                  ? t('drvSignatureInvalid')
+                                  : t('drvSignatureUnverifiable')}
                           </div>
                         </div>
                       </div>
@@ -337,15 +332,15 @@ export const DriverSoftwareUpdater: React.FC = () => {
           <div className="bg-[var(--table-head)] text-black px-2 py-1 text-xs font-bold flex justify-between items-center">
             <span className="flex items-center gap-1.5">
               <FileCode className="w-3.5 h-3.5 text-black" />
-              <span>{t('drivers_subtab_software').toUpperCase()} DEL SISTEMA Y RUNTIMES</span>
+              <span>{t('drvSoftwareHeader')}</span>
             </span>
-            <span>{software.length} INSTALADOS · ACTUALIZACIÓN NO VERIFICABLE</span>
+            <span>{t('drvSoftwareHeaderCount').replace('{count}', String(software.length))}</span>
           </div>
 
           <div className="space-y-1.5">
             {filteredSoftware.length === 0 ? (
               <div className="p-4 text-center text-xs text-yellow-300 border border-cyan-800 bg-[var(--panel-soft)]">
-                No se detectó software instalado en este filtro. Solo se muestran paquetes reales.
+                {t('drvSoftwareEmpty')}
               </div>
             ) : (
               filteredSoftware.map((soft) => {
