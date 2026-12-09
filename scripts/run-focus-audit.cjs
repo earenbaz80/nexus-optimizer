@@ -38,6 +38,13 @@ const BASE = process.env.AUDIT_URL || 'http://127.0.0.1:3000/';
 const CLIP_TEST =
   process.env.FOCUS_CLIP_TEST ||
   (process.argv.find((arg) => arg.startsWith('--clip-test=')) || '').slice('--clip-test='.length);
+// Lados que se recortan en la prueba: "right" deja aire arriba y abajo, "right,bottom"
+// no deja aire ni a la derecha ni abajo.
+const CLIP_SIDES = (
+  process.env.FOCUS_CLIP_SIDES ||
+  (process.argv.find((arg) => arg.startsWith('--clip-side=')) || '').slice('--clip-side='.length) ||
+  'right,bottom'
+).split(',').map((side) => side.trim()).filter(Boolean);
 const THEME_ARG = (process.argv.find((arg) => arg.startsWith('--theme=')) || '').slice('--theme='.length);
 const THEME_REQUEST = THEME_ARG || process.env.FOCUS_THEME;
 const THEMES = THEME_REQUEST ? [THEME_REQUEST === 'light' ? 'light' : 'dark'] : ['dark', 'light'];
@@ -467,8 +474,12 @@ app.whenReady().then(async () => {
           const r = el.getBoundingClientRect();
           const wrap = document.createElement('div');
           wrap.setAttribute('data-clip-test', '1');
+          // 4px de aire arriba y a la izquierda; 4px más en un eje si ese lado
+          // NO se recorta, para que el anillo entre completo.
+          const extraX = ${JSON.stringify(CLIP_SIDES.includes('right'))} ? 4 : 8;
+          const extraY = ${JSON.stringify(CLIP_SIDES.includes('bottom'))} ? 4 : 8;
           wrap.style.cssText = 'position:relative;overflow:hidden;display:inline-block;vertical-align:top;width:' +
-            (Math.round(r.width) + 4) + 'px;height:' + (Math.round(r.height) + 4) + 'px;';
+            (Math.round(r.width) + extraX) + 'px;height:' + (Math.round(r.height) + extraY) + 'px;';
           el.parentNode.insertBefore(wrap, el);
           wrap.appendChild(el);
           el.style.position = 'relative';
@@ -502,7 +513,9 @@ app.whenReady().then(async () => {
         const clippedState = await activeState();
         if (clippedState.rect) focused = { state: clippedState };
         console.log('FOCUS_CLIP_TEST ' + target.id + ': control corrido 4px dentro de un contenedor con overflow:hidden de ' +
-          (focused.state.rect.w + 4) + 'x' + (focused.state.rect.h + 4) + '; el anillo de la derecha y el de abajo no caben');
+          (focused.state.rect.w + (CLIP_SIDES.includes('right') ? 4 : 8)) + 'x' +
+          (focused.state.rect.h + (CLIP_SIDES.includes('bottom') ? 4 : 8)) +
+          '; lados que no caben: ' + CLIP_SIDES.join(','));
       }
 
       const edge = await measureEdge(focused.state.rect, {
@@ -607,7 +620,26 @@ app.whenReady().then(async () => {
 
   // Código de salida para usarlo como chequeo: 1 si algún punto falla, 0 si pasa.
   const failures = Object.values(out.themes).reduce((total, data) => total + data.failures, 0);
-  const code = failures > 0 ? 1 : 0;
+  let code = failures > 0 ? 1 : 0;
+
+  // En modo prueba el código se invierte: 0 cuando el recorte aparece con los
+  // lados esperados, 1 cuando no aparece. Así un fallo de la prueba no pasa
+  // por éxito.
+  if (CLIP_TEST) {
+    const expected = [...CLIP_SIDES].sort().join(',');
+    const checks = Object.entries(out.themes).map(([theme, data]) => {
+      const result = data.results.find((r) => r.id === CLIP_TEST);
+      if (!result) return { theme, ok: false, error: 'el punto de prueba no se midió' };
+      if (result.error) return { theme, ok: false, error: result.error };
+      const got = [...(result.clipped || [])].sort().join(',');
+      const ok = got === expected && result.passes === false;
+      return { theme, expected, clipped: got, failed: result.passes === false, ok };
+    });
+    const ok = checks.length > 0 && checks.every((c) => c.ok);
+    code = ok ? 0 : 1;
+    console.log('FOCUS_CLIP_RESULT ' + JSON.stringify({ expected: CLIP_SIDES, ok, checks, code }));
+  }
+
   console.log('FOCUS_EXIT ' + JSON.stringify({ failures, code }));
   await sleep(150);
   app.exit(code);
