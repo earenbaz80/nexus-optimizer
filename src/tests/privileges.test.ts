@@ -40,6 +40,8 @@ describe('isPermissionError', () => {
     expect(isPermissionError('Acceso denegado.')).toBe(true);
     expect(isPermissionError(new Error('Requested registry access is not allowed.'))).toBe(true);
     expect(isPermissionError({ stderr: 'ERROR: Access is denied.' })).toBe(true);
+    // sc.exe writes the denial to stdout.
+    expect(isPermissionError({ stdout: '[SC] OpenService FAILED 5:\r\n\r\nAccess is denied.' })).toBe(true);
   });
 
   it('no confunde otros fallos con permisos', () => {

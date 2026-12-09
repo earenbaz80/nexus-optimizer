@@ -94,9 +94,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     copyScript: "Copiar Script",
     downloadScript: "Descargar Archivo",
     runAsAdminNotice: "Ejecutar como Administrador / root para aplicar los cambios a nivel de kernel.",
-    // Benchmark
-    // Privacy
-    wipeClipboard: "Vaciar Portapapeles",
     // Drivers
     drivers_module_title: "MÓDULO: CONTROLADORES DE DISPOSITIVO Y RUNTIMES",
     drivers_subtab_all: "Todos",
@@ -148,7 +145,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     cpuLoad: "Procesador CPU",
     purgeRam: "[ PURGAR BÚFERES Y CACHÉS ]",
     purging: "[ PURGANDO... ]",
-    searchProcess: "Buscar PID o proceso...",
     killProcess: "[ KIL ]",
     hw_inspect_title: "INSPECCIÓN FÍSICA REAL: HARDWARE Y SOFTWARE DETECTADO EN ESTE DISPOSITIVO",
     hw_specs_title: "ESPECIFICACIONES FÍSICAS EXTRAÍDAS DEL SISTEMA",
@@ -249,7 +245,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     // Common Tooltips & Box Labels
     tooltip_health_title: "Indicador de Salud",
     tooltip_health_text: "Calculado según los valores de registro sin reparar, las entradas de inicio habilitadas y la temperatura de la CPU si el host la informa.",
-    tooltip_space_title: "Espacio Recuperado",
     tooltip_space_text: "Total acumulado de almacenamiento en caché y búferes liberados en el dispositivo.",
     tooltip_ram_purge_title: "Purga de Búferes JS",
     tooltip_ram_purge_text: "Libera los búferes y cachés de la app y mide solo esa memoria. No purga la standby list de Windows.",
@@ -447,7 +442,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     helpTopicSmartcareContent2: "Optimización de privacidad: Borra listas de archivos recientes, cachés de vistas en miniatura y rastros de navegación.",
     helpTopicSmartcareContent3: "Cálculo de Salud del Sistema: Puntuación dinámica de 0 a 100% que mide la fragmentación, el espacio libre recuperable y las inconsistencias activas.",
     helpTopicSmartcareTip0: "Se recomienda ejecutar un escaneo profundo al menos una vez por semana.",
-    helpTopicDriversCategory: "Controladores",
     helpTopicDriversTitle: "Inspección de Drivers y Runtimes",
     helpTopicDriversContent0: "Identifica dispositivos de hardware (GPU NVIDIA/AMD, Wi-Fi 6E, Audio Realtek, NVMe) con controladores desactualizados.",
     helpTopicDriversContent1: "Estado de firma: se lee el catálogo (.cat) de cada controlador y se marca WHQL solo si la firma es válida y la emite Microsoft. La app no certifica paquetes.",
@@ -1052,7 +1046,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     smartLink: "Enlace detectado: {value}",
     smartConnection: "Conexión: {value}",
     rptCoverageOne: "1 lectura",
-    rptCoverageMany: "{count} lecturas",
     rptBrowserSource: "(navegador)",
     rptDateLocale: "es-ES",
     rptLabelDate: "Fecha de Generación",
@@ -1295,6 +1288,18 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     hostDescRegistryAppPath: "El archivo ejecutable configurado para {name} ya no existe en el disco.",
     hostDescRegistryUninstall: "Directorio de instalación inexistente para la aplicación {name}.",
     hostDescRegistryRun: "El acceso directo de inicio {name} apunta a un programa inexistente.",
+    menuSystem: "Sistema",
+    menuRestart: "Reiniciar Nexus Optimizer",
+    menuFullscreen: "Alternar Pantalla Completa",
+    menuQuit: "Salir",
+    menuTools: "Herramientas",
+    menuDevTools: "Herramientas de Desarrollador",
+    menuZoomIn: "Zoom +",
+    menuZoomOut: "Zoom -",
+    menuZoomReset: "Restablecer Zoom",
+    menuHelp: "Ayuda",
+    menuAbout: "Acerca de Nexus Optimizer",
+    hostElevationNoResult: "El comando elevado no devolvió ningún resultado.",
   },
   en: {
     // Header & Nav
@@ -1376,9 +1381,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     copyScript: "Copy Script",
     downloadScript: "Download File",
     runAsAdminNotice: "Run as Administrator / root to apply changes at kernel level.",
-    // Benchmark
-    // Privacy
-    wipeClipboard: "Wipe Clipboard",
     // Drivers
     drivers_module_title: "MODULE: HARDWARE DEVICE DRIVERS & RUNTIMES",
     drivers_subtab_all: "All",
@@ -1430,7 +1432,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     cpuLoad: "CPU Processor",
     purgeRam: "[ PURGE BUFFERS AND CACHES ]",
     purging: "[ PURGING... ]",
-    searchProcess: "Search PID or process...",
     killProcess: "[ KILL ]",
     hw_inspect_title: "REAL HARDWARE INSPECTION: DETECTED ON THIS SYSTEM",
     hw_specs_title: "PHYSICAL HARDWARE SPECIFICATIONS",
@@ -1531,7 +1532,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     // Common Tooltips & Box Labels
     tooltip_health_title: "Health Indicator",
     tooltip_health_text: "Calculated from unrepaired registry values, enabled startup entries and the CPU temperature when the host reports it.",
-    tooltip_space_title: "Recovered Storage",
     tooltip_space_text: "Cumulative total of cache storage and temp buffers freed on this device.",
     tooltip_ram_purge_title: "JS Buffer Purge",
     tooltip_ram_purge_text: "Frees the app buffers and caches and measures only that memory. Does not purge the Windows standby list.",
@@ -1729,7 +1729,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     helpTopicSmartcareContent2: "Privacy optimization: Clears recent file lists, thumbnail caches and browsing traces.",
     helpTopicSmartcareContent3: "System Health calculation: Dynamic 0 to 100% score measuring fragmentation, recoverable free space and active inconsistencies.",
     helpTopicSmartcareTip0: "It is recommended to run a deep scan at least once a week.",
-    helpTopicDriversCategory: "Drivers",
     helpTopicDriversTitle: "Driver and Runtime Inspection",
     helpTopicDriversContent0: "Identifies hardware devices (GPU NVIDIA/AMD, Wi-Fi 6E, Realtek Audio, NVMe) with outdated drivers.",
     helpTopicDriversContent1: "Signature status: the catalog (.cat) of each driver is read and WHQL is shown only when the signature is valid and issued by Microsoft. The app does not certify packages.",
@@ -2334,7 +2333,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     smartLink: "Detected link: {value}",
     smartConnection: "Connection: {value}",
     rptCoverageOne: "1 reading",
-    rptCoverageMany: "{count} readings",
     rptBrowserSource: "(browser)",
     rptDateLocale: "en-US",
     rptLabelDate: "Generated on",
@@ -2577,6 +2575,18 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     hostDescRegistryAppPath: "The executable set for {name} no longer exists on disk.",
     hostDescRegistryUninstall: "Install folder for {name} does not exist.",
     hostDescRegistryRun: "Startup entry {name} points to a program that does not exist.",
+    menuSystem: "System",
+    menuRestart: "Restart Nexus Optimizer",
+    menuFullscreen: "Toggle Full Screen",
+    menuQuit: "Quit",
+    menuTools: "Tools",
+    menuDevTools: "Developer Tools",
+    menuZoomIn: "Zoom In",
+    menuZoomOut: "Zoom Out",
+    menuZoomReset: "Reset Zoom",
+    menuHelp: "Help",
+    menuAbout: "About Nexus Optimizer",
+    hostElevationNoResult: "The elevated command did not return a result.",
   },
   de: {
     // Header & Nav
@@ -2658,9 +2668,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     copyScript: "Skript kopieren",
     downloadScript: "Datei herunterladen",
     runAsAdminNotice: "Als Administrator / root ausführen für Kernel-Ebene.",
-    // Benchmark
-    // Privacy
-    wipeClipboard: "Zwischenablage leeren",
     // Drivers
     drivers_module_title: "MODUL: GERÄTETREIBER & RUNTIMES",
     drivers_subtab_all: "Alle",
@@ -2712,7 +2719,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     cpuLoad: "Prozessor CPU",
     purgeRam: "[ PUFFER UND CACHES LEEREN ]",
     purging: "[ WIRD GELEERT... ]",
-    searchProcess: "PID oder Prozess suchen...",
     killProcess: "[ BEENDEN ]",
     hw_inspect_title: "ECHTE HARDWARE-INSPEKTION DIESES COMPUTERS",
     hw_specs_title: "PHYSISCHE HARDWARE-SPEZIFIKATIONEN",
@@ -2813,7 +2819,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     // Common Tooltips & Box Labels
     tooltip_health_title: "Zustandsindikator",
     tooltip_health_text: "Berechnet aus nicht reparierten Registrierungswerten, aktivierten Autostart-Einträgen und der CPU-Temperatur, wenn der Host sie meldet.",
-    tooltip_space_title: "Freigegebener Speicher",
     tooltip_space_text: "Gesamtsumme an bereinigtem Cache und temporären Puffern auf dem Gerät.",
     tooltip_ram_purge_title: "JS-Puffer leeren",
     tooltip_ram_purge_text: "Gibt die Puffer und Caches der App frei und misst nur diesen Speicher. Die Standby-Liste von Windows wird nicht geleert.",
@@ -3007,7 +3012,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     helpTopicSmartcareContent2: "Privatsphäre-Optimierung: Löscht Listen zuletzt verwendeter Dateien, Miniaturansichts-Caches und Surfspuren.",
     helpTopicSmartcareContent3: "Berechnung der Systemgesundheit: Dynamische Punktzahl von 0 bis 100 %, die Fragmentierung, rückgewinnbaren freien Speicher und aktive Inkonsistenzen misst.",
     helpTopicSmartcareTip0: "Es wird empfohlen, mindestens einmal pro Woche einen tiefen Scan auszuführen.",
-    helpTopicDriversCategory: "Treiber",
     helpTopicDriversTitle: "Treiber- und Runtime-Prüfung",
     helpTopicDriversContent0: "Erkennt Hardware (NVIDIA/AMD-GPU, Wi-Fi 6E, Realtek-Audio, NVMe) mit veralteten Treibern.",
     helpTopicDriversContent1: "Signaturstatus: Der Katalog (.cat) jedes Treibers wird gelesen und WHQL nur markiert, wenn die Signatur gültig ist und von Microsoft stammt. Die App zertifiziert keine Pakete.",
@@ -3612,7 +3616,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     smartLink: "Erkannte Verbindung: {value}",
     smartConnection: "Verbindung: {value}",
     rptCoverageOne: "1 Messung",
-    rptCoverageMany: "{count} Messungen",
     rptBrowserSource: "(Browser)",
     rptDateLocale: "de-DE",
     rptLabelDate: "Erstellt am",
@@ -3855,6 +3858,18 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     hostDescRegistryAppPath: "Die für {name} eingetragene ausführbare Datei existiert nicht mehr auf dem Datenträger.",
     hostDescRegistryUninstall: "Installationsordner für {name} existiert nicht.",
     hostDescRegistryRun: "Der Starteintrag {name} verweist auf ein nicht vorhandenes Programm.",
+    menuSystem: "System",
+    menuRestart: "Nexus Optimizer neu starten",
+    menuFullscreen: "Vollbild umschalten",
+    menuQuit: "Beenden",
+    menuTools: "Werkzeuge",
+    menuDevTools: "Entwicklertools",
+    menuZoomIn: "Vergrößern",
+    menuZoomOut: "Verkleinern",
+    menuZoomReset: "Zoom zurücksetzen",
+    menuHelp: "Hilfe",
+    menuAbout: "Über Nexus Optimizer",
+    hostElevationNoResult: "Der erhöhte Befehl hat kein Ergebnis zurückgegeben.",
   },
   fr: {
     // Header & Nav
@@ -3936,9 +3951,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     copyScript: "Copier Script",
     downloadScript: "Télécharger Fichier",
     runAsAdminNotice: "Exécuter en tant qu'Administrateur pour les modifications kernel.",
-    // Benchmark
-    // Privacy
-    wipeClipboard: "Vider Presse-Papiers",
     // Drivers
     drivers_module_title: "MODULE: PILOTES DE PÉRIPHÉRIQUES ET RUNTIMES",
     drivers_subtab_all: "Tous",
@@ -3990,7 +4002,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     cpuLoad: "Processeur CPU",
     purgeRam: "[ PURGER LES TAMPONS ET CACHES ]",
     purging: "[ PURGE EN COURS... ]",
-    searchProcess: "Rechercher PID ou processus...",
     killProcess: "[ TUER ]",
     hw_inspect_title: "INSPECTION MATÉRIELLE RÉELLE: COMPOSANTS DÉTECTÉS",
     hw_specs_title: "SPÉCIFICATIONS MATÉRIELLES PHYSIQUES",
@@ -4091,7 +4102,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     // Common Tooltips & Box Labels
     tooltip_health_title: "Indicateur de Santé",
     tooltip_health_text: "Calculé selon les valeurs de registre non réparées, les entrées de démarrage activées et la température du CPU si l'hôte la fournit.",
-    tooltip_space_title: "Espace Récupéré",
     tooltip_space_text: "Cumul total du cache et des fichiers temporaires libérés sur cet appareil.",
     tooltip_ram_purge_title: "Purge des tampons JS",
     tooltip_ram_purge_text: "Libère les tampons et caches de l'app et ne mesure que cette mémoire. Ne purge pas la standby list de Windows.",
@@ -4285,7 +4295,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     helpTopicSmartcareContent2: "Optimisation de la confidentialité : efface les listes de fichiers récents, les caches de vignettes et les traces de navigation.",
     helpTopicSmartcareContent3: "Calcul de la santé du système : score dynamique de 0 à 100 % qui mesure la fragmentation, l'espace libre récupérable et les incohérences actives.",
     helpTopicSmartcareTip0: "Il est recommandé de lancer un scan approfondi au moins une fois par semaine.",
-    helpTopicDriversCategory: "Pilotes",
     helpTopicDriversTitle: "Inspection des pilotes et runtimes",
     helpTopicDriversContent0: "Identifie les périphériques matériels (GPU NVIDIA/AMD, Wi-Fi 6E, audio Realtek, NVMe) dont les pilotes sont obsolètes.",
     helpTopicDriversContent1: "État de la signature : le catalogue (.cat) de chaque pilote est lu et WHQL n'est marqué que si la signature est valide et émise par Microsoft. L'app ne certifie aucun paquet.",
@@ -4890,7 +4899,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     smartLink: "Liaison détectée : {value}",
     smartConnection: "Connexion : {value}",
     rptCoverageOne: "1 mesure",
-    rptCoverageMany: "{count} mesures",
     rptBrowserSource: "(navigateur)",
     rptDateLocale: "fr-FR",
     rptLabelDate: "Généré le",
@@ -5133,6 +5141,18 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     hostDescRegistryAppPath: "L’exécutable configuré pour {name} n’existe plus sur le disque.",
     hostDescRegistryUninstall: "Le dossier d’installation de {name} n’existe pas.",
     hostDescRegistryRun: "L’entrée de démarrage {name} pointe vers un programme inexistant.",
+    menuSystem: "Système",
+    menuRestart: "Redémarrer Nexus Optimizer",
+    menuFullscreen: "Basculer en plein écran",
+    menuQuit: "Quitter",
+    menuTools: "Outils",
+    menuDevTools: "Outils de développement",
+    menuZoomIn: "Zoom avant",
+    menuZoomOut: "Zoom arrière",
+    menuZoomReset: "Réinitialiser le zoom",
+    menuHelp: "Aide",
+    menuAbout: "À propos de Nexus Optimizer",
+    hostElevationNoResult: "La commande élevée n’a renvoyé aucun résultat.",
   },
   it: {
     // Header & Nav
@@ -5214,9 +5234,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     copyScript: "Copia Script",
     downloadScript: "Scarica File",
     runAsAdminNotice: "Esegui come Amministratore per applicare modifiche a livello di kernel.",
-    // Benchmark
-    // Privacy
-    wipeClipboard: "Svuota Appunti",
     // Drivers
     drivers_module_title: "MODULO: DRIVER DI DISPOSITIVO E RUNTIME",
     drivers_subtab_all: "Tutti",
@@ -5268,7 +5285,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     cpuLoad: "Processore CPU",
     purgeRam: "[ SVUOTA BUFFER E CACHE ]",
     purging: "[ PURGA IN CORSO... ]",
-    searchProcess: "Cerca PID o processo...",
     killProcess: "[ TERMINA ]",
     hw_inspect_title: "ISPEZIONE HARDWARE REALE: DISPOSITIVI RILEVATI",
     hw_specs_title: "SPECIFICHE HARDWARE FISICHE",
@@ -5369,7 +5385,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     // Common Tooltips & Box Labels
     tooltip_health_title: "Indicatore di Salute",
     tooltip_health_text: "Calcolato dai valori di registro non riparati, dalle voci di avvio attive e dalla temperatura della CPU se l'host la riporta.",
-    tooltip_space_title: "Spazio Recuperato",
     tooltip_space_text: "Totale accumulato di memoria cache e file temporanei liberati sul dispositivo.",
     tooltip_ram_purge_title: "Pulizia dei buffer JS",
     tooltip_ram_purge_text: "Libera i buffer e le cache dell'app e misura solo quella memoria. Non svuota la standby list di Windows.",
@@ -5563,7 +5578,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     helpTopicSmartcareContent2: "Ottimizzazione della privacy: cancella gli elenchi dei file recenti, le cache delle miniature e le tracce di navigazione.",
     helpTopicSmartcareContent3: "Calcolo della salute del sistema: punteggio dinamico da 0 a 100% che misura la frammentazione, lo spazio libero recuperabile e le incoerenze attive.",
     helpTopicSmartcareTip0: "Si consiglia di eseguire una scansione approfondita almeno una volta a settimana.",
-    helpTopicDriversCategory: "Driver",
     helpTopicDriversTitle: "Controllo di driver e runtime",
     helpTopicDriversContent0: "Identifica dispositivi hardware (GPU NVIDIA/AMD, Wi-Fi 6E, audio Realtek, NVMe) con driver obsoleti.",
     helpTopicDriversContent1: "Stato della firma: il catalogo (.cat) di ogni driver viene letto e WHQL è marcato solo se la firma è valida ed emessa da Microsoft. L'app non certifica pacchetti.",
@@ -6168,7 +6182,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     smartLink: "Collegamento rilevato: {value}",
     smartConnection: "Connessione: {value}",
     rptCoverageOne: "1 lettura",
-    rptCoverageMany: "{count} letture",
     rptBrowserSource: "(browser)",
     rptDateLocale: "it-IT",
     rptLabelDate: "Generato il",
@@ -6411,6 +6424,18 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     hostDescRegistryAppPath: "L’eseguibile impostato per {name} non esiste più sul disco.",
     hostDescRegistryUninstall: "La cartella di installazione di {name} non esiste.",
     hostDescRegistryRun: "La voce di avvio {name} punta a un programma inesistente.",
+    menuSystem: "Sistema",
+    menuRestart: "Riavvia Nexus Optimizer",
+    menuFullscreen: "Attiva/disattiva schermo intero",
+    menuQuit: "Esci",
+    menuTools: "Strumenti",
+    menuDevTools: "Strumenti per sviluppatori",
+    menuZoomIn: "Zoom avanti",
+    menuZoomOut: "Zoom indietro",
+    menuZoomReset: "Reimposta zoom",
+    menuHelp: "Guida",
+    menuAbout: "Informazioni su Nexus Optimizer",
+    hostElevationNoResult: "Il comando elevato non ha restituito alcun risultato.",
   },
   pt: {
     // Header & Nav
@@ -6492,9 +6517,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     copyScript: "Copiar Script",
     downloadScript: "Baixar Arquivo",
     runAsAdminNotice: "Executar como Administrador / root para aplicar no kernel.",
-    // Benchmark
-    // Privacy
-    wipeClipboard: "Limpar Área de Transferência",
     // Drivers
     drivers_module_title: "MÓDULO: CONTROLADORES DE DISPOSITIVOS E RUNTIMES",
     drivers_subtab_all: "Todos",
@@ -6546,7 +6568,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     cpuLoad: "Processador CPU",
     purgeRam: "[ PURGAR BUFFERS E CACHES ]",
     purging: "[ PURGANDO... ]",
-    searchProcess: "Buscar PID ou processo...",
     killProcess: "[ FINALIZAR ]",
     hw_inspect_title: "INSPEÇÃO FÍSICA REAL: HARDWARE DETECTADO NESTE DISPOSITIVO",
     hw_specs_title: "ESPECIFICAÇÕES FÍSICAS DE HARDWARE",
@@ -6647,7 +6668,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     // Common Tooltips & Box Labels
     tooltip_health_title: "Indicador de Saúde",
     tooltip_health_text: "Calculado pelos valores de registro não reparados, pelas entradas de inicialização ativas e pela temperatura da CPU quando o host a informa.",
-    tooltip_space_title: "Espaço Recuperado",
     tooltip_space_text: "Total acumulado de armazenamento em cache e buffers temporários liberados.",
     tooltip_ram_purge_title: "Purga de buffers JS",
     tooltip_ram_purge_text: "Libera os buffers e caches do app e mede apenas essa memória. Não purga a standby list do Windows.",
@@ -6841,7 +6861,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     helpTopicSmartcareContent2: "Otimização de privacidade: apaga listas de arquivos recentes, caches de miniaturas e rastros de navegação.",
     helpTopicSmartcareContent3: "Cálculo da saúde do sistema: pontuação dinâmica de 0 a 100% que mede a fragmentação, o espaço livre recuperável e as inconsistências ativas.",
     helpTopicSmartcareTip0: "Recomenda-se executar uma varredura profunda pelo menos uma vez por semana.",
-    helpTopicDriversCategory: "Drivers",
     helpTopicDriversTitle: "Inspeção de drivers e runtimes",
     helpTopicDriversContent0: "Identifica dispositivos de hardware (GPU NVIDIA/AMD, Wi-Fi 6E, áudio Realtek, NVMe) com drivers desatualizados.",
     helpTopicDriversContent1: "Status da assinatura: o catálogo (.cat) de cada driver é lido e WHQL só é marcado quando a assinatura é válida e emitida pela Microsoft. O app não certifica pacotes.",
@@ -7446,7 +7465,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     smartLink: "Link detectado: {value}",
     smartConnection: "Conexão: {value}",
     rptCoverageOne: "1 leitura",
-    rptCoverageMany: "{count} leituras",
     rptBrowserSource: "(navegador)",
     rptDateLocale: "pt-BR",
     rptLabelDate: "Gerado em",
@@ -7689,6 +7707,18 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     hostDescRegistryAppPath: "O executável configurado para {name} não existe mais no disco.",
     hostDescRegistryUninstall: "A pasta de instalação de {name} não existe.",
     hostDescRegistryRun: "O item de inicialização {name} aponta para um programa inexistente.",
+    menuSystem: "Sistema",
+    menuRestart: "Reiniciar o Nexus Optimizer",
+    menuFullscreen: "Alternar ecrã inteiro",
+    menuQuit: "Sair",
+    menuTools: "Ferramentas",
+    menuDevTools: "Ferramentas de programador",
+    menuZoomIn: "Zoom +",
+    menuZoomOut: "Zoom -",
+    menuZoomReset: "Repor zoom",
+    menuHelp: "Ajuda",
+    menuAbout: "Acerca do Nexus Optimizer",
+    hostElevationNoResult: "O comando elevado não devolveu nenhum resultado.",
   },
   ja: {
     // Header & Nav
@@ -7770,9 +7800,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     copyScript: "スクリプトをコピー",
     downloadScript: "ファイルをダウンロード",
     runAsAdminNotice: "カーネル レベルで適用するため管理者 / root として実行してください。",
-    // Benchmark
-    // Privacy
-    wipeClipboard: "クリップボード消去",
     // Drivers
     drivers_module_title: "モジュール: デバイス ドライバ & ランタイム",
     drivers_subtab_all: "すべて",
@@ -7824,7 +7851,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     cpuLoad: "CPU プロセッサ",
     purgeRam: "[ バッファとキャッシュを解放 ]",
     purging: "[ 解放中... ]",
-    searchProcess: "PID またはプロセス名で検索...",
     killProcess: "[ 終了 ]",
     hw_inspect_title: "実機ハードウェア検査: 検出されたスペック",
     hw_specs_title: "物理ハードウェア詳細仕様",
@@ -7925,7 +7951,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     // Common Tooltips & Box Labels
     tooltip_health_title: "システム健全性指標",
     tooltip_health_text: "未修復のレジストリ値、有効なスタートアップ項目、ホストが報告した場合は CPU 温度から計算します。",
-    tooltip_space_title: "解放済みストレージ",
     tooltip_space_text: "本デバイスで解放されたキャッシュおよび一時バッファの累計合計です。",
     tooltip_ram_purge_title: "JS バッファの解放",
     tooltip_ram_purge_text: "アプリのバッファとキャッシュを解放し、その分だけを計測します。Windows のスタンバイリストは解放しません。",
@@ -8119,7 +8144,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     helpTopicSmartcareContent2: "プライバシー最適化: 最近使ったファイルの一覧、サムネイル キャッシュ、閲覧履歴を消去します。",
     helpTopicSmartcareContent3: "システム ヘルスの計算: 断片化、回復可能な空き容量、有効な不整合を測る 0 から 100% の動的スコア。",
     helpTopicSmartcareTip0: "少なくとも週に 1 回の詳細スキャンを推奨します。",
-    helpTopicDriversCategory: "ドライバー",
     helpTopicDriversTitle: "ドライバーとランタイムの検査",
     helpTopicDriversContent0: "古いドライバーを持つハードウェア (NVIDIA/AMD GPU、Wi-Fi 6E、Realtek オーディオ、NVMe) を特定します。",
     helpTopicDriversContent1: "署名の状態: 各ドライバーのカタログ (.cat) を読み取り、署名が有効で Microsoft が発行した場合のみ WHQL と表示します。アプリがパッケージを認証することはありません。",
@@ -8724,7 +8748,6 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     smartLink: "検出されたリンク: {value}",
     smartConnection: "接続: {value}",
     rptCoverageOne: "1 件の計測",
-    rptCoverageMany: "{count} 件の計測",
     rptBrowserSource: "(ブラウザー)",
     rptDateLocale: "ja-JP",
     rptLabelDate: "生成日時",
@@ -8967,6 +8990,18 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     hostDescRegistryAppPath: "{name} に設定された実行ファイルはディスク上に存在しません。",
     hostDescRegistryUninstall: "{name} のインストール フォルダーが存在しません。",
     hostDescRegistryRun: "スタートアップ項目 {name} は存在しないプログラムを指しています。",
+    menuSystem: "システム",
+    menuRestart: "Nexus Optimizer を再起動",
+    menuFullscreen: "全画面表示の切り替え",
+    menuQuit: "終了",
+    menuTools: "ツール",
+    menuDevTools: "開発者ツール",
+    menuZoomIn: "ズームイン",
+    menuZoomOut: "ズームアウト",
+    menuZoomReset: "ズームをリセット",
+    menuHelp: "ヘルプ",
+    menuAbout: "Nexus Optimizer について",
+    hostElevationNoResult: "昇格したコマンドから結果が返されませんでした。",
   }
 };
 

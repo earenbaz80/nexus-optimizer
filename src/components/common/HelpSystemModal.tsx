@@ -76,7 +76,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
     },
     {
       id: 'drivers',
-      category: t('helpTopicDriversCategory'),
+      category: t('drivers_subtab_drivers'),
       title: t('helpTopicDriversTitle'),
       icon: <Cpu className="w-4 h-4 text-yellow-300" />,
       content: [

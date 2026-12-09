@@ -22,6 +22,7 @@ const ELEVATED_SIDS = ['S-1-16-12288', 'S-1-16-16384'];
 
 const CANCELED_KEY = 'hostElevationCanceled';
 const EXIT_CODE_KEY = 'hostElevationExitCode';
+const NO_RESULT_KEY = 'hostElevationNoResult';
 
 /**
  * Reads `whoami /groups` output and tells whether the token is elevated.
@@ -39,9 +40,10 @@ export function parseElevationFromWhoami(output) {
  * @returns {boolean}
  */
 export function isPermissionError(error) {
+  // sc.exe writes "Access is denied." to stdout, so stdout must be checked too.
   const parts = typeof error === 'string'
     ? [error]
-    : [error?.message, error?.stderr, error?.code];
+    : [error?.message, error?.stderr, error?.stdout, error?.code];
   const text = parts.filter(Boolean).join(' ');
   return /access is denied|acceso denegado|requested registry access is not allowed|requires elevation|se requiere elevaci[oó]n|\bEPERM\b|\bEACCES\b|code:\s*5\b/i.test(text);
 }
@@ -174,8 +176,21 @@ async function runElevated(file, args, options = {}) {
       throw err;
     }
 
+    // A missing result file means the elevated run never finished. Waiting
+    // briefly covers the case where Start-Process returns before the file is
+    // flushed; treating a missing file as exit 0 would report a false success.
+    const started = Date.now();
+    while (!fs.existsSync(codeFile) && Date.now() - started < 15000) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    if (!fs.existsSync(codeFile)) {
+      // The toast reads messageKey; paths that embed err.message keep text.
+      const failure = new Error('The elevated command did not return a result.');
+      failure.messageKey = NO_RESULT_KEY;
+      throw failure;
+    }
     const stdout = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8').trim() : '';
-    const exitCode = fs.existsSync(codeFile) ? Number(fs.readFileSync(codeFile, 'utf8').trim()) : 0;
+    const exitCode = Number(fs.readFileSync(codeFile, 'utf8').trim());
 
     if (exitCode !== 0) {
       const failure = new Error(stdout || EXIT_CODE_KEY);

@@ -127,7 +127,7 @@ export function reportTexts(t: (key: string) => string): ReportText {
     titleBenchmark: t('rptTitleBenchmark'),
     unavailable: t('measurementUnavailable'),
     coverageOne: t('rptCoverageOne'),
-    coverageMany: t('rptCoverageMany'),
+    coverageMany: t('healthCoverageMany'),
     browserSource: t('rptBrowserSource'),
     dateLocale: t('rptDateLocale'),
     labelDate: t('rptLabelDate'),

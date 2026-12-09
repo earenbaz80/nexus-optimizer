@@ -301,7 +301,7 @@ export const SmartCareDashboard: React.FC = () => {
               <div>
                 <div className="flex items-center gap-1">
                   <span className="text-slate-200 text-xs font-bold">{t('spaceFreed')}</span>
-                  <HelpTooltip title={t('tooltip_space_title')} text={t('tooltip_space_text')} />
+                  <HelpTooltip title={t('rptLabelRecovered')} text={t('tooltip_space_text')} />
                 </div>
                 <span className="text-yellow-300 font-extrabold text-sm sm:text-base font-orbitron crt-glow-yellow block mt-0.5">
                   {totalSpaceFreedMb >= 1024 ? `${(totalSpaceFreedMb / 1024).toFixed(2)} GB` : `${totalSpaceFreedMb.toFixed(1)} MB`}

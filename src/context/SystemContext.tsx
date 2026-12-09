@@ -319,6 +319,29 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [language]);
 
+  // The native menu lives in the main process; send its labels in this language.
+  useEffect(() => {
+    const electronAPI = window.electronAPI;
+    if (!electronAPI || typeof electronAPI.setMenuLabels !== 'function') return;
+    try {
+      electronAPI.setMenuLabels({
+        system: t('menuSystem'),
+        restart: t('menuRestart'),
+        fullscreen: t('menuFullscreen'),
+        quit: t('menuQuit'),
+        tools: t('menuTools'),
+        devTools: t('menuDevTools'),
+        zoomIn: t('menuZoomIn'),
+        zoomOut: t('menuZoomOut'),
+        zoomReset: t('menuZoomReset'),
+        help: t('menuHelp'),
+        about: t('menuAbout')
+      });
+    } catch {
+      // ignore
+    }
+  }, [language, t]);
+
   // Sound Beep state
   const [soundBeepEnabled, setSoundBeepEnabledState] = useState<boolean>(true);
 

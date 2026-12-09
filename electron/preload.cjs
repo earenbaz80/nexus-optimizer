@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // bound to that origin, so the renderer must use it instead of guessing.
   getApiBase: () => ipcRenderer.invoke('app:get-api-base'),
   getElevation: () => ipcRenderer.invoke('app:get-elevation'),
+  // The app menu is native; the renderer sends its labels in the active language.
+  setMenuLabels: (labels) => ipcRenderer.send('app:set-menu-labels', labels),
 
   // Real System Deep Inspection & Execution APIs
   getSystemInfo: () => ipcRenderer.invoke('system:get-info'),

@@ -42,6 +42,76 @@ const STABLE_API_PORT = 41837;
 let apiServer = null;
 let apiBase = null;
 
+// Menu labels follow the app language. The renderer sends the active
+// translations; these defaults match the default language (Spanish).
+const DEFAULT_MENU_LABELS = {
+  system: 'Sistema',
+  restart: 'Reiniciar Nexus Optimizer',
+  fullscreen: 'Alternar Pantalla Completa',
+  quit: 'Salir',
+  tools: 'Herramientas',
+  devTools: 'Herramientas de Desarrollador',
+  zoomIn: 'Zoom +',
+  zoomOut: 'Zoom -',
+  zoomReset: 'Restablecer Zoom',
+  help: 'Ayuda',
+  about: 'Acerca de Nexus Optimizer'
+};
+let menuLabels = { ...DEFAULT_MENU_LABELS };
+const menuLabel = (key) => menuLabels[key] || DEFAULT_MENU_LABELS[key];
+
+function applyAppMenu() {
+  if (!mainWindow) return;
+  const menuTemplate = [
+    {
+      label: menuLabel('system'),
+      submenu: [
+        { label: menuLabel('restart'), accelerator: 'CmdOrCtrl+R', click: () => mainWindow?.reload() },
+        { label: menuLabel('fullscreen'), accelerator: 'F11', click: () => mainWindow?.setFullScreen(!mainWindow.isFullScreen()) },
+        { type: 'separator' },
+        { label: menuLabel('quit'), accelerator: 'CmdOrCtrl+Q', click: () => app.quit() }
+      ]
+    },
+    {
+      label: menuLabel('tools'),
+      submenu: [
+        // F12 only exists while developing; the packaged app ships without it.
+        ...(isDev
+          ? [
+              { label: menuLabel('devTools'), accelerator: 'F12', click: () => mainWindow?.webContents.toggleDevTools() },
+              { type: 'separator' }
+            ]
+          : []),
+        { label: menuLabel('zoomIn'), accelerator: 'CmdOrCtrl+Plus', role: 'zoomIn' },
+        { label: menuLabel('zoomOut'), accelerator: 'CmdOrCtrl+-', role: 'zoomOut' },
+        { label: menuLabel('zoomReset'), accelerator: 'CmdOrCtrl+0', role: 'resetZoom' }
+      ]
+    },
+    {
+      label: menuLabel('help'),
+      submenu: [
+        {
+          label: menuLabel('about'),
+          click: () => {
+            shell.openExternal('https://github.com');
+          }
+        }
+      ]
+    }
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
+}
+
+ipcMain.on('app:set-menu-labels', (_event, labels) => {
+  if (!labels || typeof labels !== 'object') return;
+  const next = { ...DEFAULT_MENU_LABELS };
+  for (const key of Object.keys(DEFAULT_MENU_LABELS)) {
+    if (typeof labels[key] === 'string' && labels[key].trim()) next[key] = labels[key];
+  }
+  menuLabels = next;
+  applyAppMenu();
+});
+
 async function startLocalApi() {
   const entry = app.isPackaged
     // Bundled server is unpacked from the asar so Node's ESM loader can import it.
@@ -92,47 +162,7 @@ function createWindow() {
     show: false, // Show when ready to prevent flicker
   });
 
-  // Custom application menu
-  const menuTemplate = [
-    {
-      label: 'Sistema',
-      submenu: [
-        { label: 'Reiniciar Nexus Optimizer', accelerator: 'CmdOrCtrl+R', click: () => mainWindow?.reload() },
-        { label: 'Alternar Pantalla Completa', accelerator: 'F11', click: () => mainWindow?.setFullScreen(!mainWindow.isFullScreen()) },
-        { type: 'separator' },
-        { label: 'Salir', accelerator: 'CmdOrCtrl+Q', click: () => app.quit() }
-      ]
-    },
-    {
-      label: 'Herramientas',
-      submenu: [
-        // F12 only exists while developing; the packaged app ships without it.
-        ...(isDev
-          ? [
-              { label: 'Herramientas de Desarrollador', accelerator: 'F12', click: () => mainWindow?.webContents.toggleDevTools() },
-              { type: 'separator' }
-            ]
-          : []),
-        { label: 'Zoom +', accelerator: 'CmdOrCtrl+Plus', role: 'zoomIn' },
-        { label: 'Zoom -', accelerator: 'CmdOrCtrl+-', role: 'zoomOut' },
-        { label: 'Restablecer Zoom', accelerator: 'CmdOrCtrl+0', role: 'resetZoom' }
-      ]
-    },
-    {
-      label: 'Ayuda',
-      submenu: [
-        {
-          label: 'Acerca de Nexus Optimizer',
-          click: () => {
-            shell.openExternal('https://github.com');
-          }
-        }
-      ]
-    }
-  ];
-
-  const menu = Menu.buildFromTemplate(menuTemplate);
-  Menu.setApplicationMenu(menu);
+  applyAppMenu();
 
   // Load URL
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
@@ -319,12 +349,15 @@ ipcMain.handle('system:open-external', async (event, url) => {
 
 app.whenReady().then(async () => {
   // CSP for Electron (defense in depth)
+  // Dev needs inline scripts: the Vite React preamble is injected inline, and
+  // the strict policy would stop React from starting in this window.
+  const scriptSrc = isDev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'";
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
         ...details.responseHeaders,
         'Content-Security-Policy': [
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' http://127.0.0.1:* http://localhost:*"
+          `default-src 'self'; ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' http://127.0.0.1:* http://localhost:*`
         ]
       }
     });

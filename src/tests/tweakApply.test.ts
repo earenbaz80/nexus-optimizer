@@ -3,6 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import { TWEAKS } from '../shared/tweaks.js';
+import { outcomeText } from '../shared/hostMessages';
+import { TRANSLATIONS } from '../i18n/translations';
 
 /**
  * /api/system/tweaks/apply used to answer `success: true` even when a service or
@@ -13,7 +15,11 @@ import { TWEAKS } from '../shared/tweaks.js';
  * not involved here, and every exec goes through the fake below.
  */
 
-const control = vi.hoisted(() => ({ failBin: null as string | null, failMessage: 'El servicio especificado no existe.' }));
+const control = vi.hoisted(() => ({
+  failBin: null as string | null,
+  failMessage: 'El servicio especificado no existe.',
+  failKey: null as string | null
+}));
 
 vi.mock('child_process', () => {
   const stub = (...args: unknown[]) => {
@@ -21,7 +27,9 @@ vi.mock('child_process', () => {
     const bin = String(args[0] ?? '');
     if (typeof callback !== 'function') return;
     if (control.failBin && bin === control.failBin) {
-      callback(new Error(control.failMessage));
+      const err = new Error(control.failMessage) as Error & { messageKey?: string };
+      if (control.failKey) err.messageKey = control.failKey;
+      callback(err);
       return;
     }
     callback(null, { stdout: 'stub-output', stderr: '' });
@@ -58,6 +66,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   control.failBin = null;
+  control.failKey = null;
 });
 
 async function applyTweak(tweakId: string, action: 'apply' | 'undo' = 'apply') {
@@ -73,10 +82,45 @@ async function applyTweak(tweakId: string, action: 'apply' | 'undo' = 'apply') {
       messageKey?: string;
       messageParams?: Record<string, string | number>;
       appliedKeys: Array<{ key?: string; params?: Record<string, string | number>; text?: string }>;
-      failedKeys: Array<{ key?: string; params?: Record<string, string | number>; text?: string; error: string }>;
+      failedKeys: Array<{
+        key?: string;
+        params?: Record<string, string | number>;
+        text?: string;
+        error: string;
+        errorKey?: string;
+        errorParams?: Record<string, string | number>;
+      }>;
     },
   };
 }
+
+async function applyPreset(presetId: string) {
+  const res = await fetch(base + '/api/system/presets/apply', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base, cookie: COOKIE },
+    body: JSON.stringify({ presetId }),
+  });
+  return {
+    status: res.status,
+    body: (await res.json()) as {
+      success: boolean;
+      messageKey?: string;
+      messageParams?: Record<string, string | number>;
+      appliedKeys: Array<{ key?: string; params?: Record<string, string | number>; text?: string }>;
+      failedKeys: Array<{
+        key?: string;
+        params?: Record<string, string | number>;
+        text?: string;
+        error: string;
+        errorKey?: string;
+        errorParams?: Record<string, string | number>;
+      }>;
+    },
+  };
+}
+
+/** The toast shows the text of the active language, never the raw key. */
+const fr = (key: string) => TRANSLATIONS.fr[key] ?? key;
 
 describe('/api/system/tweaks/apply', () => {
   it('el catálogo tiene un tweak con registro y servicio para el caso mixto', () => {
@@ -132,5 +176,38 @@ describe('/api/system/tweaks/apply', () => {
     expect(body.success).toBe(false);
     expect(body.failedKeys.map((step) => step.key).join(' ')).toContain('hostRegistrySet');
     control.failMessage = 'El servicio especificado no existe.';
+  });
+
+  it('traduce al toast la elevación cancelada de un paso del tweak', async () => {
+    control.failBin = 'sc.exe';
+    control.failKey = 'hostElevationCanceled';
+
+    const { body } = await applyTweak(MIXED_TWEAK!.id);
+
+    expect(body.success).toBe(false);
+    expect(body.failedKeys[0].key).toBe('hostServiceStep');
+    expect(body.failedKeys[0].error).toBe('');
+    expect(body.failedKeys[0].errorKey).toBe('hostElevationCanceled');
+
+    const toast = outcomeText(body, fr) || '';
+    expect(toast).toContain(TRANSLATIONS.fr.hostElevationCanceled);
+    expect(toast).not.toContain('hostElevationCanceled');
+  });
+});
+
+describe('/api/system/presets/apply', () => {
+  it('traduce al toast la elevación cancelada de un paso del preset', async () => {
+    control.failBin = 'reg.exe';
+    control.failKey = 'hostElevationCanceled';
+
+    const { body } = await applyPreset('standard');
+
+    expect(body.success).toBe(false);
+    expect(body.failedKeys.length).toBeGreaterThan(0);
+    expect(body.failedKeys[0].errorKey).toBe('hostElevationCanceled');
+
+    const toast = outcomeText(body, fr) || '';
+    expect(toast).toContain(TRANSLATIONS.fr.hostElevationCanceled);
+    expect(toast).not.toContain('hostElevationCanceled');
   });
 });
