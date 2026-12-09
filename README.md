@@ -38,4 +38,6 @@ The command needs the dev server on `http://127.0.0.1:3000` (`npm run dev` in an
 
 `npm run audit:focus:clip:right` cuts only the right side: the box keeps room at the top, left and bottom, and `clipped` must be exactly `["right"]`. It uses the same exit rule: 0 when it sees that, 1 when it does not.
 
-`npm run check:focus` does the whole check in one command: it runs the build, starts the dev server on `127.0.0.1:3000`, runs the audit and stops the server it started. The CSS being measured is the CSS that ships. If a server already listens on `:3000`, it uses that one and leaves it running. It exits with the code of the audit.
+`npm run audit:focus:clip:header` covers a ring that is drawn inside the box. A container cannot cut that ring, so the test adds `clip-path: inset(0 8px 0 0)` to the header button and expects `clipped` to be exactly `["right"]`.
+
+`npm run check:focus` does the whole check in one command: it runs the build, starts the dev server on `127.0.0.1:3000`, runs the three clip tests, then the normal audit, and stops the server it started, once. The CSS being measured is the CSS that ships. If a server already listens on `:3000`, it uses that one and leaves it running. It exits with the code of the audit.

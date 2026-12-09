@@ -463,15 +463,24 @@ app.whenReady().then(async () => {
         continue;
       }
 
-      // Prueba opcional: el mismo control, pero metido en un contenedor con
-      // `overflow: hidden` un poco más chico que el botón más su anillo.
-      // El botón se corre 4px, así el contenedor deja ver el anillo arriba y a
-      // la izquierda, y lo recorta a la derecha y abajo.
+      // Prueba opcional de recorte. Para un anillo por fuera (offset >= 0), el
+      // control se mete en un contenedor con `overflow: hidden` un poco más
+      // chico que el botón más su anillo: se corre 4px, el contenedor deja ver
+      // el anillo arriba y a la izquierda, y lo recorta a la derecha y abajo.
+      // Para un anillo por dentro (offset < 0), un contenedor no lo alcanza: el
+      // recorte se hace con `clip-path` sobre el propio control.
       if (CLIP_TEST && target.id === CLIP_TEST) {
+        const insetRing = focused.state.outlineOffsetPx < 0;
         const wrapped = await js(`(() => {
           const el = document.activeElement;
           if (!el || !el.parentNode) return { error: 'sin elemento activo para recortar' };
           const r = el.getBoundingClientRect();
+          if (${JSON.stringify(insetRing)}) {
+            el.setAttribute('data-clip-test', '1');
+            el.style.clipPath = 'inset(0 ' + ${JSON.stringify(CLIP_SIDES.includes('right') ? 8 : 0)} + 'px 0 0)';
+            el.focus();
+            return { ok: true, method: 'clip-path' };
+          }
           const wrap = document.createElement('div');
           wrap.setAttribute('data-clip-test', '1');
           // 4px de aire arriba y a la izquierda; 4px más en un eje si ese lado
@@ -486,7 +495,7 @@ app.whenReady().then(async () => {
           el.style.left = '4px';
           el.style.top = '4px';
           el.focus();
-          return { ok: true };
+          return { ok: true, method: 'overflow' };
         })()`);
         if (wrapped.error) {
           results.push({ id: target.id, label: target.label, error: wrapped.error });
@@ -512,10 +521,15 @@ app.whenReady().then(async () => {
         console.log('FOCUS_CLIP_BOX ' + JSON.stringify(wrapState));
         const clippedState = await activeState();
         if (clippedState.rect) focused = { state: clippedState };
-        console.log('FOCUS_CLIP_TEST ' + target.id + ': control corrido 4px dentro de un contenedor con overflow:hidden de ' +
-          (focused.state.rect.w + (CLIP_SIDES.includes('right') ? 4 : 8)) + 'x' +
-          (focused.state.rect.h + (CLIP_SIDES.includes('bottom') ? 4 : 8)) +
-          '; lados que no caben: ' + CLIP_SIDES.join(','));
+        if (wrapped.method === 'clip-path') {
+          console.log('FOCUS_CLIP_TEST ' + target.id + ': anillo interior recortado con clip-path' +
+            '; lados que no caben: ' + CLIP_SIDES.join(','));
+        } else {
+          console.log('FOCUS_CLIP_TEST ' + target.id + ': control corrido 4px dentro de un contenedor con overflow:hidden de ' +
+            (focused.state.rect.w + (CLIP_SIDES.includes('right') ? 4 : 8)) + 'x' +
+            (focused.state.rect.h + (CLIP_SIDES.includes('bottom') ? 4 : 8)) +
+            '; lados que no caben: ' + CLIP_SIDES.join(','));
+        }
       }
 
       const edge = await measureEdge(focused.state.rect, {
@@ -621,6 +635,7 @@ app.whenReady().then(async () => {
   // Código de salida para usarlo como chequeo: 1 si algún punto falla, 0 si pasa.
   const failures = Object.values(out.themes).reduce((total, data) => total + data.failures, 0);
   let code = failures > 0 ? 1 : 0;
+  let clipDetected = null;
 
   // En modo prueba el código se invierte: 0 cuando el recorte aparece con los
   // lados esperados, 1 cuando no aparece. Así un fallo de la prueba no pasa
@@ -636,11 +651,18 @@ app.whenReady().then(async () => {
       return { theme, expected, clipped: got, failed: result.passes === false, ok };
     });
     const ok = checks.length > 0 && checks.every((c) => c.ok);
+    clipDetected = ok;
     code = ok ? 0 : 1;
     console.log('FOCUS_CLIP_RESULT ' + JSON.stringify({ expected: CLIP_SIDES, ok, checks, code }));
   }
 
-  console.log('FOCUS_EXIT ' + JSON.stringify({ failures, code }));
+  // En modo prueba `failures` cuenta el punto que debe fallar, y `code` es el
+  // resultado de la prueba: 0 si el recorte apareció con los lados esperados.
+  console.log('FOCUS_EXIT ' + JSON.stringify({
+    failures,
+    code,
+    ...(CLIP_TEST ? { mode: 'clip', detected: clipDetected, expected: CLIP_SIDES } : {})
+  }));
   await sleep(150);
   app.exit(code);
 }).catch((err) => {
