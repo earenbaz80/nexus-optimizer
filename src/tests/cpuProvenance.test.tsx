@@ -12,7 +12,10 @@ import { readCpuIdentity } from '../shared/cpuReading';
  */
 
 const { systemMock } = vi.hoisted(() => {
-  const es: Record<string, string> = { measurementUnavailable: 'no disponible' };
+  const es: Record<string, string> = {
+    measurementUnavailable: 'no disponible',
+    rtmCoresThreads: '{cores} CORES · {threads} HILOS'
+  };
 
   return {
     systemMock: {
@@ -153,7 +156,7 @@ describe('núcleos y arquitectura sin medición', () => {
 
     const html = renderToStaticMarkup(<RealTimeMonitor />);
 
-    expect(html).toContain('16 Cores');
+    expect(html).toContain('16 CORES');
     expect(html).toContain('x86_64');
   });
 });

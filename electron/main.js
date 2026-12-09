@@ -254,7 +254,7 @@ registerKillProcessIpc(ipcMain);
 ipcMain.handle('system:run-command', async (event, commandId) => {
   const definition = getCommandById(commandId);
   if (!definition) {
-    throw new Error(`Comando no permitido. Disponibles: ${COMMAND_IDS.join(', ')}`);
+    throw new Error('hostCommandNotAllowed');
   }
 
   if (definition.inProcess) {
@@ -273,7 +273,7 @@ ipcMain.handle('system:run-command', async (event, commandId) => {
 
   const spec = definition.exec?.[process.platform];
   if (!spec) {
-    throw new Error(`"${definition.id}" no está disponible en ${process.platform}.`);
+    throw new Error(`${definition.id} is not available on ${process.platform}.`);
   }
 
   const { stdout, stderr } = await execFileAsync(spec.bin, spec.args, {
@@ -281,7 +281,7 @@ ipcMain.handle('system:run-command', async (event, commandId) => {
     maxBuffer: 1024 * 1024,
     windowsHide: true
   });
-  return (stdout || stderr || '[Comando ejecutado sin salida]').trim();
+  return (stdout || stderr || '').trim();
 });
 
 ipcMain.handle('system:flush-dns', async () => {
@@ -302,7 +302,7 @@ ipcMain.handle('system:open-system-restore', async () => {
       execFile('rstrui.exe', [], { windowsHide: false });
       return { success: true };
     }
-    return { success: false, error: 'Solo disponible en Windows.' };
+    return { success: false, errorKey: 'hostWindowsOnly' };
   } catch (err) {
     return { success: false, error: err.message };
   }

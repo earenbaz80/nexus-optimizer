@@ -3,6 +3,7 @@ import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
+import { outcomeText } from '../../shared/hostMessages';
 
 export const WindowsUpdatePanel: React.FC = () => {
   const { showToast, t } = useSystem();
@@ -18,7 +19,7 @@ export const WindowsUpdatePanel: React.FC = () => {
         body: JSON.stringify({ tweakId, action: 'apply' }),
       });
       const data = await res.json();
-      showToast(data.message || (data.success ? t('winUpdateApplied') : t('winUpdateError')));
+      showToast(outcomeText(data, t) ?? (data.success ? t('winUpdateApplied') : t('winUpdateError')));
     } catch {
       showToast(t('winUpdateErrConnection'));
     } finally {
@@ -35,7 +36,7 @@ export const WindowsUpdatePanel: React.FC = () => {
         body: JSON.stringify({ tweakId: 'wu-pause-updates', action: 'apply' }),
       });
       const data = await res.json();
-      showToast(data.message || t('winUpdatePaused'));
+      showToast(outcomeText(data, t) ?? t('winUpdatePaused'));
     } catch {
       showToast(t('winUpdateErrPause'));
     } finally {

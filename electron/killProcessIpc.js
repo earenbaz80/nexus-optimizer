@@ -22,15 +22,15 @@ export async function handleKillProcess(pid, deps = {}) {
 
   const id = Number(pid);
   if (!Number.isInteger(id) || id <= 4) {
-    return { success: false, message: `PID inválido: ${String(pid)}.` };
+    return { success: false, messageKey: 'hostInvalidPid', messageParams: { pid: String(pid) } };
   }
 
   const name = await getProcessName(id);
   if (!name) {
-    return { success: false, message: `No existe un proceso con PID ${id}.` };
+    return { success: false, messageKey: 'hostNoProcess', messageParams: { pid: id } };
   }
   if (isProtectedProcessName(name)) {
-    return { success: false, message: `"${name}" es un proceso crítico del sistema y no se puede terminar.` };
+    return { success: false, messageKey: 'hostCriticalProcess', messageParams: { name } };
   }
 
   return killProcess(id);

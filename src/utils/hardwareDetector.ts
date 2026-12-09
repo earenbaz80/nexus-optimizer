@@ -5,6 +5,7 @@
  * Detects 100% REAL physical hardware via WebGL, Web Audio, Storage,
  * CPU concurrency, Performance, and Host System Telemetry.
  */
+import { translateStored } from '../i18n/translations';
 
 export interface RealHardwareInfo {
   // CPU
@@ -367,18 +368,18 @@ export function inspectRealSoftware(): RealSoftwareInfo {
       osVersion = 'x86_64 Desktop';
       isSupportedOS = true;
     } else if (ua.includes('Mac OS X') || ua.includes('Macintosh')) {
-      osName = 'Apple macOS (No compatible)';
+      osName = translateStored('osMacUnsupported');
       osVersion = 'macOS';
       isSupportedOS = false;
     }
   } else {
     // Mobile or Tablet
     if (ua.includes('Android')) {
-      osName = 'Android (Dispositivo móvil no compatible)';
+      osName = translateStored('osAndroidUnsupported');
     } else if (ua.includes('iPhone') || ua.includes('iPad')) {
-      osName = 'iOS (Dispositivo móvil no compatible)';
+      osName = translateStored('osIosUnsupported');
     } else {
-      osName = 'Dispositivo móvil / Tablet no compatible';
+      osName = translateStored('osMobileUnsupported');
     }
     isSupportedOS = false;
   }

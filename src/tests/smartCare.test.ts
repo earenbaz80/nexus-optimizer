@@ -161,7 +161,7 @@ const CATEGORIES = [
 describe('summarizeOptimization', () => {
   it('reports the real RAM after the run and only the cleanup that ran', () => {
     const summary = summarizeOptimization({
-      purge: { freedMb: 8.4, details: ['Cachés purgadas: 1 contenedor.'] },
+      purge: { freedMb: 8.4, details: [{ text: 'Cachés purgadas: 1 contenedor.' }] },
       clean: { success: true, freedMb: 120.5, details: ['user-temp: %TEMP%'] },
       categories: CATEGORIES,
       afterHost: HOST,
@@ -225,7 +225,7 @@ describe('summarizeOptimization', () => {
 
   it('does not treat a purge without a measured value as a success', () => {
     const summary = summarizeOptimization({
-      purge: { details: ['Búfer de Resource Timing vaciado.'] },
+      purge: { details: [{ text: 'Búfer de Resource Timing vaciado.' }] },
       clean: { success: true, freedMb: 0, details: [] },
       categories: CATEGORIES,
       afterHost: HOST,

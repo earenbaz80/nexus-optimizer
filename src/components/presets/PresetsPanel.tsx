@@ -3,6 +3,7 @@ import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
+import { outcomeText } from '../../shared/hostMessages';
 
 interface Preset {
   id: string;
@@ -32,7 +33,7 @@ export const PresetsPanel: React.FC = () => {
         body: JSON.stringify({ presetId }),
       });
       const data = await res.json();
-      showToast(data.message || (data.success ? t('presetsApplied') : t('presetsError')));
+      showToast(outcomeText(data, t) ?? (data.success ? t('presetsApplied') : t('presetsError')));
     } catch {
       showToast(t('presetsErrConnection'));
     } finally {

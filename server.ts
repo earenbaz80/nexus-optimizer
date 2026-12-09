@@ -6,6 +6,7 @@ import { promisify } from 'util';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import type { HostMessage } from './src/shared/hostMessages';
 import crypto from 'crypto';
 import {
   getRealInstalledApps,
@@ -104,6 +105,27 @@ function getLinuxDistroName(): string {
  * Builds the Express app without listening. Exported so the integration tests can
  * mount the real gate and the real routes on an ephemeral port.
  */
+/** A step of a tweak or preset run, with the reason it failed. */
+type FailedStep = HostMessage & { error: string; errorKey?: string; errorParams?: Record<string, string | number> };
+
+/** A failed step keeps the key of an elevation error, so it can be translated. */
+function failedStep(step: HostMessage, err: unknown): FailedStep {
+  const value = err as { message?: string; messageKey?: string; messageParams?: Record<string, string | number> };
+  return value?.messageKey
+    ? { ...step, error: '', errorKey: value.messageKey, errorParams: value.messageParams }
+    : { ...step, error: value?.message || String(err) };
+}
+
+/**
+ * Turns a failed action into a response body. An elevation error carries a key
+ * (the host does not translate); any other error carries its own text.
+ */
+function actionError(err: unknown): { errorKey?: string; errorParams?: Record<string, string | number>; error?: string } {
+  const value = err as { messageKey?: string; messageParams?: Record<string, string | number>; message?: string };
+  if (value?.messageKey) return { errorKey: value.messageKey, errorParams: value.messageParams };
+  return { error: value?.message || String(err) };
+}
+
 export async function createApp() {
   const app = express();
   const isProd = process.env.NODE_ENV === 'production';
@@ -126,7 +148,10 @@ export async function createApp() {
     const hostHeader = req.headers.host || '';
     const hostname = hostHeader.replace(/:\d+$/, '').toLowerCase();
     if (!LOOPBACK_HOSTNAMES.has(hostname)) {
-      return res.status(403).json({ error: 'Host no permitido. Este servidor solo acepta conexiones locales.' });
+      return res.status(403).json({
+        errorKey: 'hostHostNotAllowed',
+        error: 'Host not allowed. This server accepts local connections only.'
+      });
     }
 
     const origin = req.headers.origin;
@@ -145,7 +170,11 @@ export async function createApp() {
 
     if (req.method === 'OPTIONS') {
       if (origin && !sameOrigin) {
-        return res.status(403).json({ error: 'Origen no permitido.', code: 'NEXUS_ORIGIN_REQUIRED' });
+        return res.status(403).json({
+          errorKey: 'hostOriginNotAllowed',
+          error: 'Origin not allowed.',
+          code: 'NEXUS_ORIGIN_REQUIRED'
+        });
       }
       return res.sendStatus(204);
     }
@@ -154,7 +183,8 @@ export async function createApp() {
     const isReadOnly = req.method === 'GET' || req.method === 'HEAD';
     if (!isReadOnly && !isMutationAllowed({ origin, host: hostHeader, secFetchSite })) {
       return res.status(403).json({
-        error: 'Origen no permitido. Las acciones solo se aceptan desde la propia interfaz.',
+        errorKey: 'hostOriginActionsOnly',
+        error: 'Origin not allowed. Actions are accepted only from the app itself.',
         code: 'NEXUS_ORIGIN_REQUIRED'
       });
     }
@@ -184,7 +214,8 @@ export async function createApp() {
       const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
       if (token !== SESSION_TOKEN) {
         return res.status(401).json({
-          error: 'No autorizado. Recargá la aplicación desde este equipo para obtener una sesión válida.',
+          errorKey: 'hostUnauthorized',
+          error: 'Not authorized. Reload the app on this computer to get a valid session.',
           code: 'NEXUS_AUTH_REQUIRED'
         });
       }
@@ -262,7 +293,11 @@ export async function createApp() {
   // 2. Real Host Hardware Device Inventory
   app.get('/api/system/hardware', async (req, res) => {
     if (!isSupported) {
-      return res.status(400).json({ error: 'Sistema operativo no compatible. Solo Windows o Linux.', hardware: null });
+      return res.status(400).json({
+        errorKey: 'hostOsUnsupported',
+        error: 'Unsupported operating system. Windows or Linux only.',
+        hardware: null
+      });
     }
 
     try {
@@ -382,15 +417,17 @@ export async function createApp() {
   app.post('/api/system/process/kill', async (req, res) => {
     const pid = Number(req.body?.pid);
     if (!Number.isInteger(pid) || pid <= 4) {
-      return res.status(400).json({ success: false, message: 'PID inválido.' });
+      return res.status(400).json({ success: false, messageKey: 'hostInvalidPidPlain' });
     }
 
     const name = await readProcessName(pid, { run: execAdmin });
     if (!name) {
-      return res.status(404).json({ success: false, message: `No existe un proceso con PID ${pid}.` });
+      return res.status(404).json({ success: false, messageKey: 'hostNoProcess', messageParams: { pid } });
     }
     if (PROTECTED_PROCESSES.has(name.toLowerCase())) {
-      return res.status(403).json({ success: false, message: `"${name}" es un proceso crítico del sistema y no se puede terminar.` });
+      return res
+        .status(403)
+        .json({ success: false, messageKey: 'hostCriticalProcess', messageParams: { name } });
     }
 
     try {
@@ -399,9 +436,11 @@ export async function createApp() {
       } else {
         await execAdmin('kill', ['-9', String(pid)], { timeout: 10000 });
       }
-      res.json({ success: true, message: `Proceso ${name} (PID ${pid}) terminado.` });
+      res.json({ success: true, messageKey: 'hostKillServerDone', messageParams: { name, pid } });
     } catch (err: any) {
-      res.status(500).json({ success: false, message: `Error al terminar proceso: ${err.message}` });
+      res
+        .status(500)
+        .json({ success: false, messageKey: 'hostKillError', messageParams: { message: err.message } });
     }
   });
 
@@ -410,15 +449,22 @@ export async function createApp() {
     try {
       if (isWindows) {
         const { stdout } = await execAsync('ipconfig /flushdns');
-        res.json({ success: true, message: stdout.trim() || 'Caché de resolución DNS purgada con éxito.' });
+        const output = stdout.trim();
+        res.json(
+          output
+            ? { success: true, message: output }
+            : { success: true, messageKey: 'hostDnsWindowsDone' }
+        );
       } else if (isLinux) {
         await execAsync('systemd-resolve --flush-caches 2>/dev/null || resolvectl flush-caches 2>/dev/null || true');
-        res.json({ success: true, message: 'Caché de resolución DNS vaciada con éxito en Linux.' });
+        res.json({ success: true, messageKey: 'hostDnsLinuxDone' });
       } else {
-        res.json({ success: true, message: 'Flush DNS completado.' });
+        res.json({ success: true, messageKey: 'hostDnsOtherDone' });
       }
     } catch (err: any) {
-      res.status(500).json({ success: false, message: `Error en Flush DNS: ${err.message}` });
+      res
+        .status(500)
+        .json({ success: false, messageKey: 'hostDnsError', messageParams: { message: err.message } });
     }
   });
 
@@ -429,15 +475,17 @@ export async function createApp() {
         const script = 'netsh int tcp set global autotuninglevel=normal';
         const encoded = Buffer.from(script, 'utf16le').toString('base64');
         await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encoded}`, { windowsHide: true });
-        res.json({ success: true, message: 'Pila TCP/IP optimizada (autotuninglevel=normal).' });
+        res.json({ success: true, messageKey: 'hostTcpWindowsDone' });
       } else if (isLinux) {
         await execAsync('sysctl -w net.ipv4.tcp_fastopen=3 2>/dev/null || true');
-        res.json({ success: true, message: 'Parámetros TCP Fast Open optimizados en el kernel de Linux.' });
+        res.json({ success: true, messageKey: 'hostTcpLinuxDone' });
       } else {
-        res.json({ success: true, message: 'Sintonía de red TCP aplicada.' });
+        res.json({ success: true, messageKey: 'hostTcpOtherDone' });
       }
     } catch (err: any) {
-      res.status(500).json({ success: false, message: `Error en sintonía TCP: ${err.message}` });
+      res
+        .status(500)
+        .json({ success: false, messageKey: 'hostTcpError', messageParams: { message: err.message } });
     }
   });
 
@@ -446,15 +494,17 @@ export async function createApp() {
     try {
       if (isWindows) {
         await execAsync('pnputil /scan-devices');
-        res.json({ success: true, message: 'Escaneo de hardware PnP completado por pnputil.' });
+        res.json({ success: true, messageKey: 'hostScanPnpDone' });
       } else if (isLinux) {
         await execAsync('udevadm trigger 2>/dev/null || true');
-        res.json({ success: true, message: 'Reescaneo de eventos de hardware udev completado en Linux.' });
+        res.json({ success: true, messageKey: 'hostScanUdevDone' });
       } else {
-        res.json({ success: true, message: 'Escaneo de dispositivos completado.' });
+        res.json({ success: true, messageKey: 'hostScanOtherDone' });
       }
     } catch (err: any) {
-      res.status(500).json({ success: false, message: `Error en escaneo de dispositivos: ${err.message}` });
+      res
+        .status(500)
+        .json({ success: false, messageKey: 'hostScanError', messageParams: { message: err.message } });
     }
   });
 
@@ -468,8 +518,7 @@ export async function createApp() {
       measured: false,
       scope: null,
       freedMb: 0,
-      message:
-        'La purga de memoria del host no se mide: el backend local no ejecuta ni puede verificar una liberación de RAM. La purga de búferes JS y cachés del renderer es la única acción medida.'
+      messageKey: 'hostRamNotMeasured'
     });
   });
 
@@ -529,7 +578,8 @@ export async function createApp() {
     const definition = getCommandById(commandId);
     if (!definition) {
       return res.status(400).json({
-        error: 'Comando no permitido.',
+        errorKey: 'hostCommandNotAllowed',
+        error: 'Command not allowed.',
         availableCommands: COMMAND_IDS
       });
     }
@@ -547,12 +597,16 @@ export async function createApp() {
           uptimeSec: os.uptime(),
           cpuCount: os.cpus().length
         });
-        return res.json({ output: output.trim() || '[Comando ejecutado sin salida]' });
+        return res.json({ output: output.trim() });
       }
 
       const spec = definition.exec?.[platform as 'win32' | 'linux'];
       if (!spec) {
-        return res.status(400).json({ error: `"${definition.id}" no está disponible en ${platform}.` });
+        return res.status(400).json({
+          errorKey: 'hostExecUnavailable',
+          errorParams: { id: definition.id, platform },
+          error: `${definition.id} is not available on ${platform}.`
+        });
       }
 
       const { stdout, stderr } = await execAdmin(spec.bin, spec.args, {
@@ -560,11 +614,14 @@ export async function createApp() {
         maxBuffer: 1024 * 1024,
         windowsHide: true
       });
-      const rawOutput = (stdout || stderr || '[Comando ejecutado sin salida]').trim();
+      const rawOutput = (stdout || stderr || '').trim();
       const lines = rawOutput.split('\n').slice(0, 60).join('\n');
       return res.json({ output: lines });
     } catch (err: any) {
-      return res.status(500).json({ output: `Error al ejecutar "${commandId}": ${err.message}` });
+      return res.status(500).json({
+        messageKey: 'hostCommandError',
+        messageParams: { id: commandId, message: err.message }
+      });
     }
   });
 
@@ -578,20 +635,25 @@ export async function createApp() {
     const { tweakId, action } = req.body || {};
     const tweak = getTweakById(tweakId);
     if (!tweak) {
-      return res.status(400).json({ success: false, message: 'Tweak no encontrado.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostTweakMissing',
+        messageParams: { id: tweakId },
+        message: 'Tweak not found.'
+      });
     }
     const isUndo = action === 'undo';
     // Same contract as /presets/apply: a tweak is only "applied" when every
     // step really ran, and each failure names the step that broke.
-    const applied: string[] = [];
-    const failed: string[] = [];
+    const appliedKeys: HostMessage[] = [];
+    const failedKeys: FailedStep[] = [];
 
-    const attempt = async (label: string, step: () => Promise<unknown>): Promise<void> => {
+    const attempt = async (step: HostMessage, run: () => Promise<unknown>): Promise<void> => {
       try {
-        await step();
-        applied.push(label);
+        await run();
+        appliedKeys.push(step);
       } catch (err) {
-        failed.push(`${label}: ${(err as Error).message}`);
+        failedKeys.push(failedStep(step, err));
       }
     };
 
@@ -608,14 +670,14 @@ export async function createApp() {
             // Remove the registry value
             try {
               await execAdmin('reg.exe', ['delete', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/f'], { timeout: 10000, windowsHide: true });
-              applied.push(`registro ${regName} eliminado`);
+              appliedKeys.push({ key: 'hostRegistryRemoved', params: { name: regName } });
             } catch {
               // A missing value already is the desired end state.
             }
           } else {
             // Set the registry value
             const regArgs = ['add', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/t', regType, '/d', regValue, '/f'];
-            await attempt(`registro ${regName}`, () => execAdmin('reg.exe', regArgs, { timeout: 10000, windowsHide: true }));
+            await attempt({ key: 'hostRegistrySet', params: { name: regName } }, () => execAdmin('reg.exe', regArgs, { timeout: 10000, windowsHide: true }));
           }
         }
       }
@@ -624,7 +686,7 @@ export async function createApp() {
       if (tweak.services) {
         for (const svc of tweak.services) {
           const startupType = isUndo ? ((svc as any).originalType || svc.startupType) : svc.startupType;
-          await attempt(`servicio ${svc.name}`, () =>
+          await attempt({ key: 'hostServiceStep', params: { name: svc.name } }, () =>
             execAdmin('sc.exe', ['config', svc.name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true })
           );
         }
@@ -635,7 +697,7 @@ export async function createApp() {
       if (script) {
         const scripts = Array.isArray(script) ? script : [script];
         for (const s of scripts) {
-          await attempt('script', async () => {
+          await attempt({ key: 'hostScriptStep' }, async () => {
             const psScript = wrapPowerShellScript(s);
             if (!psScript) return;
             const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
@@ -653,7 +715,7 @@ export async function createApp() {
       if (!isUndo && tweak.invokeScript) {
         const scripts = Array.isArray(tweak.invokeScript) ? tweak.invokeScript : [tweak.invokeScript];
         for (const s of scripts) {
-          await attempt('script invocado', async () => {
+          await attempt({ key: 'tweakStepInvokedScript' }, async () => {
             const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
             fs.writeFileSync(tmpFile, wrapPowerShellScript(s), 'utf8');
             try {
@@ -665,14 +727,16 @@ export async function createApp() {
         }
       }
 
-      const success = failed.length === 0 && applied.length > 0;
-      const message = success
-        ? `Tweak ${tweak.name} ${isUndo ? 'deshecho' : 'aplicado'}: ${applied.join(', ')}.`
-        : `Tweak ${tweak.name}: ${applied.length} pasos aplicados y ${failed.length} con errores. ${failed.join(' | ')}`;
-
-      res.json({ success, message, applied, failed });
+      const success = failedKeys.length === 0 && appliedKeys.length > 0;
+      res.json({
+        success,
+        messageKey: success ? (isUndo ? 'hostTweakUndone' : 'hostTweakApplied') : 'hostTweakFailed',
+        messageParams: { name: tweak.name, applied: appliedKeys.length, failed: failedKeys.length },
+        appliedKeys,
+        failedKeys
+      });
     } catch (err) {
-      res.status(500).json({ success: false, message: (err as Error).message });
+      res.status(500).json({ success: false, ...actionError(err) });
     }
   });
 
@@ -691,23 +755,27 @@ export async function createApp() {
 
   app.get('/api/system/power-plan', async (_req, res) => {
     if (!isWindows) {
-      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+      return res.status(400).json({ success: false, messageKey: 'hostWindowsOnly' });
     }
     try {
       const { schemes, active } = await readPowerSchemes();
       res.json({ success: true, active, profiles: describeProfiles(schemes) });
     } catch (err) {
-      res.status(500).json({ success: false, message: `No se pudo leer el plan de energía: ${(err as Error).message}` });
+      res
+        .status(500)
+        .json({ success: false, messageKey: 'hostPowerReadError', messageParams: { message: (err as Error).message } });
     }
   });
 
   app.post('/api/system/power-plan', async (req, res) => {
     const profile = String(req.body?.profile || '');
     if (!POWER_PROFILE_IDS.includes(profile)) {
-      return res.status(400).json({ success: false, message: `Perfil de energía desconocido: ${profile}` });
+      return res
+        .status(400)
+        .json({ success: false, messageKey: 'hostPowerUnknown', messageParams: { profile } });
     }
     if (!isWindows) {
-      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+      return res.status(400).json({ success: false, messageKey: 'hostWindowsOnly' });
     }
     try {
       const { schemes } = await readPowerSchemes();
@@ -716,28 +784,41 @@ export async function createApp() {
         return res.status(409).json({
           success: false,
           profile,
-          message: `Este equipo no tiene el plan "${PROFILE_SCHEME_LABEL[profile as keyof typeof PROFILE_SCHEME_LABEL]}"; no se cambió nada.`
+          messageKey: 'hostPowerMissing',
+          messageParams: { name: PROFILE_SCHEME_LABEL[profile as keyof typeof PROFILE_SCHEME_LABEL] }
         });
       }
       await execAdmin('powercfg.exe', ['/setactive', plan.guid], { timeout: 10000, windowsHide: true });
       // Read the active scheme back: the label only moves when Windows agrees.
       const after = await readPowerSchemes();
       if (!after.active || after.active.guid !== plan.guid) {
-        return res.status(500).json({
-          success: false,
-          profile,
-          message: `Windows no confirmó el cambio: el plan activo sigue siendo ${after.active ? `"${after.active.name}"` : 'desconocido'}.`
-        });
+        return res.status(500).json(
+          after.active
+            ? {
+                success: false,
+                profile,
+                messageKey: 'hostPowerNotConfirmed',
+                messageParams: { name: `"${after.active.name}"` }
+              }
+            : { success: false, profile, messageKey: 'hostPowerNotConfirmedNoName' }
+        );
       }
       res.json({
         success: true,
         profile,
         plan,
         active: after.active,
-        message: `Plan de energía activo: ${after.active.name}.`
+        messageKey: 'hostPowerActive',
+        messageParams: { name: after.active.name }
       });
     } catch (err) {
-      res.status(500).json({ success: false, message: `No se pudo cambiar el plan de energía: ${(err as Error).message}` });
+      res
+        .status(500)
+        .json({
+          success: false,
+          messageKey: 'hostPowerChangeError',
+          messageParams: { message: (err as Error).message }
+        });
     }
   });
 
@@ -759,27 +840,43 @@ export async function createApp() {
   app.post('/api/system/dns/set', async (req, res) => {
     const { primary, secondary } = req.body || {};
     if (process.platform !== 'win32') {
-      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostWindowsOnly',
+        message: 'Available on Windows only.'
+      });
     }
     try {
       // Get active interface
       const { stdout: iface } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-NetAdapter | Where-Object { $_.Status -eq \"Up\" } | Select-Object -First 1).Name'], { timeout: 10000, windowsHide: true });
       const ifaceName = iface.trim();
       if (!ifaceName) {
-        return res.status(400).json({ success: false, message: 'No se encontró interfaz de red activa.' });
+        return res.status(400).json({
+          success: false,
+          messageKey: 'hostNoNetworkInterface',
+          message: 'No active network interface found.'
+        });
       }
       if (!primary) {
         // Reset to DHCP
         await execAdmin('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'source=dhcp'], { timeout: 10000, windowsHide: true });
-        return res.json({ success: true, message: `DNS restablecido a DHCP en ${ifaceName}.` });
+        return res.json({
+          success: true,
+          messageKey: 'dnsResetDone',
+          messageParams: { iface: ifaceName }
+        });
       }
       await execAdmin('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'static', primary], { timeout: 10000, windowsHide: true });
       if (secondary) {
         await execAdmin('netsh', ['interface', 'ip', 'add', 'dns', `name=${ifaceName}`, secondary, 'index=2'], { timeout: 10000, windowsHide: true });
       }
-      return res.json({ success: true, message: `DNS configurado: ${primary}${secondary ? ', ' + secondary : ''} en ${ifaceName}.` });
+      return res.json({
+        success: true,
+        messageKey: 'dnsSetDone',
+        messageParams: { servers: `${primary}${secondary ? ', ' + secondary : ''}`, iface: ifaceName }
+      });
     } catch (err) {
-      return res.status(500).json({ success: false, message: (err as Error).message });
+      return res.status(500).json({ success: false, ...actionError(err) });
     }
   });
 
@@ -805,7 +902,7 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -not
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message, apps: [] });
+      res.status(500).json({ ...actionError(err), apps: [] });
     }
   });
 
@@ -813,13 +910,25 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -not
   app.post('/api/system/appx/remove', async (req, res) => {
     const { packageFullName } = req.body || {};
     if (!packageFullName || typeof packageFullName !== 'string') {
-      return res.status(400).json({ success: false, message: 'PackageFullName inválido.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostInvalidPackage',
+        message: 'Invalid PackageFullName.'
+      });
     }
     if (!/^[A-Za-z0-9._-]+$/.test(packageFullName)) {
-      return res.status(400).json({ success: false, message: 'Nombre de paquete inválido.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostInvalidPackageName',
+        message: 'Invalid package name.'
+      });
     }
     if (process.platform !== 'win32') {
-      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostWindowsOnly',
+        message: 'Available on Windows only.'
+      });
     }
     try {
       const psScript = `Get-AppxPackage -Package "${packageFullName}" -AllUsers | Remove-AppxPackage -AllUsers -ErrorAction Stop; Write-Host "Removed"`;
@@ -827,12 +936,12 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -not
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
         await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-        res.json({ success: true, message: 'AppX eliminado.' });
+        res.json({ success: true, messageKey: 'hostAppxRemoved' });
       } finally {
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ success: false, message: (err as Error).message });
+      res.status(500).json({ success: false, ...actionError(err) });
     }
   });
 
@@ -857,7 +966,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message, features: [] });
+      res.status(500).json({ ...actionError(err), features: [] });
     }
   });
 
@@ -865,13 +974,25 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
   app.post('/api/system/features/toggle', async (req, res) => {
     const { featureName, enable } = req.body || {};
     if (!featureName || typeof featureName !== 'string') {
-      return res.status(400).json({ success: false, message: 'FeatureName inválido.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostInvalidFeature',
+        message: 'Invalid FeatureName.'
+      });
     }
     if (!/^[A-Za-z0-9._-]+$/.test(featureName)) {
-      return res.status(400).json({ success: false, message: 'Nombre de feature inválido.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostInvalidFeatureName',
+        message: 'Invalid feature name.'
+      });
     }
     if (process.platform !== 'win32') {
-      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostWindowsOnly',
+        message: 'Available on Windows only.'
+      });
     }
     try {
       const cmd = enable ? 'Enable-WindowsOptionalFeature' : 'Disable-WindowsOptionalFeature';
@@ -880,12 +1001,16 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
         await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 120000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-        res.json({ success: true, message: `Feature ${enable ? 'habilitada' : 'deshabilitada'}: ${featureName}` });
+        res.json({
+          success: true,
+          messageKey: enable ? 'hostFeatureEnabled' : 'hostFeatureDisabled',
+          messageParams: { name: featureName }
+        });
       } finally {
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ success: false, message: (err as Error).message });
+      res.status(500).json({ success: false, ...actionError(err) });
     }
   });
 
@@ -898,16 +1023,24 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
   app.post('/api/system/apps/install', async (req, res) => {
     const { wingetId } = req.body || {};
     if (!wingetId || typeof wingetId !== 'string' || !/^[A-Za-z0-9._+-]+$/.test(wingetId)) {
-      return res.status(400).json({ success: false, message: 'WingetId inválido.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostInvalidWinget',
+        message: 'Invalid WingetId.'
+      });
     }
     if (process.platform !== 'win32') {
-      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostWindowsOnly',
+        message: 'Available on Windows only.'
+      });
     }
     try {
       await execAdmin('winget', ['install', '--id', wingetId, '--silent', '--accept-package-agreements', '--accept-source-agreements'], { timeout: 300000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-      res.json({ success: true, message: `${wingetId} instalado.` });
+      res.json({ success: true, messageKey: 'hostWingetInstalled', messageParams: { id: wingetId } });
     } catch (err) {
-      res.status(500).json({ success: false, message: (err as Error).message });
+      res.status(500).json({ success: false, ...actionError(err) });
     }
   });
 
@@ -921,27 +1054,31 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
     const { presetId } = req.body || {};
     const preset = PRESETS.find((p) => p.id === presetId);
     if (!preset) {
-      return res.status(400).json({ success: false, message: 'Preset no encontrado.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostPresetNotFound',
+        message: 'Preset not found.'
+      });
     }
     // A preset is only "applied" when every tweak in it really applied. Each
     // sub-step reports its own failure instead of being swallowed, and the
     // response carries per-tweak detail so the UI does not have to guess.
-    const applied: string[] = [];
-    const failed: string[] = [];
+    const appliedKeys: HostMessage[] = [];
+    const failedKeys: FailedStep[] = [];
 
     for (const tweakId of preset.tweakIds) {
       const tweak = getTweakById(tweakId);
       if (!tweak) {
-        failed.push(`${tweakId}: no existe en el catálogo de tweaks`);
+        failedKeys.push({ key: 'hostTweakMissing', params: { id: tweakId }, error: '' });
         continue;
       }
 
-      const problems: string[] = [];
-      const attempt = async (label: string, step: () => Promise<unknown>) => {
+      const problems: FailedStep[] = [];
+      const attempt = async (step: HostMessage, run: () => Promise<unknown>) => {
         try {
-          await step();
+          await run();
         } catch (err) {
-          problems.push(`${label}: ${(err as Error).message}`);
+          problems.push(failedStep(step, err));
         }
       };
 
@@ -952,21 +1089,21 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
             // "Remove if present": a missing value is the desired end state.
             try { await execAdmin('reg.exe', ['delete', regPath, '/v', entry.name, '/f'], { timeout: 10000, windowsHide: true }); } catch {}
           } else {
-            await attempt(entry.name, () => execAdmin('reg.exe', ['add', regPath, '/v', entry.name, '/t', normalizeRegistryType(entry.type), '/d', entry.value, '/f'], { timeout: 10000, windowsHide: true }));
+            await attempt({ text: entry.name }, () => execAdmin('reg.exe', ['add', regPath, '/v', entry.name, '/t', normalizeRegistryType(entry.type), '/d', entry.value, '/f'], { timeout: 10000, windowsHide: true }));
           }
         }
       }
 
       if (tweak.services) {
         for (const svc of tweak.services) {
-          await attempt(`servicio ${svc.name}`, () => execAdmin('sc.exe', ['config', svc.name, `start=${svc.startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true }));
+          await attempt({ key: 'hostServiceStep', params: { name: svc.name } }, () => execAdmin('sc.exe', ['config', svc.name, `start=${svc.startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true }));
         }
       }
 
       if (tweak.applyScript) {
         const scripts = Array.isArray(tweak.applyScript) ? tweak.applyScript : [tweak.applyScript];
         for (const s of scripts) {
-          await attempt('script', async () => {
+          await attempt({ key: 'hostScriptStep' }, async () => {
             const tmpFile = path.join(os.tmpdir(), `nexus-preset-${Date.now()}.ps1`);
             fs.writeFileSync(tmpFile, wrapPowerShellScript(s), 'utf8');
             try {
@@ -979,18 +1116,27 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
       }
 
       if (problems.length > 0) {
-        failed.push(`${tweak.name}: ${problems.join('; ')}`);
+        for (const problem of problems) {
+          failedKeys.push({
+            text: tweak.name,
+            error: problem.error,
+            errorKey: problem.errorKey,
+            errorParams: problem.errorParams
+          });
+        }
       } else {
-        applied.push(tweak.name);
+        appliedKeys.push({ text: tweak.name });
       }
     }
 
-    const success = failed.length === 0 && applied.length > 0;
-    const message = success
-      ? `Preset ${preset.name} aplicado: ${applied.join(', ')}.`
-      : `Preset ${preset.name}: ${applied.length} tweaks aplicados y ${failed.length} con errores. ${failed.join(' | ')}`;
-
-    res.json({ success, message, applied, failed });
+    const success = failedKeys.length === 0 && appliedKeys.length > 0;
+    res.json({
+      success,
+      messageKey: success ? 'hostPresetApplied' : 'hostPresetFailed',
+      messageParams: { name: preset.name, applied: appliedKeys.length, failed: failedKeys.length },
+      appliedKeys,
+      failedKeys
+    });
   });
 
   // Scheduled Tasks: list telemetry-related tasks
@@ -1016,7 +1162,7 @@ if (-not $tasks) { Write-Output '[]' } else { $tasks }
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message, tasks: [] });
+      res.status(500).json({ ...actionError(err), tasks: [] });
     }
   });
 
@@ -1026,14 +1172,26 @@ if (-not $tasks) { Write-Output '[]' } else { $tasks }
     // Both values end up inside a .ps1 executed with -ExecutionPolicy Bypass:
     // validate before anything else, exactly like /appx/remove and /features/toggle.
     if (!isValidTaskName(taskName)) {
-      return res.status(400).json({ success: false, message: 'TaskName inválido.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostTaskNameInvalid',
+        message: 'Invalid TaskName.'
+      });
     }
     const resolvedTaskPath = taskPath === undefined || taskPath === null || taskPath === '' ? '\\' : taskPath;
     if (!isValidTaskPath(resolvedTaskPath)) {
-      return res.status(400).json({ success: false, message: 'TaskPath inválido.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostTaskPathInvalid',
+        message: 'Invalid TaskPath.'
+      });
     }
     if (process.platform !== 'win32') {
-      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostWindowsOnly',
+        message: 'Available on Windows only.'
+      });
     }
     try {
       const psScript = buildDisableScheduledTaskScript(taskName, resolvedTaskPath);
@@ -1041,12 +1199,12 @@ if (-not $tasks) { Write-Output '[]' } else { $tasks }
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
         await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-        res.json({ success: true, message: `Tarea deshabilitada: ${taskName}` });
+        res.json({ success: true, messageKey: 'hostTaskDisabled', messageParams: { name: taskName } });
       } finally {
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ success: false, message: (err as Error).message });
+      res.status(500).json({ success: false, ...actionError(err) });
     }
   });
 
@@ -1071,7 +1229,7 @@ Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Jso
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message, services: [] });
+      res.status(500).json({ ...actionError(err), services: [] });
     }
   });
 
@@ -1079,20 +1237,36 @@ Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Jso
   app.post('/api/system/win-services/set', async (req, res) => {
     const { name, startupType } = req.body || {};
     if (!name || typeof name !== 'string' || !/^[A-Za-z0-9._-]+$/.test(name)) {
-      return res.status(400).json({ success: false, message: 'Nombre de servicio inválido.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostServiceNameInvalid',
+        message: 'Invalid service name.'
+      });
     }
     const validTypes = ['Automatic', 'Manual', 'Disabled'];
     if (!validTypes.includes(startupType)) {
-      return res.status(400).json({ success: false, message: 'Tipo de inicio inválido.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostServiceStartupInvalid',
+        message: 'Invalid startup type.'
+      });
     }
     if (process.platform !== 'win32') {
-      return res.status(400).json({ success: false, message: 'Solo disponible en Windows.' });
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostWindowsOnly',
+        message: 'Available on Windows only.'
+      });
     }
     try {
       await execAdmin('sc.exe', ['config', name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true });
-      res.json({ success: true, message: `Servicio ${name} configurado a ${startupType}.` });
+      res.json({
+        success: true,
+        messageKey: 'hostServiceUpdated',
+        messageParams: { name, startupType }
+      });
     } catch (err) {
-      res.status(500).json({ success: false, message: (err as Error).message });
+      res.status(500).json({ success: false, ...actionError(err) });
     }
   });
 

@@ -141,7 +141,8 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                         isUwp: !!app.isUwp,
                         packageName: app.packageName || '',
                         isBloatware: isBloat,
-                        category: app.isUwp ? 'Windows App' : 'Aplicación de Escritorio'
+                        categoryKey: app.isUwp ? 'hostCatWindowsApp' : 'hostCatDesktopApp',
+                        category: app.isUwp ? 'Windows app' : 'Desktop app'
                     });
                 });
             }
@@ -175,7 +176,8 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                     isUwp: false,
                     packageName: pkg,
                     isBloatware: false,
-                    category: section ? section.charAt(0).toUpperCase() + section.slice(1) : 'Paquete Linux'
+                    categoryKey: section ? undefined : 'hostCatLinuxPackage',
+                    category: section ? section.charAt(0).toUpperCase() + section.slice(1) : 'Linux package'
                 });
             });
         }
@@ -382,11 +384,14 @@ foreach ($item in $appPaths) {
     if ($val -and -not (Get-ExistingPath ([string]$val))) {
         $issues.Add([PSCustomObject]@{
             id = "reg-apppath-" + $item.PSChildName
-            category = "Rutas de Aplicación Inválidas"
+            categoryKey = "hostCatRegistryAppPath"
+            category = "Invalid App Paths"
             key = $item.Name
             valueName = "(Default)"
             path = [string]$val
-            description = "El archivo ejecutable configurado para '" + $item.PSChildName + "' ya no existe en el disco."
+            descriptionKey = "hostDescRegistryAppPath"
+            descriptionName = $item.PSChildName
+            description = "The executable set for '" + $item.PSChildName + "' no longer exists on disk."
             severity = "High"
         })
     }
@@ -398,11 +403,14 @@ foreach ($u in $uninst) {
     if ($u.InstallLocation -and -not (Get-ExistingPath ([string]$u.InstallLocation))) {
         $issues.Add([PSCustomObject]@{
             id = "reg-uninst-" + $u.PSChildName
-            category = "Desinstalaciones Huérfanas"
+            categoryKey = "hostCatRegistryUninstall"
+            category = "Orphaned uninstall entries"
             key = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + $u.PSChildName
             valueName = "InstallLocation"
             path = [string]$u.InstallLocation
-            description = "Directorio de instalación inexistente para la aplicación '" + $u.DisplayName + "'."
+            descriptionKey = "hostDescRegistryUninstall"
+            descriptionName = $u.DisplayName
+            description = "Install folder for '" + $u.DisplayName + "' does not exist."
             severity = "Medium"
         })
     }
@@ -416,11 +424,14 @@ if ($runProps) {
         if ($rawValue -and -not (Get-ExistingPath $rawValue)) {
             $issues.Add([PSCustomObject]@{
                 id = "reg-run-" + $_.Name
-                category = "Inicio de Windows Obsoleto"
+                categoryKey = "hostCatRegistryRun"
+                category = "Stale Windows startup"
                 key = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
                 valueName = [string]$_.Name
                 path = [string]$_.Value
-                description = "El acceso directo de inicio '" + $_.Name + "' apunta a un programa inexistente."
+                descriptionKey = "hostDescRegistryRun"
+                descriptionName = $_.Name
+                description = "Startup entry '" + $_.Name + "' points to a program that does not exist."
                 severity = "High"
             })
         }
@@ -439,10 +450,13 @@ $issues | ConvertTo-Json -Depth 2 -Compress
                         return;
                     issues.push({
                         id: issue.id || `reg-${Math.random()}`,
-                        category: issue.category || 'Registro de Windows',
+                        categoryKey: issue.categoryKey || 'hostCatWindowsRegistry',
+                        category: issue.category || 'Windows registry',
                         key: issue.key || 'HKLM\\Software',
                         valueName: issue.valueName || '',
                         path: issue.path || '',
+                        descriptionKey: issue.descriptionKey,
+                        descriptionParams: issue.descriptionName ? { name: issue.descriptionName } : undefined,
                         description: issue.description,
                         severity: issue.severity || 'Medium',
                         selected: true
@@ -495,7 +509,8 @@ if ($hkcuRun) {
             command = [string]$_.Value
             location = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
             enabled = -not ($approvedHkcu.ContainsKey($_.Name) -and $approvedHkcu[$_.Name])
-            category = "Aplicación de Usuario"
+            categoryKey = "hostCatUserApp"
+            category = "User app"
             regKey = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
             valueName = [string]$_.Name
         })
@@ -513,7 +528,8 @@ if ($hklmRun) {
             command = [string]$_.Value
             location = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
             enabled = -not ($approvedHklm.ContainsKey($_.Name) -and $approvedHklm[$_.Name])
-            category = "Servicio de Sistema"
+            categoryKey = "hostCatSystemService"
+            category = "System service"
             regKey = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
             valueName = [string]$_.Name
         })
@@ -537,7 +553,8 @@ $items | ConvertTo-Json -Depth 2 -Compress
                         command: item.command || '',
                         location: item.location || 'Registro de Windows',
                         enabled: !!item.enabled,
-                        category: item.category || 'Startup Item',
+                        categoryKey: item.categoryKey || 'hostCatWindowsRegistry',
+                        category: item.category || 'Startup item',
                         regKey: item.regKey || '',
                         valueName: item.valueName || ''
                     });
@@ -563,7 +580,8 @@ $items | ConvertTo-Json -Depth 2 -Compress
                     command: `systemctl status ${name}`,
                     location: '/etc/systemd/system',
                     enabled: true,
-                    category: 'Servicio Linux'
+                    categoryKey: 'hostCatLinuxService',
+                    category: 'Linux service'
                 });
             });
         }
@@ -624,15 +642,15 @@ function parseWindowsUninstallCommand(raw) {
 export async function executeRealUninstall(data) {
     if (data.isUwp && data.packageName) {
         if (!UWP_PACKAGE_PATTERN.test(data.packageName)) {
-            return { success: false, message: 'Nombre de paquete UWP inválido.' };
+            return { success: false, messageKey: 'hostInvalidPackageName', message: 'Invalid UWP package name.' };
         }
         if (isWindows) {
             try {
                 await runPowerShell(`Remove-AppxPackage -Package "${data.packageName}" -ErrorAction Stop`);
-                return { success: true, message: `Aplicación de la Tienda de Windows (${data.packageName}) desinstalada correctamente.` };
+                return { success: true, messageKey: 'hostUwpUninstalled', messageParams: { name: data.packageName }, message: `Windows Store app (${data.packageName}) uninstalled.` };
             }
             catch (err) {
-                return { success: false, message: `Error al desinstalar UWP: ${err.message}` };
+                return { success: false, messageKey: 'hostUwpUninstallError', messageParams: { message: err.message }, message: `Error uninstalling UWP: ${err.message}` };
             }
         }
     }
@@ -642,25 +660,27 @@ export async function executeRealUninstall(data) {
             if (!parsed) {
                 return {
                     success: false,
-                    message: 'Cadena de desinstalación rechazada: debe apuntar a un ejecutable local existente y no puede contener operadores de shell.'
+                    messageKey: 'hostUninstallChainRejected',
+                    message: 'Uninstall command rejected: it must point to an existing local executable and cannot contain shell operators.'
                 };
             }
             try {
                 await execFileAsync(parsed.bin, parsed.args, { timeout: 120000, windowsHide: false });
-                return { success: true, message: 'Proceso de desinstalación completado.' };
+                return { success: true, messageKey: 'hostUninstallDone', message: 'Uninstall process completed.' };
             }
             catch (err) {
-                return { success: false, message: `Error al ejecutar desinstalador: ${err.message}` };
+                return { success: false, messageKey: 'hostUninstallRunError', messageParams: { message: err.message }, message: `Error running the uninstaller: ${err.message}` };
             }
         }
         else if (isLinux) {
             return {
                 success: false,
-                message: 'La desinstalación automática no está disponible: ejecutá el gestor de paquetes de tu distribución manualmente.'
+                messageKey: 'hostUninstallLinuxUnavailable',
+                message: 'Automatic uninstall is not available: run your distribution\'s package manager yourself.'
             };
         }
     }
-    return { success: false, message: 'No se encontró la cadena o el método de desinstalación para esta aplicación.' };
+    return { success: false, messageKey: 'hostUninstallNoMethod', message: 'No uninstall command or method was found for this app.' };
 }
 /**
  * Builds the `reg delete` argv for ONE conflicting value.
@@ -687,13 +707,13 @@ export function buildRegistryDeleteArgs(key, valueName) {
  */
 export async function executeFixRegistryItem(data) {
     if (!isWindows) {
-        return { success: false, message: 'La limpieza del Registro solo aplica a Windows.' };
+        return { success: false, messageKey: 'hostRegistryWindowsOnly', message: 'Registry cleanup applies to Windows only.' };
     }
     if (!data.key || !isValidRegistryKey(data.key)) {
-        return { success: false, message: 'Clave de Registro invalida o fuera de los hive permitidos.' };
+        return { success: false, messageKey: 'hostRegistryKeyInvalid', message: 'Invalid registry key, or outside the allowed hives.' };
     }
     if (data.valueName && data.valueName !== '(Default)' && !isValidRegistryValue(data.valueName)) {
-        return { success: false, message: 'Nombre de valor del Registro invalido.' };
+        return { success: false, messageKey: 'hostRegistryValueInvalid', message: 'Invalid registry value name.' };
     }
 
     const isDefaultValue = !data.valueName || data.valueName === '(Default)';
@@ -720,11 +740,13 @@ export async function executeFixRegistryItem(data) {
 
         return {
             success: true,
-            message: 'Valor obsoleto eliminado del Registro (' + valueLabel + '). La clave y sus demas valores se conservan.' + (backupInfo ? ' (backup guardado en %TEMP%)' : '')
+            messageKey: backupInfo ? 'hostRegistryValueRemovedBackup' : 'hostRegistryValueRemoved',
+            messageParams: { name: valueLabel },
+            message: 'Stale value removed from the registry (' + valueLabel + '). The key and its other values are kept.' + (backupInfo ? ' Backup saved in %TEMP%.' : '')
         };
     }
     catch (err) {
-        return { success: false, message: `Error al modificar Registro: ${err.message}` };
+        return { success: false, messageKey: 'hostRegistryFixError', messageParams: { message: err.message }, message: `Error changing the registry: ${err.message}` };
     }
 }
 /**
@@ -732,26 +754,27 @@ export async function executeFixRegistryItem(data) {
  */
 export async function executeToggleStartupItem(data) {
     if (!isWindows) {
-        return { success: false, message: 'La gestión de inicio por Registro solo aplica a Windows.' };
+        return { success: false, messageKey: 'hostStartupWindowsOnly', message: 'Startup management through the registry applies to Windows only.' };
     }
     if (data.enabled) {
         return {
             success: false,
-            message: 'Volver a habilitar un elemento de inicio requiere restaurar su valor original; no está soportado todavía.'
+            messageKey: 'hostStartupEnableUnsupported',
+            message: 'Re-enabling a startup item requires restoring its original value; not supported yet.'
         };
     }
     if (!data.regKey || !isValidRegistryKey(data.regKey)) {
-        return { success: false, message: 'Clave de inicio inválida.' };
+        return { success: false, messageKey: 'hostStartupKeyInvalid', message: 'Invalid startup key.' };
     }
     if (!data.valueName || !isValidRegistryValue(data.valueName)) {
-        return { success: false, message: 'Nombre de valor de inicio inválido.' };
+        return { success: false, messageKey: 'hostStartupValueInvalid', message: 'Invalid startup value name.' };
     }
     try {
         await runPrivileged('reg.exe', ['delete', data.regKey, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
-        return { success: true, message: `Acceso directo de inicio '${data.valueName}' deshabilitado del Registro.` };
+        return { success: true, messageKey: 'hostStartupDisabled', messageParams: { name: data.valueName }, message: `Startup entry ${data.valueName} disabled in the registry.` };
     }
     catch (err) {
-        return { success: false, message: `Error en inicio: ${err.message}` };
+        return { success: false, messageKey: 'hostStartupError', messageParams: { message: err.message }, message: `Startup error: ${err.message}` };
     }
 }
 /**

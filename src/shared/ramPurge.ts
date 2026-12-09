@@ -11,11 +11,14 @@
  * measured" by design, so its explanation goes to the details and never adds
  * megabytes or a failure.
  */
+import { translateStored } from '../i18n/translations';
+import { hostText, type HostMessage } from './hostMessages';
 
 /** Fields of the renderer-side purge (JS heap and web caches). */
 export interface HeapPurgeLike {
   freedMb?: unknown;
-  details?: string[];
+  /** Our detail lines keep their key; the host's stay as text. */
+  details?: HostMessage[];
 }
 
 /** Fields of the host purge (Electron IPC or the local API). */
@@ -23,6 +26,9 @@ export interface HostPurgeLike {
   success?: boolean;
   freedMb?: unknown;
   message?: string;
+  /** Key of the explanation when the host sent one, so it follows the language. */
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
   /** Whether `freedMb` came from a measurement; absent means it did not. */
   measured?: unknown;
   /** What was measured: the app's own processes or the whole host. */
@@ -45,7 +51,8 @@ export interface RamPurgeSummary {
   /** Steps that reported a measured result. */
   applied: string[];
   failed: string[];
-  details: string[];
+  /** Detail lines, ready to render in the active language. */
+  details: HostMessage[];
   beforeRamUsedGb: number | null;
   beforeRamPct: number | null;
   /** Only what the host said when it was read again after the purge. */
@@ -75,31 +82,33 @@ export function summarizeRamPurge(params: {
   const { purge, hostPurge, beforeHost, afterHost } = params;
   const applied: string[] = [];
   const failed: string[] = [];
-  const details: string[] = [];
+  const details: HostMessage[] = [];
   let freedMb = 0;
 
   const heapFreed = finiteOrNull(purge?.freedMb);
   if (heapFreed !== null) {
     // Un delta negativo no es una liberación: se informa 0, no un valor inflado.
     const measured = Math.max(0, heapFreed);
-    applied.push(`purga de búferes JS (${round1(measured)} MB)`);
+    applied.push(hostText({ key: 'ramPurgeStep', params: { mb: round1(measured) } }, translateStored));
     freedMb += measured;
     if (purge?.details?.length) details.push(...purge.details);
   } else {
-    failed.push('La purga de búferes JS no reportó megabytes medidos.');
+    failed.push(translateStored('ramPurgeNoMb'));
   }
 
   // El host no mide: su respuesta es una explicación, no una acción. No suma
   // megabytes ni convierte la corrida en un fallo, porque lo único que se mide
   // es la purga de búferes JS y cachés.
-  if (typeof hostPurge?.message === 'string' && hostPurge.message.trim()) {
-    details.push(hostPurge.message.trim());
+  if (typeof hostPurge?.messageKey === 'string' && hostPurge.messageKey) {
+    details.push({ key: hostPurge.messageKey, params: hostPurge.messageParams });
+  } else if (typeof hostPurge?.message === 'string' && hostPurge.message.trim()) {
+    details.push({ text: hostPurge.message.trim() });
   }
   const warnings = Array.isArray(hostPurge?.warnings)
     ? hostPurge.warnings.filter((w): w is string => typeof w === 'string' && w.length > 0)
     : [];
   for (const warning of warnings) {
-    if (!details.includes(warning)) details.push(warning);
+    if (!details.some((detail) => 'text' in detail && detail.text === warning)) details.push({ text: warning });
   }
 
   return {

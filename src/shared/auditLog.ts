@@ -9,6 +9,8 @@
  * translated; the texts this app writes are.
  */
 import { actionsHeading } from './actions';
+import { hostText, type HostMessage } from './hostMessages';
+import type { AuditLog } from '../types/system';
 import { summarizeOptimization, summaryTexts } from './smartCare';
 import type { CleanResultLike, HostReading, OptimizationCategoryLike, PurgeResultLike } from './smartCare';
 import { summarizeRamPurge } from './ramPurge';
@@ -35,10 +37,10 @@ export type AuditTextRecord =
       beforeHost: RamReadingLike | null;
       afterHost: RamReadingLike | null;
     }
-  | { kind: 'power'; profile: string; message?: string }
-  | { kind: 'process'; name: string; pid: number; memoryMb: number; message?: string }
-  | { kind: 'dns'; message?: string }
-  | { kind: 'tcp'; message?: string };
+  | { kind: 'power'; profile: string; message?: HostMessage }
+  | { kind: 'process'; name: string; pid: number; memoryMb: number; message?: HostMessage }
+  | { kind: 'dns'; message?: HostMessage }
+  | { kind: 'tcp'; message?: HostMessage };
 
 /** The texts of an audit entry, in the language the caller passes in. */
 export interface RunAuditTexts {
@@ -82,7 +84,7 @@ function optimizationTexts(
   return {
     action: summary.success ? t('auditCleanDone') : t('auditCleanErrors'),
     details: [
-      ...summary.details,
+      ...summary.details.map((detail) => hostText(detail, t)),
       ramLine,
       summary.applied.length > 0
         ? `${heading(summary.applied.length, t)}: ${summary.applied.join('; ')}.`
@@ -117,7 +119,7 @@ function ramPurgeTexts(
   return {
     action: summary.success ? t('auditRamPurgeDone') : t('auditRamPurgeIncomplete'),
     details: [
-      ...summary.details,
+      ...summary.details.map((detail) => hostText(detail, t)),
       ramLine,
       summary.applied.length > 0
         ? `${heading(summary.applied.length, t)}: ${summary.applied.join('; ')}.`
@@ -126,6 +128,23 @@ function ramPurgeTexts(
     ].join(' '),
     freedSpaceMb: summary.freedMb
   };
+}
+
+/**
+ * Rebuilds every run entry in a new language. Entries without a record keep
+ * their text. The same array comes back when nothing changed, so a language
+ * change does not loop the render.
+ */
+export function rebuildAuditTexts(logs: AuditLog[], t: (key: string) => string): AuditLog[] {
+  let changed = false;
+  const next = logs.map((log) => {
+    if (!log.run) return log;
+    const texts = buildAuditTexts(log.run, t);
+    if (texts.action === log.action && texts.details === log.details) return log;
+    changed = true;
+    return { ...log, action: texts.action, details: texts.details };
+  });
+  return changed ? next : logs;
 }
 
 /** Rebuilds an entry's action and details in the language of `t`. */
@@ -138,18 +157,20 @@ export function buildAuditTexts(record: AuditTextRecord, t: (key: string) => str
     case 'power':
       return {
         action: t('auditPowerChanged').replace('{profile}', record.profile),
-        details: record.message || t('auditPowerUpdated')
+        details: record.message ? hostText(record.message, t) : t('auditPowerUpdated')
       };
     case 'process':
       return {
         action: t('auditProcessStopped')
           .replace('{name}', record.name)
           .replace('{pid}', String(record.pid)),
-        details: record.message || t('auditMemoryFreed').replace('{mb}', String(record.memoryMb))
+        details: record.message
+          ? hostText(record.message, t)
+          : t('auditMemoryFreed').replace('{mb}', String(record.memoryMb))
       };
     case 'dns':
-      return { action: t('auditDnsFlushed'), details: record.message ?? '' };
+      return { action: t('auditDnsFlushed'), details: record.message ? hostText(record.message, t) : '' };
     case 'tcp':
-      return { action: t('auditTcpOptimized'), details: record.message ?? '' };
+      return { action: t('auditTcpOptimized'), details: record.message ? hostText(record.message, t) : '' };
   }
 }

@@ -3,6 +3,7 @@ import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
+import { outcomeText } from '../../shared/hostMessages';
 
 interface Tweak {
   id: string;
@@ -38,7 +39,7 @@ export const TweaksPanel: React.FC = () => {
       });
       const data = await res.json();
       if (data.success) {
-        showToast(data.message || t('tweaksApplied'));
+        showToast(outcomeText(data, t) ?? t('tweaksApplied'));
         if (action === 'apply') {
           setApplied((prev) => new Set(prev).add(tweakId));
         } else {
@@ -49,7 +50,7 @@ export const TweaksPanel: React.FC = () => {
           });
         }
       } else {
-        showToast(data.message || t('tweaksErrApply'));
+        showToast(outcomeText(data, t) ?? t('tweaksErrApply'));
       }
     } catch (err) {
       showToast(t('tweaksErrConnection'));

@@ -13,7 +13,8 @@
  * said when it was read again.
  */
 import type { ScanCategory } from '../types/system';
-import { UNAVAILABLE_TEXT } from './measurement';
+import { unavailableText } from './measurement';
+import type { HostMessage } from './hostMessages';
 
 const MB = 1024 * 1024;
 
@@ -239,12 +240,12 @@ export function buildScanCategories(readings: ScanReadings, texts: ScanTexts): S
               fill(texts.link, {
                 value: report?.hardware?.downlinkSpeedDetected
                   ? `${report.hardware.downlinkSpeedMbps} Mbps`
-                  : readings.unavailable ?? UNAVAILABLE_TEXT
+                  : readings.unavailable ?? unavailableText()
               }),
               fill(texts.connection, {
                 value: report?.hardware?.connectionTypeDetected
                   ? report.hardware.connectionType ?? ''
-                  : readings.unavailable ?? UNAVAILABLE_TEXT
+                  : readings.unavailable ?? unavailableText()
               })
             ]
     }
@@ -270,7 +271,8 @@ export function summarizeScan(readings: ScanReadings, texts: SummaryTexts): Scan
 
 export interface PurgeResultLike {
   freedMb?: unknown;
-  details?: string[];
+  /** Our detail lines keep their key; the host's stay as text. */
+  details?: HostMessage[];
 }
 
 export interface CleanResultLike {
@@ -290,7 +292,8 @@ export interface OptimizationSummary {
   /** Steps that actually completed, with their measured result. */
   applied: string[];
   failed: string[];
-  details: string[];
+  /** Detail lines, ready to render in the active language. */
+  details: HostMessage[];
   /** Categories the cleanup really covered; being selected does not count. */
   cleanedCategoryIds: string[];
   /** RAM read again after the run, or null when the host did not answer. */
@@ -315,7 +318,7 @@ export function summarizeOptimization(params: {
   const { purge, clean, categories, afterHost, texts } = params;
   const applied: string[] = [];
   const failed: string[] = [];
-  const details: string[] = [];
+  const details: HostMessage[] = [];
   let freedMb = 0;
 
   const purgeFreed = finiteOrNull(purge?.freedMb);
@@ -331,10 +334,10 @@ export function summarizeOptimization(params: {
     const cleanFreed = finiteOrNull(clean.freedMb) ?? 0;
     applied.push(fill(texts.cleanApplied, { mb: round1(cleanFreed) }));
     freedMb += cleanFreed;
-    if (clean.details?.length) details.push(...clean.details);
+    if (clean.details?.length) details.push(...clean.details.map((text) => ({ text })));
   } else {
     failed.push(clean?.details?.find((line) => Boolean(line)) || texts.cleanUnconfirmed);
-    if (clean?.details?.length) details.push(...clean.details);
+    if (clean?.details?.length) details.push(...clean.details.map((text) => ({ text })));
   }
 
   const afterMemMb = finiteOrNull(afterHost?.usedMemMb);

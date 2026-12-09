@@ -3,7 +3,7 @@ import { formatMeasurement } from './measurement';
 import type { Measurement } from './measurement';
 import type { RamReading } from './ramReading';
 import { DEFAULT_HEALTH_COVERAGE_LABELS, formatHealthCoverage } from './healthReading';
-import { UNAVAILABLE_TEXT } from './measurement';
+import { unavailableText } from './measurement';
 import type { HealthReading } from './healthReading';
 
 
@@ -32,7 +32,7 @@ export interface SysInfoInput {
  */
 export function buildSysInfoText(input: SysInfoInput): string {
   const { hardware, software, ram, health, labels } = input;
-  const unavailable = labels.unavailable ?? UNAVAILABLE_TEXT;
+  const unavailable = labels.unavailable ?? unavailableText();
   const browserSource = labels.browserSource ?? '(navegador)';
   const coverage = {
     one: labels.coverageOne ?? DEFAULT_HEALTH_COVERAGE_LABELS.one,

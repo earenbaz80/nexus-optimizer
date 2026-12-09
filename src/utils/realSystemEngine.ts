@@ -5,6 +5,8 @@
  */
 
 import { RealCpuDetailed, RealRamDetailed, RealGpuDetailed } from '../types/system';
+import { translateStored } from '../i18n/translations';
+import { hostText, type HostMessage } from '../shared/hostMessages';
 
 export interface RealStorageAudit {
   quotaBytes: number;
@@ -60,7 +62,18 @@ export interface RealHostInfo {
   };
 }
 
-export type ActionResult = { success: boolean; message: string };
+export type ActionResult = {
+  success: boolean;
+  message: string;
+  /** The host sent a key, not text: the audit log can rebuild it later. */
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
+};
+
+/** Text of a host message in the active language. */
+function hostMessageText(message: HostMessage): string {
+  return hostText(message, translateStored);
+}
 
 export interface RealHostProcess {
   pid: number;
@@ -195,8 +208,8 @@ export async function auditRealClientStorage(): Promise<RealStorageAudit> {
 /**
  * Execute real cache purging and memory garbage collection cycle
  */
-export async function executeRealPurge(): Promise<{ freedMb: number; details: string[] }> {
-  const details: string[] = [];
+export async function executeRealPurge(): Promise<{ freedMb: number; details: HostMessage[] }> {
+  const details: HostMessage[] = [];
   let initialMemMb = 0;
   if ((performance as { memory?: { usedJSHeapSize: number } }).memory) {
     initialMemMb = Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize || 0) / (1024 * 1024));
@@ -213,7 +226,7 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: st
           deletedCachesCount++;
         }
       }
-      details.push(`Cachés de almacenamiento web purgadas: ${deletedCachesCount} contenedores.`);
+      details.push({ key: 'hostPurgeCacheDetail', params: { count: deletedCachesCount } });
     } catch (err) {
       console.warn('Error clearing caches:', err);
     }
@@ -230,7 +243,7 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: st
     }
     sessionKeysToClear.forEach((k) => sessionStorage.removeItem(k));
     if (sessionKeysToClear.length > 0) {
-      details.push(`Variables temporales de sesión eliminadas: ${sessionKeysToClear.length} registros.`);
+      details.push({ key: 'hostPurgeSessionDetail', params: { count: sessionKeysToClear.length } });
     }
   } catch (err) {
     // ignore
@@ -239,7 +252,7 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: st
   // 3. Clear Performance buffer entries
   if (typeof performance !== 'undefined' && performance.clearResourceTimings) {
     performance.clearResourceTimings();
-    details.push('Búfer de Resource Timing de red vaciado.');
+    details.push({ key: 'hostPurgeBufferDetail' });
   }
 
   await new Promise((r) => setTimeout(r, 300));
@@ -254,8 +267,8 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: st
   const freedMb = Number(Math.max(0, initialMemMb - finalMemMb).toFixed(1));
   details.push(
     initialMemMb === 0 && finalMemMb === 0
-      ? 'Heap JS no medible en este entorno: no se reporta memoria liberada.'
-      : `Heap JS: ${initialMemMb} MB -> ${finalMemMb} MB (${freedMb} MB liberados).`
+      ? { key: 'hostHeapUnmeasurable' }
+      : { key: 'hostHeapLine', params: { initial: initialMemMb, final: finalMemMb, freed: freedMb } }
   );
 
   return { freedMb, details };
@@ -420,7 +433,7 @@ export async function readHostSoftware(): Promise<any[] | null> {
   if (typeof window !== 'undefined' && window.electronAPI?.getInstalledApps) {
     try {
       const apps = await window.electronAPI.getInstalledApps();
-      if (Array.isArray(apps)) return apps;
+      if (Array.isArray(apps)) return localizeEntries(apps);
     } catch (err) {
       console.warn('Electron getInstalledApps error:', err);
     }
@@ -430,7 +443,7 @@ export async function readHostSoftware(): Promise<any[] | null> {
     const res = await apiFetch('/api/system/software');
     if (!res.ok) return null;
     const data = await res.json();
-    return Array.isArray(data.software) ? data.software : null;
+    return Array.isArray(data.software) ? localizeEntries(data.software) : null;
   } catch (err) {
     console.warn('Software endpoint unreachable:', err);
     return null;
@@ -451,7 +464,7 @@ export async function fetchRealHostServices(): Promise<any[]> {
   if (typeof window !== 'undefined' && window.electronAPI?.getStartupItems) {
     try {
       const items = await window.electronAPI.getStartupItems();
-      if (Array.isArray(items) && items.length > 0) return items;
+      if (Array.isArray(items) && items.length > 0) return localizeEntries(items);
     } catch (err) {
       console.warn('Electron getStartupItems error:', err);
     }
@@ -461,7 +474,7 @@ export async function fetchRealHostServices(): Promise<any[]> {
     const res = await apiFetch('/api/system/services');
     if (!res.ok) return [];
     const data = await res.json();
-    return data.services || [];
+    return localizeEntries(data.services || []);
   } catch (err) {
     console.warn('Services endpoint unreachable:', err);
     return [];
@@ -475,7 +488,7 @@ export async function fetchRealHostConfiguration(): Promise<any[]> {
   if (typeof window !== 'undefined' && window.electronAPI?.getRegistryIssues) {
     try {
       const issues = await window.electronAPI.getRegistryIssues();
-      if (Array.isArray(issues) && issues.length > 0) return issues;
+      if (Array.isArray(issues) && issues.length > 0) return localizeEntries(issues);
     } catch (err) {
       console.warn('Electron getRegistryIssues error:', err);
     }
@@ -485,11 +498,52 @@ export async function fetchRealHostConfiguration(): Promise<any[]> {
     const res = await apiFetch('/api/system/configuration');
     if (!res.ok) return [];
     const data = await res.json();
-    return data.configurations || [];
+    return localizeEntries(data.configurations || []);
   } catch (err) {
     console.warn('Configuration endpoint unreachable:', err);
     return [];
   }
+}
+
+/**
+ * Turns category and description keys the scanner sends into text in the
+ * active language. Items without keys keep the text they came with.
+ */
+function localizeEntries<T extends Record<string, any>>(items: T[]): T[] {
+  return items.map((item) => {
+    if (!item || (typeof item.categoryKey !== 'string' && typeof item.descriptionKey !== 'string')) return item;
+    return {
+      ...item,
+      ...(typeof item.categoryKey === 'string' ? { category: translateStored(item.categoryKey) } : {}),
+      ...(typeof item.descriptionKey === 'string'
+        ? { description: hostText({ key: item.descriptionKey, params: item.descriptionParams }, translateStored) }
+        : {})
+    };
+  });
+}
+
+/**
+ * Turns a host result with a message key into text in the active language.
+ * The scanner cannot translate: it does not know the active language.
+ */
+function localizeHostResult(raw: unknown): { success: boolean; message: string } {
+  const value = raw as {
+    success?: unknown;
+    messageKey?: unknown;
+    messageParams?: unknown;
+    message?: unknown;
+  } | null;
+  const success = value?.success === true;
+  if (typeof value?.messageKey === 'string' && value.messageKey) {
+    return {
+      success,
+      message: hostMessageText({
+        key: value.messageKey,
+        params: value.messageParams as Record<string, string | number> | undefined
+      })
+    };
+  }
+  return { success, message: typeof value?.message === 'string' ? value.message : '' };
 }
 
 /**
@@ -498,7 +552,7 @@ export async function fetchRealHostConfiguration(): Promise<any[]> {
 export async function executeRealUninstallApp(appData: unknown): Promise<{ success: boolean; message: string }> {
   if (typeof window !== 'undefined' && window.electronAPI?.uninstallApp) {
     try {
-      return await window.electronAPI.uninstallApp(appData);
+      return localizeHostResult(await window.electronAPI.uninstallApp(appData));
     } catch (err) {
       return { success: false, message: (err as Error).message };
     }
@@ -510,9 +564,9 @@ export async function executeRealUninstallApp(appData: unknown): Promise<{ succe
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(appData)
     });
-    return await res.json();
+    return localizeHostResult(await res.json());
   } catch (err) {
-    return { success: false, message: `Error de conexión: ${(err as Error).message}` };
+    return { success: false, message: hostMessageText({ key: 'hostConnectionError', params: { message: (err as Error).message } }) };
   }
 }
 
@@ -522,7 +576,7 @@ export async function executeRealUninstallApp(appData: unknown): Promise<{ succe
 export async function executeRealFixRegistry(registryData: unknown): Promise<{ success: boolean; message: string }> {
   if (typeof window !== 'undefined' && window.electronAPI?.fixRegistryItem) {
     try {
-      return await window.electronAPI.fixRegistryItem(registryData);
+      return localizeHostResult(await window.electronAPI.fixRegistryItem(registryData));
     } catch (err) {
       return { success: false, message: (err as Error).message };
     }
@@ -534,9 +588,9 @@ export async function executeRealFixRegistry(registryData: unknown): Promise<{ s
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(registryData)
     });
-    return await res.json();
+    return localizeHostResult(await res.json());
   } catch (err) {
-    return { success: false, message: `Error de conexión: ${(err as Error).message}` };
+    return { success: false, message: hostMessageText({ key: 'hostConnectionError', params: { message: (err as Error).message } }) };
   }
 }
 
@@ -546,7 +600,7 @@ export async function executeRealFixRegistry(registryData: unknown): Promise<{ s
 export async function executeRealToggleStartup(startupData: unknown): Promise<{ success: boolean; message: string }> {
   if (typeof window !== 'undefined' && window.electronAPI?.toggleStartupItem) {
     try {
-      return await window.electronAPI.toggleStartupItem(startupData);
+      return localizeHostResult(await window.electronAPI.toggleStartupItem(startupData));
     } catch (err) {
       return { success: false, message: (err as Error).message };
     }
@@ -558,9 +612,9 @@ export async function executeRealToggleStartup(startupData: unknown): Promise<{ 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(startupData)
     });
-    return await res.json();
+    return localizeHostResult(await res.json());
   } catch (err) {
-    return { success: false, message: `Error de conexión: ${(err as Error).message}` };
+    return { success: false, message: hostMessageText({ key: 'hostConnectionError', params: { message: (err as Error).message } }) };
   }
 }
 
@@ -654,9 +708,12 @@ export async function executeRealCommand(commandId: string): Promise<string> {
   if (typeof window !== 'undefined' && window.electronAPI?.runCommand) {
     try {
       const output = await window.electronAPI.runCommand(commandId);
-      return output || '[Comando ejecutado sin salida]';
+      return output || hostMessageText({ key: 'hostCommandNoOutput' });
     } catch (err) {
-      return `Error: ${(err as Error).message}`;
+      const raw = (err as Error).message;
+      // The shell sends a key, not text: it does not know the language.
+      if (/^host[A-Za-z]+$/.test(raw)) return hostMessageText({ key: raw });
+      return `Error: ${raw}`;
     }
   }
 
@@ -667,9 +724,19 @@ export async function executeRealCommand(commandId: string): Promise<string> {
       body: JSON.stringify({ commandId })
     });
     const data = await res.json();
-    return data.output || data.error || 'Sin respuesta.';
+    return (
+      data.output ||
+      (typeof data.messageKey === 'string' && data.messageKey
+        ? hostMessageText({ key: data.messageKey, params: data.messageParams })
+        : '') ||
+      (typeof data.errorKey === 'string' && data.errorKey
+        ? hostMessageText({ key: data.errorKey, params: data.errorParams })
+        : '') ||
+      data.error ||
+      hostMessageText({ key: 'hostNoResponse' })
+    );
   } catch (err) {
-    return `Error de conexión: ${(err as Error).message}`;
+    return hostMessageText({ key: 'hostConnectionError', params: { message: (err as Error).message } });
   }
 }
 
@@ -687,8 +754,25 @@ export function coerceActionResult(raw: unknown, successFallback: string, failur
       : { success: false, message: failureFallback };
   }
   if (raw && typeof raw === 'object') {
-    const value = raw as { success?: unknown; message?: unknown };
+    const value = raw as {
+      success?: unknown;
+      message?: unknown;
+      messageKey?: unknown;
+      messageParams?: unknown;
+    };
     if (typeof value.success === 'boolean') {
+      if (typeof value.messageKey === 'string' && value.messageKey) {
+        const params =
+          value.messageParams && typeof value.messageParams === 'object'
+            ? (value.messageParams as Record<string, string | number>)
+            : undefined;
+        return {
+          success: value.success,
+          message: hostMessageText({ key: value.messageKey, params }),
+          messageKey: value.messageKey,
+          messageParams: params
+        };
+      }
       const message = typeof value.message === 'string' ? value.message : '';
       if (message) return { success: value.success, message };
       return {
@@ -719,7 +803,7 @@ export function partitionByResult<T>(
     if (result && result.success) {
       succeeded.push(item);
     } else {
-      failed.push({ item, message: result?.message || 'Sin resultado del sistema.' });
+      failed.push({ item, message: result?.message || hostMessageText({ key: 'hostNoResult' }) });
     }
   });
 
@@ -729,27 +813,51 @@ export function partitionByResult<T>(
 /** Reads the message the backend sent with an error response, when there is one. */
 async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   try {
-    const body = (await res.json()) as { message?: unknown; error?: unknown };
+    const body = (await res.json()) as {
+      message?: unknown;
+      error?: unknown;
+      messageKey?: unknown;
+      messageParams?: unknown;
+      errorKey?: unknown;
+      errorParams?: unknown;
+    };
+    if (typeof body?.errorKey === 'string' && body.errorKey) {
+      const params =
+        body.errorParams && typeof body.errorParams === 'object'
+          ? (body.errorParams as Record<string, string | number>)
+          : undefined;
+      return hostMessageText({ key: body.errorKey, params });
+    }
+    if (typeof body?.messageKey === 'string' && body.messageKey) {
+      const params =
+        body.messageParams && typeof body.messageParams === 'object'
+          ? (body.messageParams as Record<string, string | number>)
+          : undefined;
+      return hostMessageText({ key: body.messageKey, params });
+    }
     if (typeof body?.message === 'string' && body.message) return body.message;
     if (typeof body?.error === 'string' && body.error) return body.error;
   } catch {
     // Not a JSON body: fall through to the generic message.
   }
-  return `${fallback} (HTTP ${res.status})`;
+  return hostMessageText({ key: 'hostHttpError', params: { message: fallback, status: res.status } });
 }
 
 /**
  * Execute real process kill via Electron or Express backend.
  */
 export async function executeRealKillProcess(pid: number): Promise<ActionResult> {
-  const successMessage = `Proceso con PID ${pid} terminado.`;
-  const failureMessage = `No se pudo terminar el proceso con PID ${pid}.`;
+  const successMessage = hostMessageText({ key: 'hostKillDone', params: { pid } });
+  const failureMessage = hostMessageText({ key: 'hostKillFailed', params: { pid } });
 
   if (typeof window !== 'undefined' && window.electronAPI?.killProcess) {
     try {
       return coerceActionResult(await window.electronAPI.killProcess(pid), successMessage, failureMessage);
     } catch (err) {
-      return { success: false, message: `Error de IPC al terminar el proceso: ${(err as Error).message}` };
+      return {
+        success: false,
+        message: hostMessageText({ key: 'hostKillIpcError', params: { message: (err as Error).message } })
+      };
     }
   }
 
@@ -764,7 +872,10 @@ export async function executeRealKillProcess(pid: number): Promise<ActionResult>
     }
     return { success: false, message: await readErrorMessage(res, failureMessage) };
   } catch (err) {
-    return { success: false, message: `No se pudo contactar el backend local: ${(err as Error).message}` };
+    return {
+      success: false,
+      message: hostMessageText({ key: 'hostBackendUnreachable', params: { message: (err as Error).message } })
+    };
   }
 }
 
@@ -772,14 +883,17 @@ export async function executeRealKillProcess(pid: number): Promise<ActionResult>
  * Execute real DNS flush via Electron or Express backend.
  */
 export async function executeRealFlushDns(): Promise<ActionResult> {
-  const successMessage = 'Caché DNS del sistema purgada.';
-  const failureMessage = 'No se pudo purgar la caché DNS del sistema.';
+  const successMessage = hostMessageText({ key: 'hostDnsDone' });
+  const failureMessage = hostMessageText({ key: 'hostDnsFailed' });
 
   if (typeof window !== 'undefined' && window.electronAPI?.flushDns) {
     try {
       return coerceActionResult(await window.electronAPI.flushDns(), successMessage, failureMessage);
     } catch (err) {
-      return { success: false, message: `Error de IPC al purgar DNS: ${(err as Error).message}` };
+      return {
+        success: false,
+        message: hostMessageText({ key: 'hostDnsIpcError', params: { message: (err as Error).message } })
+      };
     }
   }
 
@@ -790,7 +904,10 @@ export async function executeRealFlushDns(): Promise<ActionResult> {
     }
     return { success: false, message: await readErrorMessage(res, failureMessage) };
   } catch (err) {
-    return { success: false, message: `No se pudo contactar el backend local: ${(err as Error).message}` };
+    return {
+      success: false,
+      message: hostMessageText({ key: 'hostBackendUnreachable', params: { message: (err as Error).message } })
+    };
   }
 }
 
@@ -798,14 +915,17 @@ export async function executeRealFlushDns(): Promise<ActionResult> {
  * Execute real TCP stack optimization via Electron or Express backend.
  */
 export async function executeRealOptimizeTcp(): Promise<ActionResult> {
-  const successMessage = 'Pila TCP/IP optimizada.';
-  const failureMessage = 'No se pudo optimizar la pila TCP/IP.';
+  const successMessage = hostMessageText({ key: 'hostTcpDone' });
+  const failureMessage = hostMessageText({ key: 'hostTcpFailed' });
 
   if (typeof window !== 'undefined' && window.electronAPI?.tuneTcp) {
     try {
       return coerceActionResult(await window.electronAPI.tuneTcp(), successMessage, failureMessage);
     } catch (err) {
-      return { success: false, message: `Error de IPC al optimizar TCP: ${(err as Error).message}` };
+      return {
+        success: false,
+        message: hostMessageText({ key: 'hostTcpIpcError', params: { message: (err as Error).message } })
+      };
     }
   }
 
@@ -816,7 +936,10 @@ export async function executeRealOptimizeTcp(): Promise<ActionResult> {
     }
     return { success: false, message: await readErrorMessage(res, failureMessage) };
   } catch (err) {
-    return { success: false, message: `No se pudo contactar el backend local: ${(err as Error).message}` };
+    return {
+      success: false,
+      message: hostMessageText({ key: 'hostBackendUnreachable', params: { message: (err as Error).message } })
+    };
   }
 }
 
@@ -824,14 +947,17 @@ export async function executeRealOptimizeTcp(): Promise<ActionResult> {
  * Trigger real hardware PnP driver scan via Electron or Express backend.
  */
 export async function executeRealHardwareDriverScan(): Promise<ActionResult> {
-  const successMessage = 'Escaneo de controladores de hardware completado.';
-  const failureMessage = 'No se pudo escanear los controladores de hardware.';
+  const successMessage = hostMessageText({ key: 'hostScanDone' });
+  const failureMessage = hostMessageText({ key: 'hostScanFailed' });
 
   if (typeof window !== 'undefined' && window.electronAPI?.scanDriversNative) {
     try {
       return coerceActionResult(await window.electronAPI.scanDriversNative(), successMessage, failureMessage);
     } catch (err) {
-      return { success: false, message: `Error de IPC al escanear controladores: ${(err as Error).message}` };
+      return {
+        success: false,
+        message: hostMessageText({ key: 'hostScanIpcError', params: { message: (err as Error).message } })
+      };
     }
   }
 
@@ -842,7 +968,10 @@ export async function executeRealHardwareDriverScan(): Promise<ActionResult> {
     }
     return { success: false, message: await readErrorMessage(res, failureMessage) };
   } catch (err) {
-    return { success: false, message: `No se pudo contactar el backend local: ${(err as Error).message}` };
+    return {
+      success: false,
+      message: hostMessageText({ key: 'hostBackendUnreachable', params: { message: (err as Error).message } })
+    };
   }
 }
 
@@ -858,6 +987,9 @@ export interface HostMemoryPurgeResult {
   transport?: 'ipc' | 'http';
   /** Channels that were tried and failed before this result. */
   warnings?: string[];
+  /** Key of the host explanation, kept so the log follows the language. */
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
 }
 
 /**
@@ -876,13 +1008,26 @@ export async function executeRealHostMemoryPurge(): Promise<HostMemoryPurgeResul
       success?: unknown;
       freedMb?: unknown;
       message?: unknown;
+      messageKey?: unknown;
+      messageParams?: unknown;
       measured?: unknown;
       scope?: unknown;
     };
+    const messageKey = typeof value.messageKey === 'string' && value.messageKey ? value.messageKey : undefined;
+    const messageParams =
+      value.messageParams && typeof value.messageParams === 'object'
+        ? (value.messageParams as Record<string, string | number>)
+        : undefined;
     return {
       success: value.success === true,
       freedMb: typeof value.freedMb === 'number' && Number.isFinite(value.freedMb) ? value.freedMb : 0,
-      message: typeof value.message === 'string' ? value.message : '',
+      message: messageKey
+        ? hostMessageText({ key: messageKey, params: messageParams })
+        : typeof value.message === 'string'
+          ? value.message
+          : '',
+      messageKey,
+      messageParams,
       // An older channel that does not report a measurement is not upgraded
       // into one: its megabytes would be a guess.
       measured: value.measured === true,
@@ -894,9 +1039,9 @@ export async function executeRealHostMemoryPurge(): Promise<HostMemoryPurgeResul
     try {
       const res = normalize(await window.electronAPI.purgeRam());
       if (res) return { ...res, transport: 'ipc', warnings: [] };
-      problems.push('el puente de Electron devolvió una respuesta vacía');
+      problems.push(hostMessageText({ key: 'hostBridgeEmpty' }));
     } catch (err) {
-      problems.push(`IPC de Electron: ${(err as Error).message}`);
+      problems.push(hostMessageText({ key: 'hostIpcProblem', params: { message: (err as Error).message } }));
     }
   }
 
@@ -907,18 +1052,22 @@ export async function executeRealHostMemoryPurge(): Promise<HostMemoryPurgeResul
       // Si se llegó acá es porque el IPC falló (o no existe): sus problemas
       // viajan con el resultado HTTP para que el log los mencione.
       if (normalized) return { ...normalized, transport: 'http', warnings: [...problems] };
-      problems.push('el backend devolvió una respuesta vacía');
+      problems.push(hostMessageText({ key: 'hostBackendEmpty' }));
     } else {
-      problems.push(`el backend respondió ${res.status}`);
+      problems.push(hostMessageText({ key: 'hostBackendStatus', params: { status: res.status } }));
     }
   } catch (err) {
-    problems.push(`backend local: ${(err as Error).message}`);
+    problems.push(hostMessageText({ key: 'hostBackendProblem', params: { message: (err as Error).message } }));
   }
 
   return {
     success: false,
     freedMb: 0,
-    message: `No se pudo medir memoria del host${problems.length > 0 ? `: ${problems.join('; ')}` : '.'}`,
+    message: hostMessageText(
+      problems.length > 0
+        ? { key: 'hostRamUnread', params: { problems: problems.join('; ') } }
+        : { key: 'hostRamUnreadPlain' }
+    ),
     measured: false,
     scope: null
   };

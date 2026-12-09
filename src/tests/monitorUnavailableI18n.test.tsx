@@ -93,7 +93,7 @@ describe('textos sin lectura del monitor', () => {
     const html = renderToStaticMarkup(<RealTimeMonitor />);
 
     expect(html).toContain('not available');
-    expect(html).toContain('frecuencia not available · Latencia: not available');
+    expect(html).toContain('frequency not available · latency: not available');
     expect(html).not.toContain('no disponible');
   });
 
@@ -103,7 +103,7 @@ describe('textos sin lectura del monitor', () => {
     const html = renderToStaticMarkup(<RealTimeMonitor />);
 
     expect(html).toContain('利用不可');
-    expect(html).toContain('frecuencia 利用不可 · Latencia: 利用不可');
+    expect(html).toContain('周波数 利用不可 · レイテンシ: 利用不可');
     expect(html).not.toContain('no disponible');
   });
 });

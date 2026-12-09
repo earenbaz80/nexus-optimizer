@@ -61,7 +61,18 @@ import {
 } from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
 import { describeActions, incompleteRunMessage } from '../shared/actions';
-import { buildAuditTexts, type AuditTextRecord } from '../shared/auditLog';
+import { buildAuditTexts, rebuildAuditTexts, type AuditTextRecord } from '../shared/auditLog';
+import { hostText, type HostMessage } from '../shared/hostMessages';
+
+/** Keeps a host message rebuildable when it came with a key. */
+function hostMessageRef(
+  message?: string,
+  key?: string,
+  params?: Record<string, string | number>
+): HostMessage | undefined {
+  if (key) return { key, params };
+  return message ? { text: message } : undefined;
+}
 import {
   TELEMETRY_POLL_MS,
   appendHistoryValue,
@@ -365,7 +376,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [healthScore, setHealthScore] = useState<number>(85);
 
-  const [lastOptimizationDate, setLastOptimizationDate] = useState<string | null>(null);
+  // The moment of the last run, not its text: the label is resolved per render,
+  // so it follows the active language.
+  const [lastOptimizationAt, setLastOptimizationAt] = useState<number | null>(null);
+  const lastOptimizationDate = lastOptimizationAt === null ? null : t('lastOptNow');
   const [totalSpaceFreedMb, setTotalSpaceFreedMb] = useState<number>(0);
   const [totalIssuesRepaired, setTotalIssuesRepaired] = useState<number>(0);
 
@@ -381,17 +395,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // A run's audit entry keeps the measured outcome, so its texts follow the
   // language instead of freezing the one that was active when it ended.
   useEffect(() => {
-    setAuditLogs((prev) => {
-      let changed = false;
-      const next = prev.map((log) => {
-        if (!log.run) return log;
-        const texts = buildAuditTexts(log.run, t);
-        if (texts.action === log.action && texts.details === log.details) return log;
-        changed = true;
-        return { ...log, action: texts.action, details: texts.details };
-      });
-      return changed ? next : prev;
-    });
+    setAuditLogs((prev) => rebuildAuditTexts(prev, t));
   }, [t]);
 
   useEffect(() => {
@@ -1023,10 +1027,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       setBoostProfileState(profile);
       if (data.active?.name) setActivePowerPlan(data.active.name);
+      const message = hostMessageRef(data.message, data.messageKey, data.messageParams);
       const run: AuditTextRecord = {
         kind: 'power',
         profile: profile.toUpperCase(),
-        message: data.message
+        message
       };
       const log: AuditLog = {
         id: `log-${Date.now()}`,
@@ -1036,7 +1041,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         run
       };
       setAuditLogs((prev) => [log, ...prev]);
-      showToast(data.message || t('toastProfileActive').replace('{profile}', profile.toUpperCase()));
+      showToast(
+        (message ? hostText(message, t) : '') ||
+          t('toastProfileActive').replace('{profile}', profile.toUpperCase())
+      );
     } catch (err) {
       // Without a real plan change the label would lie, so keep the old one.
       showToast(t('toastPowerFailed').replace('{message}', (err as Error).message));
@@ -1163,7 +1171,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (summary.applied.length > 0) {
       setTotalIssuesRepaired((prev) => prev + summary.applied.length);
     }
-    setLastOptimizationDate(t('lastOptNow'));
+    setLastOptimizationAt(Date.now());
     setScanCategories((prev) =>
       prev.map((cat) =>
         summary.cleanedCategoryIds.includes(cat.id) ? { ...cat, status: 'clean', count: 0, sizeMb: 0 } : cat
@@ -1460,6 +1468,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const res = await electronAPI.openSystemRestore();
         if (res && res.success) {
           showToast(t('toastRestoreOpened'));
+        } else if (res && 'errorKey' in res && typeof res.errorKey === 'string') {
+          showToast(t(res.errorKey));
         } else {
           showToast(res?.error || t('toastRestoreFailed'));
         }
@@ -1495,7 +1505,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       name: proc?.name || 'PID ' + pid,
       pid,
       memoryMb: proc?.memoryMb || 0,
-      message: result.message
+      message: hostMessageRef(result.message, result.messageKey, result.messageParams)
     };
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
@@ -1730,7 +1740,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (soundBeepEnabled) soundEffects.actionSuccess();
     showToast(res.message || t('toastDnsDone'));
 
-    const run: AuditTextRecord = { kind: 'dns', message: res.message };
+    const run: AuditTextRecord = {
+      kind: 'dns',
+      message: hostMessageRef(res.message, res.messageKey, res.messageParams)
+    };
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
@@ -1752,7 +1765,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (soundBeepEnabled) soundEffects.actionSuccess();
     showToast(res.message || t('toastTcpDone'));
 
-    const run: AuditTextRecord = { kind: 'tcp', message: res.message };
+    const run: AuditTextRecord = {
+      kind: 'tcp',
+      message: hostMessageRef(res.message, res.messageKey, res.messageParams)
+    };
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),

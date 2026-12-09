@@ -18,9 +18,10 @@ import path from 'path';
 const execFileAsync = promisify(execFile);
 
 /** Integrity levels that mean "elevated" on Windows (High / System). */
-export const ELEVATED_SIDS = ['S-1-16-12288', 'S-1-16-16384'];
+const ELEVATED_SIDS = ['S-1-16-12288', 'S-1-16-16384'];
 
-const CANCELED_MESSAGE = 'Se canceló la confirmación de administrador de Windows.';
+const CANCELED_KEY = 'hostElevationCanceled';
+const EXIT_CODE_KEY = 'hostElevationExitCode';
 
 /**
  * Reads `whoami /groups` output and tells whether the token is elevated.
@@ -165,8 +166,9 @@ async function runElevated(file, args, options = {}) {
       });
     } catch (err) {
       if (isElevationCanceled(err)) {
-        const canceled = new Error(CANCELED_MESSAGE);
+        const canceled = new Error(CANCELED_KEY);
         canceled.code = 'NEXUS_ELEVATION_CANCELED';
+        canceled.messageKey = CANCELED_KEY;
         throw canceled;
       }
       throw err;
@@ -176,10 +178,14 @@ async function runElevated(file, args, options = {}) {
     const exitCode = fs.existsSync(codeFile) ? Number(fs.readFileSync(codeFile, 'utf8').trim()) : 0;
 
     if (exitCode !== 0) {
-      const failure = new Error(stdout || `La acción con permisos de administrador terminó con código ${exitCode}.`);
+      const failure = new Error(stdout || EXIT_CODE_KEY);
       failure.code = exitCode;
       failure.stdout = stdout;
       failure.stderr = '';
+      if (!stdout) {
+        failure.messageKey = EXIT_CODE_KEY;
+        failure.messageParams = { code: exitCode };
+      }
       throw failure;
     }
 
@@ -218,4 +224,3 @@ export async function runPrivileged(file, args, options = {}) {
   }
 }
 
-export { CANCELED_MESSAGE };

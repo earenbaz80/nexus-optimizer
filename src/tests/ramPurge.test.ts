@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { summarizeRamPurge } from '../shared/ramPurge';
+import { hostText, type HostMessage } from '../shared/hostMessages';
+import { TRANSLATIONS } from '../i18n/translations';
+
+const es = (key: string) => TRANSLATIONS.es[key] ?? key;
+const detailsText = (details: HostMessage[]) => details.map((detail) => hostText(detail, es)).join(' ');
 
 /**
  * The purge button used to subtract the megabytes it claimed to free from the
@@ -19,7 +24,7 @@ describe('summarizeRamPurge', () => {
     const afterHost = { usedMemMb: 13241, memPercentage: 20 };
 
     const summary = summarizeRamPurge({
-      purge: { freedMb: 4, details: ['Heap JS: 6 MB -> 6 MB (0 MB liberados).'] },
+      purge: { freedMb: 4, details: [{ text: 'Heap JS: 6 MB -> 6 MB (0 MB liberados).' }] },
       hostPurge: { success: false, measured: false, scope: null, freedMb: 0, message: HOST_NOT_MEASURED_MESSAGE },
       beforeHost,
       afterHost
@@ -47,7 +52,7 @@ describe('summarizeRamPurge', () => {
     expect(summary.freedMb).toBe(2);
     expect(summary.applied).toEqual(['purga de búferes JS (2 MB)']);
     expect(summary.failed).toEqual([]);
-    expect(summary.details.join(' ')).toContain('no se ejecuta ni se mide');
+    expect(detailsText(summary.details)).toContain('no se ejecuta ni se mide');
   });
 
   it('ignores megabytes a host result still claims, measured or not', () => {
@@ -61,7 +66,7 @@ describe('summarizeRamPurge', () => {
     expect(summary.freedMb).toBe(0);
     expect(summary.applied).toEqual(['purga de búferes JS (0 MB)']);
     expect(summary.applied.join(' ')).not.toContain('host');
-    expect(summary.details.join(' ')).toContain('900 MB -> 620 MB');
+    expect(detailsText(summary.details)).toContain('900 MB -> 620 MB');
   });
 
   it('surfaces the channel warnings when the IPC did not answer', () => {
@@ -79,7 +84,7 @@ describe('summarizeRamPurge', () => {
       afterHost: null
     });
 
-    const detail = summary.details.join(' ');
+    const detail = detailsText(summary.details);
     expect(summary.success).toBe(true);
     expect(summary.freedMb).toBe(1);
     expect(detail).toContain('no se ejecuta ni se mide');
@@ -131,14 +136,14 @@ describe('summarizeRamPurge', () => {
 
   it('keeps the JS purge details in the log and in the toast source', () => {
     const summary = summarizeRamPurge({
-      purge: { freedMb: 1, details: ['Cachés de almacenamiento web purgadas: 0 contenedores.'] },
+      purge: { freedMb: 1, details: [{ text: 'Cachés de almacenamiento web purgadas: 0 contenedores.' }] },
       hostPurge: { success: false, measured: false, freedMb: 0, message: HOST_NOT_MEASURED_MESSAGE },
       beforeHost: null,
       afterHost: { usedMemMb: 12000, memPercentage: 47 }
     });
 
-    expect(summary.details).toContain('Cachés de almacenamiento web purgadas: 0 contenedores.');
-    expect(summary.details.join(' ')).toContain('no se ejecuta ni se mide');
+    expect(detailsText(summary.details)).toContain('Cachés de almacenamiento web purgadas: 0 contenedores.');
+    expect(detailsText(summary.details)).toContain('no se ejecuta ni se mide');
     expect(summary.afterRamUsedGb).toBe(MB_TO_GB(12000));
   });
 });

@@ -29,10 +29,10 @@ const PROFILE_SCHEME_NAMES = {
 
 /** What each profile asks for, for messages when the scheme is missing. */
 export const PROFILE_SCHEME_LABEL = {
-  balanced: 'Equilibrado (Balanced)',
-  gaming: 'Alto rendimiento (High performance)',
-  performance: 'Máximo rendimiento (Ultimate Performance)',
-  eco: 'Ahorro de energía (Power saver)'
+  balanced: 'Balanced',
+  gaming: 'High performance',
+  performance: 'Ultimate Performance',
+  eco: 'Power saver'
 };
 
 /**

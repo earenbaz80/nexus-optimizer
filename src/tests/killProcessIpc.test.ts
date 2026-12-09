@@ -47,11 +47,15 @@ describe('system:kill-process IPC', () => {
   it('rejects lsass.exe before calling taskkill', async () => {
     const { handler, killProcess } = registerWith('lsass.exe');
 
-    const result = (await handler({}, 744)) as { success: boolean; message: string };
+    const result = (await handler({}, 744)) as {
+      success: boolean;
+      messageKey: string;
+      messageParams: { name: string };
+    };
 
     expect(result.success).toBe(false);
-    expect(result.message).toContain('lsass.exe');
-    expect(result.message).toContain('crítico');
+    expect(result.messageKey).toBe('hostCriticalProcess');
+    expect(result.messageParams.name).toBe('lsass.exe');
     expect(killProcess).not.toHaveBeenCalled();
     expect(mocks.executeKillProcess).not.toHaveBeenCalled();
   });
@@ -99,10 +103,15 @@ describe('system:kill-process IPC', () => {
     registerKillProcessIpc(ipcMain, { getProcessName: async () => null, killProcess });
     const handler = ipcMain.handlers.get('system:kill-process') as Handler;
 
-    const result = (await handler({}, 999999)) as { success: boolean; message: string };
+    const result = (await handler({}, 999999)) as {
+      success: boolean;
+      messageKey: string;
+      messageParams: { pid: number };
+    };
 
     expect(result.success).toBe(false);
-    expect(result.message).toContain('No existe');
+    expect(result.messageKey).toBe('hostNoProcess');
+    expect(result.messageParams.pid).toBe(999999);
     expect(killProcess).not.toHaveBeenCalled();
   });
 

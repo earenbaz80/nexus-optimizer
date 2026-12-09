@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   NO_READING,
-  UNAVAILABLE_TEXT,
+  unavailableText,
   formatMeasurement,
   isAvailable,
   mapMeasurement,
@@ -10,8 +10,8 @@ import {
 
 describe('measurement layer', () => {
   it('prints "no disponible" when there is no reading', () => {
-    expect(formatMeasurement(NO_READING, (value: number) => `${value} GB`)).toBe(UNAVAILABLE_TEXT);
-    expect(UNAVAILABLE_TEXT).toBe('no disponible');
+    expect(formatMeasurement(NO_READING, (value: number) => `${value} GB`)).toBe(unavailableText());
+    expect(unavailableText()).toBe('no disponible');
   });
 
   it('formats a measured value', () => {

@@ -11,11 +11,11 @@
  */
 
 /**
- * @typedef {{ success: boolean, measured: false, scope: null, freedMb: 0, message: string }} HostPurgeResult
+ * @typedef {{ success: boolean, measured: false, scope: null, freedMb: 0, messageKey: string }} HostPurgeResult
  */
 
-export const HOST_PURGE_NOT_MEASURED_MESSAGE =
-  'La purga del working set no se ejecuta ni se mide: recortar el working set no devuelve RAM al host y la app vuelve a paginar la misma memoria. La purga de búferes JS y cachés es la única acción medida.';
+/** The host does not translate: the renderer turns this key into text. */
+export const HOST_PURGE_NOT_MEASURED_KEY = 'hostPurgeNotMeasured';
 
 /**
  * Builds the result the IPC handler returns: nothing ran, so nothing is claimed.
@@ -28,6 +28,6 @@ export function buildHostPurgeResult() {
     measured: false,
     scope: null,
     freedMb: 0,
-    message: HOST_PURGE_NOT_MEASURED_MESSAGE
+    messageKey: HOST_PURGE_NOT_MEASURED_KEY
   };
 }

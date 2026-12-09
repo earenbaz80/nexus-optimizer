@@ -3,6 +3,7 @@ import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
+import { responseText } from '../../shared/hostMessages';
 
 interface WinService {
   Name: string;
@@ -38,7 +39,7 @@ export const ServiceManager: React.FC = () => {
         body: JSON.stringify({ name, startupType: type }),
       });
       const data = await res.json();
-      showToast(data.message || t('svcUpdated'));
+      showToast(responseText(data, t, t('svcUpdated')));
       setServices((prev) =>
         prev.map((s) => (s.Name === name ? { ...s, StartType: type } : s))
       );

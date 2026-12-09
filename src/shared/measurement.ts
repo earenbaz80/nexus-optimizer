@@ -6,10 +6,14 @@
  * cases in the type makes it impossible to print a default as if it were a
  * measurement.
  */
+import { translateStored } from '../i18n/translations';
 
 export type Measurement<T> = { available: true; value: T } | { available: false };
 
-export const UNAVAILABLE_TEXT = 'no disponible';
+/** Label for a value the app could not read, in the active language. */
+export function unavailableText(): string {
+  return translateStored('measurementUnavailable');
+}
 
 export const NO_READING: Measurement<never> = { available: false };
 
@@ -28,7 +32,7 @@ export function mapMeasurement<T, U>(reading: Measurement<T>, map: (value: T) =>
 export function formatMeasurement<T>(
   reading: Measurement<T>,
   format: (value: T) => string,
-  fallback: string = UNAVAILABLE_TEXT
+  fallback: string = unavailableText()
 ): string {
   return isAvailable(reading) ? format(reading.value) : fallback;
 }

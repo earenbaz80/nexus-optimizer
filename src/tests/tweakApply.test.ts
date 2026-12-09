@@ -66,7 +66,16 @@ async function applyTweak(tweakId: string, action: 'apply' | 'undo' = 'apply') {
     headers: { 'content-type': 'application/json', origin: base, cookie: COOKIE },
     body: JSON.stringify({ tweakId, action }),
   });
-  return { status: res.status, body: (await res.json()) as { success: boolean; message: string; applied: string[]; failed: string[] } };
+  return {
+    status: res.status,
+    body: (await res.json()) as {
+      success: boolean;
+      messageKey?: string;
+      messageParams?: Record<string, string | number>;
+      appliedKeys: Array<{ key?: string; params?: Record<string, string | number>; text?: string }>;
+      failedKeys: Array<{ key?: string; params?: Record<string, string | number>; text?: string; error: string }>;
+    },
+  };
 }
 
 describe('/api/system/tweaks/apply', () => {
@@ -80,8 +89,9 @@ describe('/api/system/tweaks/apply', () => {
 
     expect(status).toBe(200);
     expect(body.success).toBe(true);
-    expect(body.failed).toEqual([]);
-    expect(body.applied.length).toBeGreaterThan(0);
+    expect(body.messageKey).toBe('hostTweakApplied');
+    expect(body.failedKeys).toEqual([]);
+    expect(body.appliedKeys.length).toBeGreaterThan(0);
   });
 
   it('responde success:false cuando falla un servicio, y lo nombra', async () => {
@@ -91,12 +101,12 @@ describe('/api/system/tweaks/apply', () => {
 
     expect(status).toBe(200);
     expect(body.success).toBe(false);
-    expect(body.failed).toHaveLength(1);
-    expect(body.failed[0]).toContain('servicio');
-    expect(body.failed[0]).toContain(control.failMessage);
+    expect(body.failedKeys).toHaveLength(1);
+    expect(body.failedKeys[0].key).toBe('hostServiceStep');
+    expect(body.failedKeys[0].error).toContain(control.failMessage);
     // El registro sí se aplicó: no se miente en ninguna dirección.
-    expect(body.applied.some((step) => step.startsWith('registro'))).toBe(true);
-    expect(body.message).toContain('con errores');
+    expect(body.appliedKeys.some((step) => step.key === 'hostRegistrySet')).toBe(true);
+    expect(body.messageKey).toBe('hostTweakFailed');
   });
 
   it('responde success:false cuando falla un script', async () => {
@@ -107,7 +117,7 @@ describe('/api/system/tweaks/apply', () => {
     const { body } = await applyTweak(SCRIPT_TWEAK!.id);
 
     expect(body.success).toBe(false);
-    expect(body.failed.join(' ')).toContain('script');
+    expect(body.failedKeys.map((step) => step.key).join(' ')).toContain('hostScriptStep');
     control.failMessage = 'El servicio especificado no existe.';
   });
 
@@ -120,7 +130,7 @@ describe('/api/system/tweaks/apply', () => {
     const { body } = await applyTweak(REGISTRY_TWEAK!.id);
 
     expect(body.success).toBe(false);
-    expect(body.failed.join(' ')).toContain('registro');
+    expect(body.failedKeys.map((step) => step.key).join(' ')).toContain('hostRegistrySet');
     control.failMessage = 'El servicio especificado no existe.';
   });
 });
