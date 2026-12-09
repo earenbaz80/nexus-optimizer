@@ -4,7 +4,7 @@ import { useModalA11y } from '../../hooks/useModalA11y';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { DosProgressBar } from '../common/DosProgressBar';
 import { Flame, Zap, Cpu, RefreshCw, X, Award, Play, Download } from 'lucide-react';
-import { downloadBenchmarkReport } from '../../utils/reportExporter';
+import { downloadBenchmarkReport, reportTexts } from '../../utils/reportExporter';
 import { readCpuIdentity } from '../../shared/cpuReading';
 
 interface HardwareBenchmarkModalProps {
@@ -395,7 +395,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
                       cpuIpcScore,
                       ramSpeedMb,
                       report: realReport
-                    });
+                    }, reportTexts(t));
                   }}
                   disabled={
                     totalScore === null ||

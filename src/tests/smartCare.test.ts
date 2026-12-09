@@ -4,6 +4,7 @@ import {
   summarizeScan,
   summarizeOptimization
 } from '../shared/smartCare';
+import type { ScanTexts } from '../shared/smartCare';
 
 /**
  * The dashboard used to report a scan that never ran and an optimization whose
@@ -25,6 +26,30 @@ const EMPTY_STORAGE = {
 
 const HOST = { distro: 'Windows 11', arch: 'x64', usedMemMb: 8192, memPercentage: 52 };
 
+/** The texts the app passes in Spanish; the module has no default of its own. */
+const TEXTS: ScanTexts = {
+  junkName: 'Búferes de Memoria y Almacenamiento Web',
+  junkDesc: 'Caché persistente (CacheStorage), búferes de renderizado y registros temporales reales.',
+  junkCache: 'Archivos en CacheStorage: {count} elementos ({mb} MB)',
+  junkLocal: 'Claves en LocalStorage: {count} registros',
+  junkResource: 'Recursos en búfer de red: {count} solicitudes',
+  junkSession: 'Variables de sesión: {count} entradas',
+  junkUnreadable: 'No se pudo leer el almacenamiento web: no se reporta basura recuperable.',
+  kernelName: 'Parámetros del Sistema y Configuración del Kernel',
+  kernelDesc: 'Alineación de memoria virtual, descriptores de archivos del host y aceleración gráfica por hardware.',
+  kernelHost: 'Kernel / SO Host: {value}',
+  hostDown: 'Host sin respuesta',
+  gpu: 'Aceleración por GPU: {value}',
+  notDetected: 'No detectada',
+  arch: 'Arquitectura: {value}',
+  networkName: 'Latencia de Red y Conectividad TCP/IP',
+  networkDesc: 'Inspección de latencia de paquetes RTT hacia la pila de red del sistema host.',
+  networkUnreadable: 'No se pudo medir la latencia de red: sin dato de RTT.',
+  rtt: 'Latencia RTT Real: {ms} ms',
+  link: 'Enlace detectado: {value}',
+  connection: 'Conexión: {value}'
+};
+
 describe('buildScanCategories', () => {
   it('uses the measured storage counts and bytes, not placeholders', () => {
     const [junk] = buildScanCategories({
@@ -40,7 +65,7 @@ describe('buildScanCategories', () => {
       host: HOST,
       pingMs: 40,
       report: null
-    });
+    }, TEXTS);
 
     expect(junk.id).toBe('junk_files');
     expect(junk.count).toBe(5);
@@ -49,34 +74,34 @@ describe('buildScanCategories', () => {
   });
 
   it('reports zero when the audit measured nothing, never a 12 MB placeholder', () => {
-    const [junk] = buildScanCategories({ audit: EMPTY_STORAGE, host: HOST, pingMs: 40 });
+    const [junk] = buildScanCategories({ audit: EMPTY_STORAGE, host: HOST, pingMs: 40 }, TEXTS);
     expect(junk.count).toBe(0);
     expect(junk.sizeMb).toBe(0);
     expect(junk.severity).toBe('low');
   });
 
   it('does not invent a storage reading when the audit failed', () => {
-    const [junk] = buildScanCategories({ audit: null, host: HOST, pingMs: 40 });
+    const [junk] = buildScanCategories({ audit: null, host: HOST, pingMs: 40 }, TEXTS);
     expect(junk.count).toBe(0);
     expect(junk.sizeMb).toBe(0);
     expect(junk.details.join(' ')).toMatch(/No se pudo leer/);
   });
 
   it('only counts a network issue when the latency was measured and is high', () => {
-    const fast = buildScanCategories({ audit: null, host: HOST, pingMs: 40 }).find((c) => c.id === 'network_optim')!;
+    const fast = buildScanCategories({ audit: null, host: HOST, pingMs: 40 }, TEXTS).find((c) => c.id === 'network_optim')!;
     expect(fast.count).toBe(0);
     expect(fast.details.join(' ')).toContain('40 ms');
 
-    const slow = buildScanCategories({ audit: null, host: HOST, pingMs: 240 }).find((c) => c.id === 'network_optim')!;
+    const slow = buildScanCategories({ audit: null, host: HOST, pingMs: 240 }, TEXTS).find((c) => c.id === 'network_optim')!;
     expect(slow.count).toBe(1);
 
-    const unknown = buildScanCategories({ audit: null, host: HOST, pingMs: null }).find((c) => c.id === 'network_optim')!;
+    const unknown = buildScanCategories({ audit: null, host: HOST, pingMs: null }, TEXTS).find((c) => c.id === 'network_optim')!;
     expect(unknown.count).toBe(0);
     expect(unknown.details.join(' ')).toMatch(/No se pudo medir/);
   });
 
   it('does not fabricate kernel issues', () => {
-    const kernel = buildScanCategories({ audit: EMPTY_STORAGE, host: HOST, pingMs: 40 }).find(
+    const kernel = buildScanCategories({ audit: EMPTY_STORAGE, host: HOST, pingMs: 40 }, TEXTS).find(
       (c) => c.id === 'registry_issues'
     )!;
     expect(kernel.count).toBe(0);
@@ -84,7 +109,7 @@ describe('buildScanCategories', () => {
   });
 
   it('returns no categories when no probe returned anything', () => {
-    expect(buildScanCategories({ audit: null, host: null, pingMs: null })).toEqual([]);
+    expect(buildScanCategories({ audit: null, host: null, pingMs: null }, TEXTS)).toEqual([]);
   });
 });
 

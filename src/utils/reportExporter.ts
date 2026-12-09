@@ -12,6 +12,7 @@ import { FullSystemReport } from './hardwareDetector';
 import { formatHealthCoverage, readHealthScore } from '../shared/healthReading';
 import { UNAVAILABLE_TEXT, isAvailable } from '../shared/measurement';
 import { readTotalRam } from '../shared/ramReading';
+import { translateStored } from '../i18n/translations';
 
 export interface AuditReportData {
   healthScore: number;
@@ -27,20 +28,189 @@ export interface AuditReportData {
   hostInfo?: any;
 }
 
-/** Texts the report prints for missing readings and coverage. */
+/** Texts the report prints; the caller passes them in the active language. */
 export interface ReportText {
   unavailable: string;
   coverageOne: string;
   coverageMany: string;
   browserSource: string;
+  dateLocale: string;
+  labelDate: string;
+  labelHealth: string;
+  labelRecovered: string;
+  labelFixed: string;
+  labelLastCheck: string;
+  sectionHardware: string;
+  hwCpu: string;
+  hwCores: string;
+  hwArch: string;
+  hwIpc: string;
+  hwGpu: string;
+  hwGpuVendor: string;
+  hwWebgl: string;
+  hwRam: string;
+  hwHeap: string;
+  hwScreen: string;
+  hwGamut: string;
+  hwConnection: string;
+  hwAudio: string;
+  sectionSoftware: string;
+  swOs: string;
+  swBrowser: string;
+  swEngine: string;
+  swTimezone: string;
+  swLanguage: string;
+  swUserAgent: string;
+  sectionSources: string;
+  sectionProvenance: string;
+  provHost: string;
+  provBrowser: string;
+  available: string;
+  notAvailable: string;
+  disclaimer: string;
+  healthOptimal: string;
+  healthAttention: string;
+  unitCoreOne: string;
+  unitCoreMany: string;
+  unitSpeakerOne: string;
+  unitSpeakerMany: string;
+  unitMicOne: string;
+  unitMicMany: string;
+  gamutP3: string;
+  gamutSrgb: string;
+  bits64: string;
+  bits32: string;
+  maxTexture: string;
+  audioFreq: string;
+  audioLatency: string;
+  srcCpu: string;
+  srcRam: string;
+  srcGpu: string;
+  srcScreen: string;
+  srcGamut: string;
+  srcAudio: string;
+  srcHealth: string;
+  srcBrowserConcurrency: string;
+  srcBrowserWebgl: string;
+  srcBrowserScreen: string;
+  srcBrowserMatchMedia: string;
+  srcBrowserAudio: string;
+  srcNotRead: string;
+  srcHostCoverage: string;
+  bmScore: string;
+  bmTier: string;
+  bmPerfSection: string;
+  bmGpu: string;
+  bmCpu: string;
+  bmRamSpeed: string;
+  bmPoints: string;
+  bmFloat: string;
+  bmMemCopy: string;
+  bmHwSection: string;
+  bmCores: string;
+  bmArch: string;
+  bmGpuModel: string;
+  bmWebgl: string;
+  bmRamBrowser: string;
+  bmScreen: string;
+  bmConclusion: string;
+  bmGreat: string;
+  bmAdvice: string;
 }
 
-export const SPANISH_REPORT_TEXT: ReportText = {
-  unavailable: UNAVAILABLE_TEXT,
-  coverageOne: '1 lectura',
-  coverageMany: '{count} lecturas',
-  browserSource: '(navegador)'
-};
+/** Resolves the report texts for a translator from the system context. */
+export function reportTexts(t: (key: string) => string): ReportText {
+  return {
+    unavailable: t('measurementUnavailable'),
+    coverageOne: t('rptCoverageOne'),
+    coverageMany: t('rptCoverageMany'),
+    browserSource: t('rptBrowserSource'),
+    dateLocale: t('rptDateLocale'),
+    labelDate: t('rptLabelDate'),
+    labelHealth: t('rptLabelHealth'),
+    labelRecovered: t('rptLabelRecovered'),
+    labelFixed: t('rptLabelFixed'),
+    labelLastCheck: t('rptLabelLastCheck'),
+    sectionHardware: t('rptSectionHardware'),
+    hwCpu: t('rptHwCpu'),
+    hwCores: t('rptHwCores'),
+    hwArch: t('rptHwArch'),
+    hwIpc: t('rptHwIpc'),
+    hwGpu: t('rptHwGpu'),
+    hwGpuVendor: t('rptHwGpuVendor'),
+    hwWebgl: t('rptHwWebgl'),
+    hwRam: t('rptHwRam'),
+    hwHeap: t('rptHwHeap'),
+    hwScreen: t('rptHwScreen'),
+    hwGamut: t('rptHwGamut'),
+    hwConnection: t('rptHwConnection'),
+    hwAudio: t('rptHwAudio'),
+    sectionSoftware: t('rptSectionSoftware'),
+    swOs: t('rptSwOs'),
+    swBrowser: t('rptSwBrowser'),
+    swEngine: t('rptSwEngine'),
+    swTimezone: t('rptSwTimezone'),
+    swLanguage: t('rptSwLanguage'),
+    swUserAgent: t('rptSwUserAgent'),
+    sectionSources: t('rptSectionSources'),
+    sectionProvenance: t('rptSectionProvenance'),
+    provHost: t('rptProvHost'),
+    provBrowser: t('rptProvBrowser'),
+    available: t('rptAvailable'),
+    notAvailable: t('rptNotAvailable'),
+    disclaimer: t('rptDisclaimer'),
+    healthOptimal: t('rptHealthOptimal'),
+    healthAttention: t('rptHealthAttention'),
+    unitCoreOne: t('rptUnitCoreOne'),
+    unitCoreMany: t('rptUnitCoreMany'),
+    unitSpeakerOne: t('rptUnitSpeakerOne'),
+    unitSpeakerMany: t('rptUnitSpeakerMany'),
+    unitMicOne: t('rptUnitMicOne'),
+    unitMicMany: t('rptUnitMicMany'),
+    gamutP3: t('rptGamutP3'),
+    gamutSrgb: t('rptGamutSrgb'),
+    bits64: t('rptBits64'),
+    bits32: t('rptBits32'),
+    maxTexture: t('rptMaxTexture'),
+    audioFreq: t('rptAudioFreq'),
+    audioLatency: t('rptAudioLatency'),
+    srcCpu: t('rptSrcCpu'),
+    srcRam: t('rptSrcRam'),
+    srcGpu: t('rptSrcGpu'),
+    srcScreen: t('rptSrcScreen'),
+    srcGamut: t('rptSrcGamut'),
+    srcAudio: t('rptSrcAudio'),
+    srcHealth: t('rptSrcHealth'),
+    srcBrowserConcurrency: t('rptSrcBrowserConcurrency'),
+    srcBrowserWebgl: t('rptSrcBrowserWebgl'),
+    srcBrowserScreen: t('rptSrcBrowserScreen'),
+    srcBrowserMatchMedia: t('rptSrcBrowserMatchMedia'),
+    srcBrowserAudio: t('rptSrcBrowserAudio'),
+    srcNotRead: t('rptSrcNotRead'),
+    srcHostCoverage: t('rptSrcHostCoverage'),
+    bmScore: t('rptBmScore'),
+    bmTier: t('rptBmTier'),
+    bmPerfSection: t('rptBmPerfSection'),
+    bmGpu: t('rptBmGpu'),
+    bmCpu: t('rptBmCpu'),
+    bmRamSpeed: t('rptBmRamSpeed'),
+    bmPoints: t('rptBmPoints'),
+    bmFloat: t('rptBmFloat'),
+    bmMemCopy: t('rptBmMemCopy'),
+    bmHwSection: t('rptBmHwSection'),
+    bmCores: t('rptBmCores'),
+    bmArch: t('rptBmArch'),
+    bmGpuModel: t('rptBmGpuModel'),
+    bmWebgl: t('rptBmWebgl'),
+    bmRamBrowser: t('rptBmRamBrowser'),
+    bmScreen: t('rptBmScreen'),
+    bmConclusion: t('rptBmConclusion'),
+    bmGreat: t('rptBmGreat'),
+    bmAdvice: t('rptBmAdvice')
+  };
+}
+
+
 
 /** Strings the detector uses when it could not read the real value. */
 const DETECTOR_PLACEHOLDERS = new Set(['Generic Graphics Adapter', 'Standard WebGL Rasterizer']);
@@ -82,7 +252,7 @@ function readHealth(data: AuditReportData, text: ReportText): string {
     one: text.coverageOne,
     many: text.coverageMany
   });
-  return `${score}% [${score > 80 ? 'ÓPTIMO' : 'REQUIERE ATENCIÓN'}] · ${coverage}`;
+  return `${score}% [${score > 80 ? text.healthOptimal : text.healthAttention}] · ${coverage}`;
 }
 
 function readRam(data: AuditReportData, text: ReportText): string {
@@ -138,7 +308,7 @@ function readSources(data: AuditReportData, text: ReportText): string {
 
   const cpu = host?.cpuDetails?.modelName || host?.cpuModel
     ? 'host (Win32_Processor)'
-    : hw?.cpuCoresDetected === true ? 'navegador (hardwareConcurrency)' : text.unavailable;
+    : hw?.cpuCoresDetected === true ? text.srcBrowserConcurrency : text.unavailable;
 
   const ramSource = !isAvailable(ram)
     ? text.unavailable
@@ -146,35 +316,41 @@ function readSources(data: AuditReportData, text: ReportText): string {
 
   const gpu = host?.gpuDetails?.name
     ? 'host (Win32_VideoController)'
-    : hw?.gpuDetected === true ? 'navegador (WebGL)' : text.unavailable;
+    : hw?.gpuDetected === true ? text.srcBrowserWebgl : text.unavailable;
 
   const healthSource = isAvailable(health)
-    ? `host · ${formatHealthCoverage(health.value.sampleCount, { one: text.coverageOne, many: text.coverageMany })}`
+    ? text.srcHostCoverage.replace(
+        '{coverage}',
+        formatHealthCoverage(health.value.sampleCount, { one: text.coverageOne, many: text.coverageMany })
+      )
     : text.unavailable;
 
+  const line = (label: string, value: string) => `${label.padEnd(12)}: ${value}`;
+
   return [
-    `CPU         : ${cpu}`,
-    `Memoria RAM : ${ramSource}`,
-    `GPU         : ${gpu}`,
-    `Pantalla    : ${hw?.screenDetected === true ? 'navegador (screen)' : text.unavailable}`,
-    `Gama color  : ${hw?.colorGamutDetected === true ? 'navegador (matchMedia)' : text.unavailable}`,
-    `Audio       : ${hw?.audioSampleRate != null ? 'navegador (AudioContext)' : 'no leído (bajo demanda)'}`,
-    `Salud       : ${healthSource}`
+    line(text.srcCpu, cpu),
+    line(text.srcRam, ramSource),
+    line(text.srcGpu, gpu),
+    line(text.srcScreen, hw?.screenDetected === true ? text.srcBrowserScreen : text.unavailable),
+    line(text.srcGamut, hw?.colorGamutDetected === true ? text.srcBrowserMatchMedia : text.unavailable),
+    line(text.srcAudio, hw?.audioSampleRate != null ? text.srcBrowserAudio : text.srcNotRead),
+    line(text.srcHealth, healthSource)
   ].join('\n');
 }
 
 export function generateAsciiReport(
   data: AuditReportData,
-  reportText: Partial<ReportText> = {}
+  text: ReportText = reportTexts(translateStored)
 ): string {
-  const text: ReportText = { ...SPANISH_REPORT_TEXT, ...reportText };
-  const dateStr = new Date().toLocaleString('es-ES');
+  const dateStr = new Date().toLocaleString(text.dateLocale);
   const hw = data.report?.hardware;
   const sw = data.report?.software;
   const host = data.hostInfo;
 
   const cpu = readText(host?.cpuDetails?.modelName || host?.cpuModel, text);
-  const cpuCores = hw && hw.cpuCoresDetected === true ? readNumber(hw.cpuCores, 'núcleos', text) : text.unavailable;
+  const cpuCores = hw && hw.cpuCoresDetected === true
+    ? readNumber(hw.cpuCores, hw.cpuCores === 1 ? text.unitCoreOne : text.unitCoreMany, text)
+    : text.unavailable;
   const cpuArch = hw && hw.cpuArchitectureDetected === true ? readText(hw.cpuArchitecture, text) : text.unavailable;
   const cpuIpc = readNumber(hw?.cpuBenchmarkIpcScore, 'FLOPS/ms', text);
   const gpu = readText(host?.gpuDetails?.name || hw?.gpuRenderer, text);
@@ -183,7 +359,9 @@ export function generateAsciiReport(
     ? joinParts(
         [
           readText(hw.webglVersion, text) === text.unavailable ? null : hw.webglVersion,
-          typeof hw.maxTextureSize === 'number' ? `(Textura Máx: ${hw.maxTextureSize}px)` : null
+          typeof hw.maxTextureSize === 'number'
+            ? text.maxTexture.replace('{px}', String(hw.maxTextureSize))
+            : null
         ],
         text
       )
@@ -196,14 +374,14 @@ export function generateAsciiReport(
   const screen = readScreen(hw, text);
   // Without matchMedia there is no gamut reading: "sRGB (sin P3)" would be a guess.
   const gamut = hw && hw.colorGamutDetected === true
-    ? (hw.colorGamutP3 ? 'P3 Wide / HDR' : 'sRGB (sin P3)')
+    ? (hw.colorGamutP3 ? text.gamutP3 : text.gamutSrgb)
     : text.unavailable;
   const connection = readConnection(hw, text);
   const deviceCounts = hw
     ? joinParts(
         [
-          readCount(hw.speakersCount, 'salida', 'salidas'),
-          readCount(hw.microphonesCount, 'entrada', 'entradas')
+          readCount(hw.speakersCount, text.unitSpeakerOne, text.unitSpeakerMany),
+          readCount(hw.microphonesCount, text.unitMicOne, text.unitMicMany)
         ],
         text,
         ','
@@ -213,8 +391,12 @@ export function generateAsciiReport(
     ? joinParts(
         [
           deviceCounts,
-          typeof hw.audioSampleRate === 'number' ? `Frecuencia: ${hw.audioSampleRate} Hz` : null,
-          typeof hw.audioOutputLatencyMs === 'number' ? `Latencia: ${hw.audioOutputLatencyMs} ms` : null
+          typeof hw.audioSampleRate === 'number'
+            ? text.audioFreq.replace('{hz}', String(hw.audioSampleRate))
+            : null,
+          typeof hw.audioOutputLatencyMs === 'number'
+            ? text.audioLatency.replace('{ms}', String(hw.audioOutputLatencyMs))
+            : null
         ],
         text,
         ', '
@@ -226,7 +408,7 @@ export function generateAsciiReport(
   const os = sw
     ? joinParts([osName === text.unavailable ? null : osName, osVersion === text.unavailable ? null : osVersion], text)
     : text.unavailable;
-  const bits = sw ? (sw.is64Bit ? '64-Bit (x64)' : '32-Bit (x86)') : text.unavailable;
+  const bits = sw ? (sw.is64Bit ? text.bits64 : text.bits32) : text.unavailable;
   const browserName = readText(sw?.browserName, text);
   const browserVersion = readText(sw?.browserVersion, text);
   const browser = sw
@@ -239,61 +421,65 @@ export function generateAsciiReport(
       )
     : text.unavailable;
 
+  const row = (label: string, value: string) => `* ${label.padEnd(19)}: ${value}`;
+  const reading = (label: string, value: string) => `${label.padEnd(20)}: ${value}`;
+  const prov = (label: string, value: string) => `${label.padEnd(23)}: ${value}`;
+
   return `
 ===============================================================================
                NEXUS OPTIMIZER SYSTEM CARE & HARDWARE AUDIT REPORT
 ===============================================================================
-Fecha de Generación : ${dateStr}
-Estado de Salud     : ${readHealth(data, text)}
-Espacio Recuperado  : ${(data.totalSpaceFreedMb / 1024).toFixed(2)} GB
-Claves Corregidas   : ${data.totalIssuesRepaired}
-Último Chequeo      : ${data.lastOptimizationDate}
+${reading(text.labelDate, dateStr)}
+${reading(text.labelHealth, readHealth(data, text))}
+${reading(text.labelRecovered, `${(data.totalSpaceFreedMb / 1024).toFixed(2)} GB`)}
+${reading(text.labelFixed, String(data.totalIssuesRepaired))}
+${reading(text.labelLastCheck, data.lastOptimizationDate)}
 
 -------------------------------------------------------------------------------
-[1] ESPECIFICACIONES DE HARDWARE (LECTURAS REALES)
+${text.sectionHardware}
 -------------------------------------------------------------------------------
-* Procesador (CPU)   : ${cpu}
-* Núcleos CPU        : ${cpuCores}
-* Arquitectura       : ${cpuArch}
-* Rendimiento IPC    : ${cpuIpc}
-* Procesador Gráfico : ${gpu}
-* Proveedor GPU      : ${gpuVendor}
-* Soporte WebGL      : ${webgl}
-* Memoria RAM Física : ${ram}
-* Heap JS Usado      : ${heap}
-* Pantalla y Hz      : ${screen}
-* Gama de Color      : ${gamut}
-* Tipo de Conexión   : ${connection}
-* Periféricos Audio  : ${audio}
+${row(text.hwCpu, cpu)}
+${row(text.hwCores, cpuCores)}
+${row(text.hwArch, cpuArch)}
+${row(text.hwIpc, cpuIpc)}
+${row(text.hwGpu, gpu)}
+${row(text.hwGpuVendor, gpuVendor)}
+${row(text.hwWebgl, webgl)}
+${row(text.hwRam, ram)}
+${row(text.hwHeap, heap)}
+${row(text.hwScreen, screen)}
+${row(text.hwGamut, gamut)}
+${row(text.hwConnection, connection)}
+${row(text.hwAudio, audio)}
 
 -------------------------------------------------------------------------------
-[2] ENTORNO DE SOFTWARE Y SISTEMA OPERATIVO
+${text.sectionSoftware}
 -------------------------------------------------------------------------------
-* Sistema Operativo  : ${os}
-* Arquitectura       : ${bits}
-* Navegador Web      : ${browser}
-* Motor de Render    : ${readText(sw?.engineName, text)}
-* Zona Horaria       : ${readText(sw?.timezone, text)}
-* Idioma Principal   : ${readText(sw?.primaryLanguage, text)}
-* Cadena UserAgent   : ${readText(sw?.userAgent, text)}
+${row(text.swOs, os)}
+${row(text.hwArch, bits)}
+${row(text.swBrowser, browser)}
+${row(text.swEngine, readText(sw?.engineName, text))}
+${row(text.swTimezone, readText(sw?.timezone, text))}
+${row(text.swLanguage, readText(sw?.primaryLanguage, text))}
+${row(text.swUserAgent, readText(sw?.userAgent, text))}
 
 -------------------------------------------------------------------------------
-[3] FUENTES DE LECTURA
+${text.sectionSources}
 -------------------------------------------------------------------------------
 ${readSources(data, text)}
 
 -------------------------------------------------------------------------------
-[4] PROCEDENCIA DE LOS DATOS
+${text.sectionProvenance}
 -------------------------------------------------------------------------------
-Lecturas del host      : ${host ? 'disponibles' : 'no disponibles'}
-Lecturas del navegador : ${data.report ? 'disponibles' : 'no disponibles'}
-Este informe no certifica ni valida el sistema: los campos sin lectura se muestran como "${text.unavailable}".
+${prov(text.provHost, host ? text.available : text.notAvailable)}
+${prov(text.provBrowser, data.report ? text.available : text.notAvailable)}
+${text.disclaimer.replace('{value}', text.unavailable)}
 ===============================================================================
 `;
 }
 
-export function downloadAsciiReport(data: AuditReportData, reportText: Partial<ReportText> = {}) {
-  const content = generateAsciiReport(data, reportText);
+export function downloadAsciiReport(data: AuditReportData, text: ReportText = reportTexts(translateStored)) {
+  const content = generateAsciiReport(data, text);
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -315,49 +501,52 @@ export interface BenchmarkReportData {
   report: FullSystemReport | null;
 }
 
-export function generateBenchmarkReport(params: BenchmarkReportData): string {
-  const dateStr = new Date().toLocaleString('es-ES');
+export function generateBenchmarkReport(
+  params: BenchmarkReportData,
+  text: ReportText = reportTexts(translateStored)
+): string {
+  const dateStr = new Date().toLocaleString(text.dateLocale);
   const hw = params.report?.hardware;
+  const reading = (label: string, value: string) => `${label.padEnd(24)}: ${value}`;
+  const row = (label: string, value: string) => `* ${label.padEnd(19)}: ${value}`;
 
   const content = `
 ===============================================================================
                NEXUS OPTIMIZER BENCHMARK & HARDWARE PERFORMANCE AUDIT
 ===============================================================================
-Fecha de Generación : ${dateStr}
-NexusScore Global      : ${params.totalScore} PTS
-Categoría / Tier       : ${params.tierLabel}
+${reading(text.labelDate, dateStr)}
+${reading(text.bmScore, `${params.totalScore} PTS`)}
+${reading(text.bmTier, params.tierLabel)}
 
 -------------------------------------------------------------------------------
-[1] RESULTADOS DE RENDIMIENTO SINTÉTICO EN TIEMPO REAL
+${text.bmPerfSection}
 -------------------------------------------------------------------------------
-* Gráficos WebGL 3D   : ${params.gpuFps} FPS (${params.gpuScore} puntos de render)
-* Procesador MultiCore : ${params.cpuIpcScore} FLOPS/ms (Cálculo coma flotante)
-* Velocidad Memoria RAM: ${params.ramSpeedMb} MB/s (copia en memoria: lectura + escritura)
+${row(text.bmGpu, `${params.gpuFps} FPS ${text.bmPoints.replace('{points}', String(params.gpuScore))}`)}
+${row(text.bmCpu, `${params.cpuIpcScore} FLOPS/ms ${text.bmFloat}`)}
+${row(text.bmRamSpeed, `${params.ramSpeedMb} MB/s ${text.bmMemCopy}`)}
 
 -------------------------------------------------------------------------------
-[2] CONFIGURACIÓN DE HARDWARE DETECTADA
+${text.bmHwSection}
 -------------------------------------------------------------------------------
-* CPU Núcleos Físicos : ${hw && hw.cpuCoresDetected === true && typeof hw.cpuCores === 'number' ? hw.cpuCores : UNAVAILABLE_TEXT}
-* Arquitectura CPU     : ${hw && hw.cpuArchitectureDetected === true ? readText(hw.cpuArchitecture, SPANISH_REPORT_TEXT) : UNAVAILABLE_TEXT}
-* GPU Modelo / Shaders : ${readText(hw?.gpuRenderer, SPANISH_REPORT_TEXT)}
-* Versión WebGL        : ${readText(hw?.webglVersion, SPANISH_REPORT_TEXT)}
-* RAM informada por el navegador : ${readNumber(hw?.deviceMemoryGb, 'GB', SPANISH_REPORT_TEXT)}
-* Pantalla Resol. y Hz : ${readScreen(hw, SPANISH_REPORT_TEXT)}
+${row(text.bmCores, hw && hw.cpuCoresDetected === true && typeof hw.cpuCores === 'number' ? String(hw.cpuCores) : text.unavailable)}
+${row(text.bmArch, hw && hw.cpuArchitectureDetected === true ? readText(hw.cpuArchitecture, text) : text.unavailable)}
+${row(text.bmGpuModel, readText(hw?.gpuRenderer, text))}
+${row(text.bmWebgl, readText(hw?.webglVersion, text))}
+${row(text.bmRamBrowser, readNumber(hw?.deviceMemoryGb, 'GB', text))}
+${row(text.bmScreen, readScreen(hw, text))}
 
 -------------------------------------------------------------------------------
-[3] CONCLUSIÓN Y RECOMENDACIÓN TÉCNICA
+${text.bmConclusion}
 -------------------------------------------------------------------------------
-${params.totalScore > 8000
-    ? 'El hardware se encuentra en estado excepcional para tareas pesadas de renderizado y videojuegos.'
-    : 'Se recomienda purgar memoria en espera y optimizar servicios de inicio para maximizar la fluidez.'}
+${params.totalScore > 8000 ? text.bmGreat : text.bmAdvice}
 ===============================================================================
 `;
 
   return content;
 }
 
-export function downloadBenchmarkReport(params: BenchmarkReportData) {
-  const content = generateBenchmarkReport(params);
+export function downloadBenchmarkReport(params: BenchmarkReportData, text: ReportText = reportTexts(translateStored)) {
+  const content = generateBenchmarkReport(params, text);
 
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);

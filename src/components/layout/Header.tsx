@@ -32,7 +32,7 @@ import { HardwareBenchmarkModal } from '../benchmark/HardwareBenchmarkModal';
 import { NetworkSpeedModal } from '../network/NetworkSpeedModal';
 import { PrivacySecurityModal } from '../security/PrivacySecurityModal';
 import { PowerBatteryModal } from '../power/PowerBatteryModal';
-import { downloadAsciiReport } from '../../utils/reportExporter';
+import { downloadAsciiReport, reportTexts } from '../../utils/reportExporter';
 
 /** Replaces `{name}` markers in a translated text. */
 const fillText = (text: string, vars: Record<string, string>) =>
@@ -303,12 +303,7 @@ export const Header: React.FC<HeaderProps> = () => {
                 lastOptimizationDate,
                 report: realReport,
                 hostInfo
-              }, {
-                unavailable: t('measurementUnavailable'),
-                coverageOne: t('healthCoverageOne'),
-                coverageMany: t('healthCoverageMany'),
-                browserSource: t('ramSourceBrowser')
-              })}
+              }, reportTexts(t))}
               className="w-8 h-8 bg-[var(--chrome)] text-emerald-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_export_report_btn')}
               aria-label={t('hdrAriaExport')}

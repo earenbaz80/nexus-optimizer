@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { useModalA11y } from '../../hooks/useModalA11y';
-import { downloadAsciiReport } from '../../utils/reportExporter';
+import { downloadAsciiReport, reportTexts } from '../../utils/reportExporter';
 import { executeRealCommand } from '../../utils/realSystemEngine';
 import { COMMAND_IDS, resolveCommandId } from '../../shared/commandCatalog.js';
 import { readHealthScore } from '../../shared/healthReading';
@@ -146,12 +146,7 @@ ${buildSysInfoText({
         lastOptimizationDate,
         report: realReport,
         hostInfo
-      }, {
-        unavailable: t('measurementUnavailable'),
-        coverageOne: t('healthCoverageOne'),
-        coverageMany: t('healthCoverageMany'),
-        browserSource: t('ramSourceBrowser')
-      });
+      }, reportTexts(t));
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',

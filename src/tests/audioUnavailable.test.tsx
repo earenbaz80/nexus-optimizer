@@ -6,6 +6,7 @@ import { NO_READING, measured } from '../shared/measurement';
 import { buildSysInfoText } from '../shared/sysinfoReport';
 import type { FullSystemReport } from '../utils/hardwareDetector';
 import { RealTimeMonitor } from '../components/monitor/RealTimeMonitor';
+import { TRANSLATIONS } from '../i18n/translations';
 
 /**
  * Audio is read on demand only. Until `probeAudioOutput` runs, the detector
@@ -184,6 +185,9 @@ const { systemMock } = vi.hoisted(() => ({
 vi.mock('../context/SystemContext', () => ({
   useSystem: () => systemMock
 }));
+
+// The monitor prints translation keys now: resolve them in Spanish, as the app does.
+Object.assign(systemMock, { t: (key: string) => TRANSLATIONS.es[key] ?? key });
 
 describe('sin lectura de audio (audioSampleRate y audioOutputLatencyMs en null)', () => {
   it('el reporte ASCII no imprime Hz ni latencia y marca "no disponible" cuando no hay lectura de audio', () => {

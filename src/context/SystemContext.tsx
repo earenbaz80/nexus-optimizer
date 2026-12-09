@@ -51,7 +51,7 @@ import {
   RealHostProcess
 } from '../utils/realSystemEngine';
 import { useHostInspection, HostInspection, HostPhase } from '../hooks/useHostInspection';
-import { buildScanCategories, summarizeScan, summarizeOptimization } from '../shared/smartCare';
+import { buildScanCategories, scanCategoryTexts, summarizeScan, summarizeOptimization } from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
 import { actionsHeading, describeActions, incompleteRunMessage } from '../shared/actions';
 import {
@@ -704,7 +704,12 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       // Update scan categories with actual live measurements
-      setScanCategories(buildScanCategories({ audit, host, report, pingMs, unavailable: t('measurementUnavailable') }));
+      setScanCategories(
+        buildScanCategories(
+          { audit, host, report, pingMs, unavailable: t('measurementUnavailable') },
+          scanCategoryTexts(t)
+        )
+      );
 
       // Build 100% Real Drivers list
       const combinedDrivers: DriverItem[] = [...hostDrivers];
@@ -1044,7 +1049,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const readings = { audit, host, report, pingMs: ping.latencyMs, unavailable: t('measurementUnavailable') };
     const summary = summarizeScan(readings);
-    const measured = buildScanCategories(readings);
+    const measured = buildScanCategories(readings, scanCategoryTexts(t));
 
     setScanCategories((prev) =>
       measured.map((cat) => {

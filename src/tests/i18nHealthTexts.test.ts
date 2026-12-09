@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { SUPPORTED_LANGUAGES, TRANSLATIONS } from '../i18n/translations';
 import { formatHealthCoverage } from '../shared/healthReading';
 import { buildSysInfoText } from '../shared/sysinfoReport';
-import { generateAsciiReport } from '../utils/reportExporter';
+import { generateAsciiReport, reportTexts } from '../utils/reportExporter';
 import { NO_READING, measured } from '../shared/measurement';
 
 /**
@@ -47,12 +47,7 @@ describe('textos de lecturas y cobertura', () => {
   });
 
   it('el informe ASCII y sysinfo imprimen los textos traducidos', () => {
-    const text = {
-      unavailable: 'n/a',
-      coverageOne: '1 reading',
-      coverageMany: '{count} readings',
-      browserSource: '(browser)'
-    };
+    const text = { ...reportTexts((key) => TRANSLATIONS.en[key] ?? key), unavailable: 'n/a' };
 
     const report = generateAsciiReport(
       {
