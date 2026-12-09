@@ -2,9 +2,12 @@
  * Auditor del anillo de foco: mide en píxeles reales el borde que dibujan las
  * reglas `:focus-visible`, para comprobarlo después de cada cambio de CSS.
  *
- *   npm run audit:focus              (requiere el server de dev en :3000)
+ *   npm run audit:focus                (requiere el server de dev en :3000)
  *   FOCUS_THEME=light npm run audit:focus
- *   FOCUS_MIN_RATIO=100 npm run audit:focus   (fuerza fallas para probar el código)
+ *   ... --size=900x800                 (ventana más angosta)
+ *   ... --app                          (ventana real de la app Electron)
+ *   ... --theme=light --clip-test=uninstaller --clip-side=right
+ *                                      (prueba de recorte, ver más abajo)
  *
  * Sale con código 1 si algún punto falla o si el server no lista programas
  * instalados; con 0 sólo cuando los puntos medidos pasan.
@@ -31,10 +34,10 @@ const fs = require('fs');
 const path = require('path');
 
 const BASE = process.env.AUDIT_URL || 'http://127.0.0.1:3000/';
-// Prueba del recorte: envuelve el control indicado en un div con `overflow:
-// hidden` del mismo tamaño, para comprobar que el anillo exterior se recorta
-// y que el lado sale en `clipped`.
-//   electron scripts/run-focus-audit.cjs --clip-test=console-surface
+// Prueba del recorte: recorta el control indicado y comprueba que sus lados
+// salen en `clipped`. Un anillo por fuera se recorta con un contenedor con
+// `overflow: hidden`; uno por dentro, con `clip-path` sobre el control.
+//   electron scripts/run-focus-audit.cjs --clip-test=uninstaller --clip-side=right
 const CLIP_TEST =
   process.env.FOCUS_CLIP_TEST ||
   (process.argv.find((arg) => arg.startsWith('--clip-test=')) || '').slice('--clip-test='.length);
@@ -58,6 +61,9 @@ const APP_MODE = process.argv.includes('--app');
 const SIZE = (SIZE_ARG || process.env.AUDIT_SIZE || '1400x900').split('x').map(Number);
 const WINDOW_WIDTH = SIZE[0] > 0 ? SIZE[0] : 1400;
 const WINDOW_HEIGHT = SIZE[1] > 0 ? SIZE[1] : 900;
+
+const SIDES = ['top', 'left', 'right', 'bottom'];
+const capSide = (side) => side[0].toUpperCase() + side.slice(1);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -397,6 +403,7 @@ app.whenReady().then(async () => {
            if (index <= 0) return { error: 'sin elemento anterior para llegar con Tab' };
            focusables[index - 1].focus();`
         : 'el.focus();'}
+      window.__focusTargetEl = el;
       return { tag: el.tagName };
     })()`);
     if (prep.error) return { error: prep.error };
@@ -409,13 +416,43 @@ app.whenReady().then(async () => {
     }
     const state = await activeState();
     if (!state.rect) return { error: 'no hay elemento activo' };
-    return { state };
+
+    // Un modal que se está animando mueve el control entre frames: se espera a
+    // que el rectángulo del elemento enfocado quede quieto antes de capturar, o
+    // la muestra cae en un borde que todavía no existe. Se mide siempre el
+    // mismo elemento (`__focusTargetEl`), no el activo del momento, para no
+    // medir otro control si el modal mueve el foco.
+    const settled = await js(`(async () => {
+      const el = window.__focusTargetEl;
+      if (!el || !document.contains(el)) return { error: 'el elemento enfocado salió del DOM' };
+      const rect = () => {
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+      };
+      const same = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+      let prev = rect();
+      for (let i = 0; i < 8; i++) {
+        await new Promise((r) => setTimeout(r, 150));
+        const next = rect();
+        if (same(prev, next)) return { stable: true, active: document.activeElement === el };
+        prev = next;
+      }
+      return { stable: false, active: document.activeElement === el };
+    })()`);
+    if (settled.error) return { error: settled.error };
+    if (!settled.active) {
+      await js('window.__focusTargetEl && window.__focusTargetEl.focus()');
+      await sleep(200);
+    }
+    const final = await activeState();
+    return final.rect ? { state: final } : { error: 'no hay elemento activo' };
   };
 
   /**
-   * Lee los cuatro bordes del control. `d` es la distancia al borde exterior, de
-   * -6 (afuera) a +6 (adentro del elemento). Si un contenedor recorta el anillo,
-   * el borde recortado muestra el fondo del contenedor en lugar del anillo.
+   * Lee los cuatro bordes del control. `d` es la distancia al borde exterior, en
+   * píxeles de la captura: de -6 (afuera) a +6 (adentro del elemento), más si
+   * hay zoom. Si un contenedor recorta el anillo, el borde recortado muestra el
+   * fondo del contenedor en lugar del anillo.
    */
   const measureEdge = async (rect, ring) => {
     const cap = await snapshot();
@@ -449,12 +486,8 @@ app.whenReady().then(async () => {
       const pixels = [];
       for (let d = -reach; d <= reach; d += 1) pixels.push({ d, c: at(d) });
       const bands = toBands(pixels);
-      return {
-        bands,
-        indicator: pickIndicator(bands),
-        hairline: findHairline(bands, pickIndicator(bands)),
-        ring: hasRing(bands)
-      };
+      const indicator = pickIndicator(bands);
+      return { bands, indicator, hairline: findHairline(bands, indicator), ring: hasRing(bands) };
     };
     const format = (bands) => bands.map((b) => `${b.from >= 0 ? '+' : ''}${b.from}: ${css(b.color)} x${b.pixels}`);
     const topEdge = scan((d) => cap.atDevice(centerX, y0 + d));
@@ -627,6 +660,11 @@ app.whenReady().then(async () => {
         }
       }
 
+      if (target.id === 'console-surface' && !focused.state.consoleSurface) {
+        results.push({ id: target.id, label: target.label, error: 'el elemento activo quedó fuera de la consola' });
+        continue;
+      }
+
       const edge = await measureEdge(focused.state.rect, {
         color: focused.state.outlineColor,
         width: focused.state.outlineWidthPx,
@@ -634,12 +672,7 @@ app.whenReady().then(async () => {
       });
       const { top, left, right, bottom } = edge;
       const edges = [top, left, right, bottom];
-      const clipped = ['top', 'left', 'right', 'bottom'].filter((side) => !edge.ringAt[side]);
-      const inConsole = target.id !== 'console-surface' || focused.state.consoleSurface;
-      if (!inConsole) {
-        results.push({ id: target.id, label: target.label, error: 'el elemento activo quedó fuera de la consola' });
-        continue;
-      }
+      const clipped = SIDES.filter((side) => !edge.ringAt[side]);
       const passes = edges.every((band) => band && band.passes) && clipped.length === 0 && focused.state.focusVisible;
       results.push({
         id: target.id,
@@ -698,9 +731,9 @@ app.whenReady().then(async () => {
       const hairDetail = hair && hair.visible
         ? `hairline ${hair.color} x${hair.width}px, ${hair.contrastBefore}:1 / ${hair.contrastAfter}:1${hair.sameAsIndicator ? ' (misma banda que el indicador)' : ''}`
         : 'hairline no visible';
-      const edgeDetail = ['Top', 'Left', 'Right', 'Bottom']
-        .map((side, i) => {
-          const band = result['indicator' + side];
+      const edgeDetail = SIDES
+        .map((side) => {
+          const band = result['indicator' + capSide(side)];
           return band ? `${side[0]} ${band.min}:1` : `${side[0]} sin banda`;
         })
         .join(', ');
@@ -716,8 +749,8 @@ app.whenReady().then(async () => {
         id: r.id,
         passes: r.passes,
         error: r.error,
-        min: ['Top', 'Left', 'Right', 'Bottom'].reduce((min, side) => {
-          const band = r['indicator' + side];
+        min: SIDES.reduce((min, side) => {
+          const band = r['indicator' + capSide(side)];
           if (!band) return min;
           return min === null || band.min < min ? band.min : min;
         }, null),
