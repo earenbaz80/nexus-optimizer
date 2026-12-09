@@ -44,7 +44,7 @@ export const WindowsNativeDriverTools: React.FC = () => {
 Write-Host ">>> Nexus Optimizer: Forzando escaneo de hardware PnP en Windows..." -ForegroundColor Cyan
 pnputil /scan-devices
 
-Write-Host ">>> Nexus Optimizer: Consultando controladores con firma digital WHQL..." -ForegroundColor Yellow
+Write-Host ">>> Nexus Optimizer: Consultando controladores firmados (WHQL solo si el firmante es Microsoft)..." -ForegroundColor Yellow
 Get-CimInstance Win32_PnPSignedDriver | 
   Where-Object { $_.DeviceClass -match "DISPLAY|NET|MEDIA|SCSIAdapter|SYSTEM" } | 
   Select-Object DeviceName, DriverVersion, DriverDate, Signer | 
@@ -177,7 +177,7 @@ lsmod | head -n 25
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-cyan-300 text-[11px] font-bold">
-                Script PowerShell para forzar redetección de hardware y listar controladores WHQL:
+                Script PowerShell para forzar redetección de hardware y listar controladores firmados:
               </span>
               <div className="flex items-center gap-1">
                 <button

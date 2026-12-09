@@ -60,6 +60,8 @@ export const AppInstallerPanel: React.FC = () => {
     }
     setBatchInstalling(true);
     const selectedApps = apps.filter((a) => selected.has(a.id));
+    let succeeded = 0;
+    const failed: string[] = [];
     for (const app of selectedApps) {
       showToast(`Instalando ${app.name}...`);
       try {
@@ -69,14 +71,21 @@ export const AppInstallerPanel: React.FC = () => {
           body: JSON.stringify({ wingetId: app.wingetId }),
         });
         const data = await res.json();
+        if (data.success) succeeded += 1;
+        else failed.push(app.name);
         showToast(data.message || (data.success ? `${app.name} instalado.` : `Error: ${app.name}`));
       } catch {
+        failed.push(app.name);
         showToast(`Error instalando ${app.name}.`);
       }
     }
     setBatchInstalling(false);
     setSelected(new Set());
-    showToast('Instalacion batch completada.');
+    showToast(
+      failed.length === 0
+        ? `Instalación batch completada: ${succeeded} apps.`
+        : `Instalación batch: ${succeeded} instaladas, ${failed.length} con error.`
+    );
   };
 
   const categories = [...new Set(apps.map((a) => a.category))];
@@ -89,7 +98,7 @@ export const AppInstallerPanel: React.FC = () => {
     <div className="space-y-3 font-mono">
       <LiquidGlassCard variant="elevated" title="Application Installer (winget)">
         <p className="text-xs text-slate-300 mb-3">
-          Instala aplicaciones via Windows Package Manager (winget). Requiere winget instalado.
+          Instala aplicaciones vía Windows Package Manager (winget). Requiere winget instalado.
         </p>
         <CollapsibleSection
           id="appinstaller-catalog"

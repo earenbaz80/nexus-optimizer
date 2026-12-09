@@ -344,7 +344,7 @@ Write-Host ">>> ¡Mantenimiento Completado con Exito!" -ForegroundColor Green
 title Nexus Optimizer Optimizer
 color 0b
 echo ========================================================
-echo       NEXUS OPTIMIZER - OPTIMIZACION DE KERNEL
+echo       NEXUS OPTIMIZER - LIMPIEZA RAPIDA
 echo ========================================================
 echo [*] Vaciando cache de resolucion DNS...
 ipconfig /flushdns

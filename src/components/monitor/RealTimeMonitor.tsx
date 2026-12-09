@@ -412,7 +412,7 @@ export const RealTimeMonitor: React.FC = () => {
                       disabled={isPurgingRam}
                       className="px-2.5 py-1 bg-cyan-400 text-black font-extrabold text-[10px] hover:bg-cyan-300 cursor-pointer disabled:opacity-50 shrink-0"
                     >
-                      {isPurgingRam ? '[ PURGANDO... ]' : '[ VACIAR BÚFER RAM ]'}
+                      {isPurgingRam ? t('purging') : t('purgeRam')}
                     </button>
                   </div>
                 </div>
@@ -748,7 +748,7 @@ export const RealTimeMonitor: React.FC = () => {
             disabled={isPurgingRam}
             className="w-full py-1 bg-cyan-400 text-black font-extrabold text-[11px] hover:bg-cyan-300 cursor-pointer disabled:opacity-50"
           >
-            {isPurgingRam ? '[ PURGANDO... ]' : '[ VACIAR BÚFER RAM ]'}
+            {isPurgingRam ? t('purging') : t('purgeRam')}
           </button>
         </LiquidGlassCard>
 

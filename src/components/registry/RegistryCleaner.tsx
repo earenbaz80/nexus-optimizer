@@ -74,7 +74,7 @@ export const RegistryCleaner: React.FC = () => {
 
       <CollapsibleSection
         id="registry-items"
-        title="Entradas del registro"
+        title={t('registry_entries_title')}
         badge={filteredItems.length}
         contentClassName="space-y-2"
       >

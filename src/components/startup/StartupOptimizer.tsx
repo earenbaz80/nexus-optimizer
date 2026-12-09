@@ -29,25 +29,25 @@ export const StartupOptimizer: React.FC = () => {
       {/* Sin tiempo de arranque ni impacto: se listan las entradas que el host
           informa y nada más. La duración del boot no la reporta Windows, y el
           "impacto" era un literal por hive, no una medición. */}
-      <LiquidGlassCard variant="elevated" title="ARRANQUE DEL SISTEMA: LO QUE EL HOST REPORTA">
+      <LiquidGlassCard variant="elevated" title={t('startup_card_title')}>
         <div className="space-y-1">
           <p className="text-xs text-slate-300">
-            Entradas de inicio de <span className="text-cyan-300">HKCU\Software\Microsoft\Windows\CurrentVersion\Run</span>,
-            {' '}<span className="text-cyan-300">HKLM\Software\Microsoft\Windows\CurrentVersion\Run</span>
-            {' '}y servicios habilitados. Se puede habilitar o deshabilitar cada una.
+            {t('startup_card_desc')}
           </p>
           <p className="text-xs text-amber-300">
-            El host no informa cuánto tarda el arranque ni el costo de cada entrada: no se estiman tiempos ni impactos.
+            {t('startup_card_no_timing')}
           </p>
           <span className="text-[10px] text-cyan-300">
-            {startupItems.length} entradas leídas · {startupItems.filter((item) => item.enabled).length} habilitadas
+            {t('startup_count')
+              .replace('{count}', String(startupItems.length))
+              .replace('{enabled}', String(startupItems.filter((item) => item.enabled).length))}
           </span>
         </div>
       </LiquidGlassCard>
 
       <CollapsibleSection
         id="startup-items"
-        title="Entradas de arranque"
+        title={t('startup_entries_title')}
         badge={filteredItems.length}
         contentClassName="space-y-2"
       >
@@ -102,7 +102,7 @@ export const StartupOptimizer: React.FC = () => {
                     <span className={`text-xs px-1.5 py-0.5 font-bold shrink-0 font-orbitron ${
                       item.enabled ? 'bg-[var(--panel-deep)] text-emerald-300 border border-emerald-500' : 'bg-[var(--panel-deep)] text-slate-400 border border-slate-500'
                     }`}>
-                      {item.enabled ? 'HABILITADA' : 'DESHABILITADA'}
+                      {item.enabled ? t('startup_enabled_badge') : t('startup_disabled_badge')}
                     </span>
                   </div>
 

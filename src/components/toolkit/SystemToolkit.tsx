@@ -114,8 +114,8 @@ export const SystemToolkit: React.FC = () => {
 
             <button
               onClick={() => {
-                voiceSynthesizer.speak("Game Turbo mode activated.");
-                showToast("Game Turbo Core Activated!");
+                voiceSynthesizer.speak("Game Turbo notice. No settings changed.");
+                showToast("Aviso de Game Turbo: no se cambió la configuración.");
               }}
               className="w-full py-1.5 bg-yellow-500/20 border border-yellow-400/30 text-yellow-300 hover:bg-yellow-500/30 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
             >
@@ -164,8 +164,8 @@ export const SystemToolkit: React.FC = () => {
       >
         <LiquidGlassCard className="p-4 space-y-2">
           <p className="text-xs text-slate-300">
-            Los puntos de restauracion reales se gestionan desde Restaurar sistema de Windows.
-            Nexus Optimizer no crea puntos fake; usa el boton para abrir la herramienta oficial.
+            Los puntos de restauración reales se gestionan desde Restaurar sistema de Windows.
+            Nexus Optimizer no crea puntos fake; usa el botón para abrir la herramienta oficial.
           </p>
           <button
             onClick={openSystemRestore}

@@ -338,7 +338,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
                 {packetLossPct}%
               </span>
               <span className="text-[9px] text-cyan-300">
-                {packetLossPct === 0 ? '0% Pérdidas (WHQL)' : 'Reintentos TCP'}
+                {packetLossPct === 0 ? '0% Pérdidas' : 'Reintentos TCP'}
               </span>
             </div>
           </div>

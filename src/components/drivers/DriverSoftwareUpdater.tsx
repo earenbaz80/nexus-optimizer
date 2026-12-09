@@ -70,7 +70,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
             </div>
             <p className="text-[11px] text-slate-300">
               {driverPlatform === 'windows'
-                ? 'Inspección de hardware Win32, adaptadores DirectX, drivers WHQL y subsistemas Windows.'
+                ? 'Inspección de hardware Win32, adaptadores DirectX, firma del catálogo de cada driver y subsistemas Windows.'
                 : 'Inspección de kernel Linux, adaptadores de red, controladoras de disco y paquetes del sistema.'}
             </p>
           </div>
