@@ -29,16 +29,18 @@ interface SecurityCheck {
   tone: CheckTone;
 }
 
+type WebRtcReason = 'checking' | 'unsupported' | 'offer-failed' | 'exposed' | 'clean';
+
 interface WebRtcReading {
-  state: 'checking' | 'exposed' | 'clean' | 'unavailable';
+  reason: WebRtcReason;
   ips: string[];
-  detail: string;
 }
 
+type CanvasReason = 'checking' | 'no-context' | 'blocked' | 'stable' | 'unstable';
+
 interface CanvasReading {
-  state: 'checking' | 'stable' | 'unstable' | 'unavailable';
+  reason: CanvasReason;
   hash: string;
-  detail: string;
 }
 
 const toneClass: Record<CheckTone, string> = {
@@ -64,7 +66,7 @@ function readCanvasFingerprint(): CanvasReading {
     canvas.height = 40;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      return { state: 'unavailable', hash: '', detail: 'El navegador no expuso un contexto 2D.' };
+      return { reason: 'no-context', hash: '' };
     }
 
     const draw = () => {
@@ -87,34 +89,25 @@ function readCanvasFingerprint(): CanvasReading {
     const stable = first.length === second.length && first.every((value, index) => value === second[index]);
 
     return {
-      state: stable ? 'stable' : 'unstable',
-      hash: hashPixels(first),
-      detail: stable
-        ? `Firma legible y estable (${hashPixels(first)}); cualquier página puede leerla.`
-        : 'La firma cambió entre dos lecturas: el navegador la altera.'
+      reason: stable ? 'stable' : 'unstable',
+      hash: hashPixels(first)
     };
   } catch {
-    return {
-      state: 'unavailable',
-      hash: '',
-      detail: 'El navegador bloqueó la lectura de píxeles (protección de fingerprint).'
-    };
+    return { reason: 'blocked', hash: '' };
   }
 }
 
 export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOpen, onClose }) => {
-  const { showToast, soundBeepEnabled } = useSystem();
+  const { showToast, soundBeepEnabled, t } = useSystem();
   const [clipboardWiped, setClipboardWiped] = useState(false);
   const [storagePurged, setStoragePurged] = useState(false);
   const [webRtc, setWebRtc] = useState<WebRtcReading>({
-    state: 'checking',
-    ips: [],
-    detail: 'Analizando candidatos ICE…'
+    reason: 'checking',
+    ips: []
   });
   const [canvasReading, setCanvasReading] = useState<CanvasReading>({
-    state: 'checking',
-    hash: '',
-    detail: 'Dibujando y hasheando la firma…'
+    reason: 'checking',
+    hash: ''
   });
 
   const modalRef = useModalA11y(isOpen, onClose);
@@ -124,15 +117,14 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
     if (!isOpen) return;
     let cancelled = false;
 
-    setWebRtc({ state: 'checking', ips: [], detail: 'Analizando candidatos ICE…' });
-    setCanvasReading({ state: 'checking', hash: '', detail: 'Dibujando y hasheando la firma…' });
+    setWebRtc({ reason: 'checking', ips: [] });
+    setCanvasReading({ reason: 'checking', hash: '' });
     setCanvasReading(readCanvasFingerprint());
 
     if (typeof RTCPeerConnection === 'undefined') {
       setWebRtc({
-        state: 'unavailable',
-        ips: [],
-        detail: 'Este navegador no expone RTCPeerConnection.'
+        reason: 'unsupported',
+        ips: []
       });
       return;
     }
@@ -148,15 +140,13 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
       const list = [...ips];
       if (list.length > 0) {
         setWebRtc({
-          state: 'exposed',
-          ips: list,
-          detail: `Los candidatos ICE exponen ${list.join(', ')}.`
+          reason: 'exposed',
+          ips: list
         });
       } else {
         setWebRtc({
-          state: 'clean',
-          ips: [],
-          detail: 'Sin direcciones IP visibles en los candidatos ICE (mDNS o sin candidatos).'
+          reason: 'clean',
+          ips: []
         });
       }
     };
@@ -177,9 +167,8 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
       .catch(() => {
         if (!cancelled) {
           setWebRtc({
-            state: 'unavailable',
-            ips: [],
-            detail: 'No se pudo iniciar la negociación ICE.'
+            reason: 'offer-failed',
+            ips: []
           });
         }
       });
@@ -198,10 +187,10 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
       await navigator.clipboard.writeText('');
       setClipboardWiped(true);
       if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast('Portapapeles vaciado.');
+      showToast(t('privToastClipboardWiped'));
       setTimeout(() => setClipboardWiped(false), 3000);
     } catch {
-      showToast('No se pudo vaciar el portapapeles: el navegador denegó el acceso.');
+      showToast(t('privToastClipboardWipedFail'));
     }
   };
 
@@ -219,7 +208,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
       }
       setStoragePurged(true);
       if (soundBeepEnabled) soundEffects.actionSuccess();
-      showToast('Web Storage y cachés de navegación purgados.');
+      showToast(t('privToastStoragePurged'));
       setTimeout(() => setStoragePurged(false), 3000);
     } catch (err) {
       console.error(err);
@@ -261,69 +250,91 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast('Descargado nexus_anti_telemetry_hosts.txt');
+    showToast(t('privToastHostsDownloaded'));
   };
 
   if (!isOpen) return null;
 
+  const canvasDetail =
+    canvasReading.reason === 'no-context'
+      ? t('privCanvasNoContext')
+      : canvasReading.reason === 'blocked'
+        ? t('privCanvasBlocked')
+        : canvasReading.reason === 'stable'
+          ? t('privCheckCanvasUnique').replace('{hash}', canvasReading.hash)
+          : canvasReading.reason === 'unstable'
+            ? t('privCheckCanvasNoised')
+            : t('privCanvasChecking');
+
+  const webRtcDetail =
+    webRtc.reason === 'checking'
+      ? t('privWebrtcChecking')
+      : webRtc.reason === 'unsupported'
+        ? t('privWebrtcUnsupported')
+        : webRtc.reason === 'offer-failed'
+          ? t('privWebrtcOfferFailed')
+          : webRtc.reason === 'exposed'
+            ? t('privCheckWebrtcExposed').replace('{ips}', webRtc.ips.join(', '))
+            : t('privCheckWebrtcProtected');
+
   const webRtcStatus =
-    webRtc.state === 'checking'
-      ? 'ANALIZANDO'
-      : webRtc.state === 'exposed'
-        ? 'IP VISIBLE'
-        : webRtc.state === 'clean'
-          ? 'SIN FUGA'
-          : 'NO VERIFICABLE';
+    webRtc.reason === 'checking'
+      ? t('privStatusChecking')
+      : webRtc.reason === 'exposed'
+        ? t('privStatusIpVisible')
+        : webRtc.reason === 'clean'
+          ? t('privStatusNoLeak')
+          : t('privStatusUnavailable');
 
   const canvasStatus =
-    canvasReading.state === 'checking'
-      ? 'ANALIZANDO'
-      : canvasReading.state === 'stable'
-        ? 'FIRMA ESTABLE'
-        : canvasReading.state === 'unstable'
-          ? 'FIRMA CAMBIANTE'
-          : 'NO VERIFICABLE';
+    canvasReading.reason === 'checking'
+      ? t('privStatusChecking')
+      : canvasReading.reason === 'stable'
+        ? t('privStatusStable')
+        : canvasReading.reason === 'unstable'
+          ? t('privStatusChanging')
+          : t('privStatusUnavailable');
+
+  const httpsReady = window.location.protocol === 'https:';
 
   const checks: SecurityCheck[] = [
     {
       id: 'https',
-      title: 'Cifrado de Protocolo HTTPS',
-      status: window.location.protocol === 'https:' ? 'HTTPS' : window.location.protocol === 'http:' ? 'HTTP' : 'APP LOCAL',
-      detail:
-        window.location.protocol === 'https:'
-          ? 'La página se sirve por TLS.'
-          : 'La página no viaja por HTTPS; en la app empaquetada el contenido es local.',
-      tone: window.location.protocol === 'https:' ? 'good' : 'neutral'
+      title: t('privCheckHttpsTitle'),
+      status: httpsReady
+        ? t('privStatusHttps')
+        : window.location.protocol === 'http:'
+          ? t('privStatusHttp')
+          : t('privStatusAppLocal'),
+      detail: httpsReady ? t('privCheckHttpsDetail') : t('privCheckHttpsDetailPlain'),
+      tone: httpsReady ? 'good' : 'neutral'
     },
     {
       id: 'webrtc',
-      title: 'Fuga de IP mediante WebRTC',
+      title: t('privCheckWebrtcTitle'),
       status: webRtcStatus,
-      detail: webRtc.detail,
-      tone: webRtc.state === 'exposed' ? 'bad' : webRtc.state === 'clean' ? 'good' : 'neutral'
+      detail: webRtcDetail,
+      tone: webRtc.reason === 'exposed' ? 'bad' : webRtc.reason === 'clean' ? 'good' : 'neutral'
     },
     {
       id: 'canvas',
-      title: 'Huella Digital Canvas (Fingerprint)',
+      title: t('privCheckCanvasTitle'),
       status: canvasStatus,
-      detail: canvasReading.detail,
-      tone: canvasReading.state === 'stable' ? 'bad' : canvasReading.state === 'unstable' ? 'good' : 'neutral'
+      detail: canvasDetail,
+      tone: canvasReading.reason === 'stable' ? 'bad' : canvasReading.reason === 'unstable' ? 'good' : 'neutral'
     },
     {
       id: 'dnt',
-      title: 'Cabecera Do Not Track (DNT)',
-      status: navigator.doNotTrack === '1' ? 'ACTIVA' : 'INACTIVA',
-      detail:
-        navigator.doNotTrack === '1'
-          ? 'El navegador pide no ser rastreado; los sitios pueden ignorarlo.'
-          : 'El navegador no envía la cabecera DNT.',
+      title: t('privCheckDntTitle'),
+      status: navigator.doNotTrack === '1' ? t('privStatusDntActive') : t('privStatusDntInactive'),
+      detail: navigator.doNotTrack === '1' ? t('privCheckDntDetail') : t('privCheckDntDetailMissing'),
       tone: navigator.doNotTrack === '1' ? 'good' : 'neutral'
     },
     {
       id: 'cookies',
-      title: 'Aislamiento de Cookies de Terceros',
-      status: 'NO VERIFICABLE',
-      detail: 'Una página no puede inspeccionar el aislamiento de cookies del navegador.',
+      title: t('privCheckCookiesTitle'),
+      status: t('privStatusUnavailable'),
+      detail: t('privCheckCookiesDetail'),
       tone: 'neutral'
     }
   ];
@@ -335,7 +346,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
         <div className="bg-emerald-500 text-black px-3 py-1.5 flex items-center justify-between font-bold text-xs border-b border-emerald-300 shrink-0">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-black" />
-            <span>Nexus Optimizer Security Shield & Privacy Inspector</span>
+            <span>{t('privModalTitle')}</span>
           </div>
           <button
             onClick={onClose}
@@ -347,7 +358,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
 
         {/* Content */}
         <div className="p-3.5 space-y-3 overflow-y-auto">
-          <LiquidGlassCard title="INSPECCIÓN DE PRIVACIDAD Y HUELLA DIGITAL">
+          <LiquidGlassCard title={t('privCardTitle')}>
             <div className="space-y-1.5">
               {checks.map((check) => (
                 <div key={check.id} className="border border-emerald-500/40 bg-[var(--panel-bar)] p-2 flex items-center justify-between text-xs gap-2">
@@ -370,8 +381,8 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
               className="p-2 bg-[var(--panel-bar)] border border-cyan-400 hover:bg-cyan-950 text-cyan-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
             >
               <ClipboardCopy className="w-4 h-4 text-yellow-300" />
-              <span>{clipboardWiped ? '¡Vaciado!' : 'Vaciar Portapapeles'}</span>
-              <span className="text-[9px] text-slate-300">Borra datos sensibles</span>
+              <span>{clipboardWiped ? t('privClipboardWiped') : t('privClipboardWipe')}</span>
+              <span className="text-[9px] text-slate-300">{t('privClipboardSubtitle')}</span>
             </button>
 
             <button
@@ -379,8 +390,8 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
               className="p-2 bg-[var(--panel-bar)] border border-cyan-400 hover:bg-cyan-950 text-cyan-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
             >
               <Trash2 className="w-4 h-4 text-rose-400" />
-              <span>{storagePurged ? '¡Purgado!' : 'Purgar Storage'}</span>
-              <span className="text-[9px] text-slate-300">Session & ServiceWorker</span>
+              <span>{storagePurged ? t('privStoragePurged') : t('privStoragePurge')}</span>
+              <span className="text-[9px] text-slate-300">{t('privStorageSubtitle')}</span>
             </button>
 
             <button
@@ -388,32 +399,28 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
               className="p-2 bg-[var(--panel-bar)] border border-cyan-400 hover:bg-cyan-950 text-emerald-300 text-xs font-bold flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 text-center"
             >
               <Download className="w-4 h-4 text-emerald-400" />
-              <span>Descargar Hosts</span>
-              <span className="text-[9px] text-slate-300">Bloquea telemetría</span>
+              <span>{t('privHostsDownload')}</span>
+              <span className="text-[9px] text-slate-300">{t('privHostsSubtitle')}</span>
             </button>
           </div>
 
           <div className="p-3 bg-[var(--panel-bar)] border border-emerald-500/50 space-y-2 text-center">
             <div className="text-xs text-white flex items-start justify-center gap-1 text-left">
-              {webRtc.state === 'clean' && canvasReading.state === 'unstable' ? (
+              {webRtc.reason === 'clean' && canvasReading.reason === 'unstable' ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Las sondas no encontraron una IP expuesta ni una firma Canvas estable.</span>
+                  <span>{t('privHardenedStatus')}</span>
                 </>
               ) : (
                 <>
                   <AlertTriangle className="w-4 h-4 text-yellow-300 shrink-0" />
-                  <span>El navegador expone datos de huella digital; una página no puede enmascararlos.</span>
+                  <span>{t('privExposedStatus')}</span>
                 </>
               )}
             </div>
             <div className="text-[10px] text-slate-300 flex items-start gap-1.5 text-left border-t border-emerald-500/30 pt-2">
               <Info className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-0.5" />
-              <span>
-                El blindaje de fingerprint (ruido en Canvas, WebRTC o cabeceras) solo lo puede aplicar el
-                navegador o una extensión antes de cargar la página. Para bloquear telemetría del sistema,
-                usá el archivo hosts descargable; para datos locales, vaciá portapapeles o purgá storage.
-              </span>
+              <span>{t('privInfoParagraph')}</span>
             </div>
           </div>
         </div>
@@ -424,7 +431,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
             onClick={onClose}
             className="px-3 py-1 bg-[var(--chrome)] text-emerald-300 border border-emerald-300 hover:bg-emerald-950 text-xs font-bold cursor-pointer"
           >
-            [ CERRAR ]
+            {t('privClose')}
           </button>
         </div>
       </div>
