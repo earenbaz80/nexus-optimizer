@@ -12,7 +12,7 @@ interface Preset {
 }
 
 export const PresetsPanel: React.FC = () => {
-  const { showToast, soundBeepEnabled } = useSystem();
+  const { showToast, soundBeepEnabled, t } = useSystem();
   const [presets, setPresets] = useState<Preset[]>([]);
   const [applying, setApplying] = useState<string | null>(null);
 
@@ -20,7 +20,7 @@ export const PresetsPanel: React.FC = () => {
     apiFetch('/api/system/presets')
       .then((r) => r.json())
       .then((d) => setPresets(d.presets || []))
-      .catch(() => showToast('No se pudieron cargar los presets.'));
+      .catch(() => showToast(t('presetsErrLoad')));
   }, []);
 
   const handleApply = async (presetId: string) => {
@@ -32,9 +32,9 @@ export const PresetsPanel: React.FC = () => {
         body: JSON.stringify({ presetId }),
       });
       const data = await res.json();
-      showToast(data.message || (data.success ? 'Preset aplicado.' : 'Error.'));
+      showToast(data.message || (data.success ? t('presetsApplied') : t('presetsError')));
     } catch {
-      showToast('Error de conexión al aplicar preset.');
+      showToast(t('presetsErrConnection'));
     } finally {
       setApplying(null);
     }
@@ -42,13 +42,13 @@ export const PresetsPanel: React.FC = () => {
 
   return (
     <div className="space-y-3 font-mono">
-      <LiquidGlassCard variant="elevated" title="Presets">
+      <LiquidGlassCard variant="elevated" title={t('presetsTitle')}>
         <p className="text-xs text-slate-300 mb-3">
-          Aplica configuraciones predefinidas sin seleccion manual.
+          {t('presetsDesc')}
         </p>
         <CollapsibleSection
           id="presets-list"
-          title="Configuraciones listas"
+          title={t('presetsSectionTitle')}
           badge={presets.length}
           contentClassName="space-y-2"
         >
@@ -59,9 +59,13 @@ export const PresetsPanel: React.FC = () => {
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-bold text-white">{preset.name}</div>
                 <div className="text-[10px] text-slate-400">{preset.description}</div>
-                <div className="text-[10px] text-cyan-300 mt-1">{preset.tweakIds.length} tweaks incluidos</div>
+                <div className="text-[10px] text-cyan-300 mt-1">
+                  {t('presetsTweaksIncluded').replace('{count}', String(preset.tweakIds.length))}
+                </div>
                 <details className="mt-1">
-                  <summary className="text-[10px] text-[var(--muted-ink)] cursor-pointer hover:text-slate-300">Ver tweaks</summary>
+                  <summary className="text-[10px] text-[var(--muted-ink)] cursor-pointer hover:text-slate-300">
+                    {t('presetsShowTweaks')}
+                  </summary>
                   <ul className="text-[10px] text-slate-400 mt-1 list-disc list-inside">
                     {preset.tweakIds.map((id) => (
                       <li key={id}>{id}</li>
@@ -74,7 +78,7 @@ export const PresetsPanel: React.FC = () => {
                 disabled={applying === preset.id}
                 className="px-3 py-1.5 text-xs bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/30 cursor-pointer disabled:opacity-50"
               >
-                {applying === preset.id ? 'Aplicando...' : 'Aplicar'}
+                {applying === preset.id ? t('presetsApplying') : t('presetsApply')}
               </button>
               </div>
             </LiquidGlassCard>

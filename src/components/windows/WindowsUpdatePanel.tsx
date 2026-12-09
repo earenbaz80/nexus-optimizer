@@ -5,7 +5,7 @@ import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
 
 export const WindowsUpdatePanel: React.FC = () => {
-  const { showToast } = useSystem();
+  const { showToast, t } = useSystem();
   const [pauseDays, setPauseDays] = useState(0);
   const [applying, setApplying] = useState(false);
 
@@ -18,9 +18,9 @@ export const WindowsUpdatePanel: React.FC = () => {
         body: JSON.stringify({ tweakId, action: 'apply' }),
       });
       const data = await res.json();
-      showToast(data.message || (data.success ? 'Aplicado.' : 'Error.'));
+      showToast(data.message || (data.success ? t('winUpdateApplied') : t('winUpdateError')));
     } catch {
-      showToast('Error de conexión.');
+      showToast(t('winUpdateErrConnection'));
     } finally {
       setApplying(false);
     }
@@ -35,9 +35,9 @@ export const WindowsUpdatePanel: React.FC = () => {
         body: JSON.stringify({ tweakId: 'wu-pause-updates', action: 'apply' }),
       });
       const data = await res.json();
-      showToast(data.message || 'Updates pausados.');
+      showToast(data.message || t('winUpdatePaused'));
     } catch {
-      showToast('Error pausando updates.');
+      showToast(t('winUpdateErrPause'));
     } finally {
       setApplying(false);
     }
@@ -45,13 +45,13 @@ export const WindowsUpdatePanel: React.FC = () => {
 
   return (
     <div className="space-y-3 font-mono">
-      <LiquidGlassCard variant="elevated" title="Windows Update Management">
+      <LiquidGlassCard variant="elevated" title={t('winUpdateTitle')}>
         <p className="text-xs text-slate-300 mb-3">
-          Configura politicas de Windows Update. Requiere admin.
+          {t('winUpdateDesc')}
         </p>
         <CollapsibleSection
           id="winupdate-policies"
-          title="Acciones disponibles"
+          title={t('winUpdateSectionTitle')}
           contentClassName="space-y-2"
         >
         <div className="space-y-2">
@@ -60,25 +60,25 @@ export const WindowsUpdatePanel: React.FC = () => {
             disabled={applying}
             className="w-full px-3 py-2 text-xs bg-rose-500/20 border border-rose-400/30 text-rose-300 hover:bg-rose-500/30 cursor-pointer disabled:opacity-50 text-left"
           >
-            Deshabilitar actualizaciones automaticas
+            {t('winUpdateDisableAuto')}
           </button>
           <button
             onClick={() => applyWuTweak('wu-disable-driver-updates')}
             disabled={applying}
             className="w-full px-3 py-2 text-xs bg-rose-500/20 border border-rose-400/30 text-rose-300 hover:bg-rose-500/30 cursor-pointer disabled:opacity-50 text-left"
           >
-            Deshabilitar actualizaciones de drivers via Windows Update
+            {t('winUpdateDisableDrivers')}
           </button>
           <button
             onClick={() => pauseUpdates(35)}
             disabled={applying}
             className="w-full px-3 py-2 text-xs bg-amber-500/20 border border-amber-400/30 text-amber-300 hover:bg-amber-500/30 cursor-pointer disabled:opacity-50 text-left"
           >
-            Pausar updates por 35 dias
+            {t('winUpdatePause35')}
           </button>
           <div className="pt-2 border-t border-cyan-800">
             <p className="text-[10px] text-slate-400">
-              Nota: Las politicas de Windows Update se aplican via registro. Algunos cambios requieren reinicio.
+              {t('winUpdateNote')}
             </p>
           </div>
         </div>

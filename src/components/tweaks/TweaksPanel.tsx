@@ -13,7 +13,7 @@ interface Tweak {
 }
 
 export const TweaksPanel: React.FC = () => {
-  const { showToast, soundBeepEnabled } = useSystem();
+  const { showToast, soundBeepEnabled, t } = useSystem();
   const [tweaks, setTweaks] = useState<Tweak[]>([]);
   const [applying, setApplying] = useState<string | null>(null);
   const [applied, setApplied] = useState<Set<string>>(new Set());
@@ -22,7 +22,7 @@ export const TweaksPanel: React.FC = () => {
     apiFetch('/api/system/tweaks')
       .then((r: Response) => r.json())
       .then((data: { tweaks?: Tweak[] }) => setTweaks(data.tweaks || []))
-      .catch(() => showToast('No se pudieron cargar los tweaks.'));
+      .catch(() => showToast(t('tweaksErrLoad')));
   }, []);
 
   const handleApply = async (tweakId: string, action: 'apply' | 'undo') => {
@@ -38,7 +38,7 @@ export const TweaksPanel: React.FC = () => {
       });
       const data = await res.json();
       if (data.success) {
-        showToast(data.message || 'Tweak aplicado.');
+        showToast(data.message || t('tweaksApplied'));
         if (action === 'apply') {
           setApplied((prev) => new Set(prev).add(tweakId));
         } else {
@@ -49,10 +49,10 @@ export const TweaksPanel: React.FC = () => {
           });
         }
       } else {
-        showToast(data.message || 'Error al aplicar tweak.');
+        showToast(data.message || t('tweaksErrApply'));
       }
     } catch (err) {
-      showToast('Error de conexión al aplicar tweak.');
+      showToast(t('tweaksErrConnection'));
     } finally {
       setApplying(null);
     }
@@ -62,13 +62,13 @@ export const TweaksPanel: React.FC = () => {
 
   return (
     <div className="space-y-3 font-mono">
-      <LiquidGlassCard variant="elevated" title="Windows Tweaks">
+      <LiquidGlassCard variant="elevated" title={t('tweaksTitle')}>
         <p className="text-xs text-slate-300 mb-3">
-          Optimizaciones de registro, servicios y scripts para Windows.
+          {t('tweaksDesc')}
         </p>
         <CollapsibleSection
           id="tweaks-categories"
-          title="Categorías de optimización"
+          title={t('tweaksSectionTitle')}
           badge={tweaks.length}
           contentClassName="space-y-2"
         >
@@ -92,7 +92,7 @@ export const TweaksPanel: React.FC = () => {
                           disabled={applying === tweak.id}
                           className="px-2.5 py-1 text-xs bg-rose-500/20 border border-rose-400/30 text-rose-300 hover:bg-rose-500/30 cursor-pointer disabled:opacity-50"
                         >
-                          {applying === tweak.id ? '...' : 'Deshacer'}
+                          {applying === tweak.id ? '...' : t('tweaksUndo')}
                         </button>
                       ) : (
                         <button
@@ -100,7 +100,7 @@ export const TweaksPanel: React.FC = () => {
                           disabled={applying === tweak.id}
                           className="px-2.5 py-1 text-xs bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/30 cursor-pointer disabled:opacity-50"
                         >
-                          {applying === tweak.id ? '...' : 'Aplicar'}
+                          {applying === tweak.id ? '...' : t('tweaksApply')}
                         </button>
                       )}
                     </div>

@@ -12,7 +12,7 @@ interface WinService {
 }
 
 export const ServiceManager: React.FC = () => {
-  const { showToast } = useSystem();
+  const { showToast, t } = useSystem();
   const [services, setServices] = useState<WinService[]>([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('');
@@ -22,7 +22,7 @@ export const ServiceManager: React.FC = () => {
     apiFetch('/api/system/win-services')
       .then((r) => r.json())
       .then((d) => setServices(d.services || []))
-      .catch(() => showToast('Error cargando servicios.'))
+      .catch(() => showToast(t('svcErrLoad')))
       .finally(() => setLoading(false));
   };
 
@@ -38,12 +38,12 @@ export const ServiceManager: React.FC = () => {
         body: JSON.stringify({ name, startupType: type }),
       });
       const data = await res.json();
-      showToast(data.message || 'Servicio actualizado.');
+      showToast(data.message || t('svcUpdated'));
       setServices((prev) =>
         prev.map((s) => (s.Name === name ? { ...s, StartType: type } : s))
       );
     } catch {
-      showToast('Error actualizando servicio.');
+      showToast(t('svcErrUpdate'));
     }
   };
 
@@ -55,20 +55,20 @@ export const ServiceManager: React.FC = () => {
 
   return (
     <div className="space-y-3 font-mono">
-      <LiquidGlassCard variant="elevated" title="Service Manager (Windows)">
+      <LiquidGlassCard variant="elevated" title={t('svcTitle')}>
         <p className="text-xs text-slate-300 mb-3">
-          Gestiona el tipo de inicio de servicios de Windows (requiere admin).
+          {t('svcDesc')}
         </p>
         <CollapsibleSection
           id="services-list"
-          title="Servicios del sistema"
+          title={t('svcSectionTitle')}
           badge={filtered.length}
           contentClassName="space-y-2"
         >
         <div className="flex items-center gap-2 mb-3">
           <input
             type="text"
-            placeholder="Filtrar servicios..."
+            placeholder={t('svcFilterPlaceholder')}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             className="flex-1 bg-[var(--panel-sunken)] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
@@ -78,7 +78,7 @@ export const ServiceManager: React.FC = () => {
             disabled={loading}
             className="px-3 py-1 text-xs bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Cargando...' : 'Refrescar'}
+            {loading ? t('commonLoading') : t('svcRefresh')}
           </button>
         </div>
         <div className="space-y-1 max-h-96 overflow-y-auto">
@@ -93,9 +93,9 @@ export const ServiceManager: React.FC = () => {
                 onChange={(e) => setStartupType(svc.Name, e.target.value)}
                 className="bg-[var(--panel-sunken)] border border-cyan-800 text-cyan-300 text-xs px-1 py-0.5 cursor-pointer"
               >
-                <option value="Automatic">Automatic</option>
-                <option value="Manual">Manual</option>
-                <option value="Disabled">Disabled</option>
+                <option value="Automatic">{t('svcStartAutomatic')}</option>
+                <option value="Manual">{t('svcStartManual')}</option>
+                <option value="Disabled">{t('svcStartDisabled')}</option>
               </select>
             </div>
           ))}

@@ -13,7 +13,7 @@ interface App {
 }
 
 export const AppInstallerPanel: React.FC = () => {
-  const { showToast, soundBeepEnabled } = useSystem();
+  const { showToast, soundBeepEnabled, t } = useSystem();
   const [apps, setApps] = useState<App[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [installing, setInstalling] = useState<string | null>(null);
@@ -24,7 +24,7 @@ export const AppInstallerPanel: React.FC = () => {
     apiFetch('/api/system/apps/catalog')
       .then((r) => r.json())
       .then((d) => setApps(d.apps || []))
-      .catch(() => showToast('No se pudo cargar el catalogo de apps.'));
+      .catch(() => showToast(t('appInstErrLoad')));
   }, []);
 
   const toggleSelect = (id: string) => {
@@ -45,9 +45,9 @@ export const AppInstallerPanel: React.FC = () => {
         body: JSON.stringify({ wingetId }),
       });
       const data = await res.json();
-      showToast(data.message || (data.success ? 'Instalado.' : 'Error.'));
+      showToast(data.message || (data.success ? t('appInstInstalled') : t('appInstError')));
     } catch {
-      showToast('Error de conexión al instalar.');
+      showToast(t('appInstErrConnection'));
     } finally {
       setInstalling(null);
     }
@@ -55,7 +55,7 @@ export const AppInstallerPanel: React.FC = () => {
 
   const installSelected = async () => {
     if (selected.size === 0) {
-      showToast('Selecciona al menos una app.');
+      showToast(t('appInstSelectAtLeast'));
       return;
     }
     setBatchInstalling(true);
@@ -63,7 +63,7 @@ export const AppInstallerPanel: React.FC = () => {
     let succeeded = 0;
     const failed: string[] = [];
     for (const app of selectedApps) {
-      showToast(`Instalando ${app.name}...`);
+      showToast(t('appInstInstallingApp').replace('{name}', app.name));
       try {
         const res = await apiFetch('/api/system/apps/install', {
           method: 'POST',
@@ -73,18 +73,21 @@ export const AppInstallerPanel: React.FC = () => {
         const data = await res.json();
         if (data.success) succeeded += 1;
         else failed.push(app.name);
-        showToast(data.message || (data.success ? `${app.name} instalado.` : `Error: ${app.name}`));
+        showToast(
+          data.message ||
+            (data.success ? t('appInstAppInstalled').replace('{name}', app.name) : t('appInstAppError').replace('{name}', app.name))
+        );
       } catch {
         failed.push(app.name);
-        showToast(`Error instalando ${app.name}.`);
+        showToast(t('appInstErrInstalling').replace('{name}', app.name));
       }
     }
     setBatchInstalling(false);
     setSelected(new Set());
     showToast(
       failed.length === 0
-        ? `Instalación batch completada: ${succeeded} apps.`
-        : `Instalación batch: ${succeeded} instaladas, ${failed.length} con error.`
+        ? t('appInstBatchDone').replace('{count}', String(succeeded))
+        : t('appInstBatchPartial').replace('{ok}', String(succeeded)).replace('{failed}', String(failed.length))
     );
   };
 
@@ -96,19 +99,19 @@ export const AppInstallerPanel: React.FC = () => {
 
   return (
     <div className="space-y-3 font-mono">
-      <LiquidGlassCard variant="elevated" title="Application Installer (winget)">
+      <LiquidGlassCard variant="elevated" title={t('appInstTitle')}>
         <p className="text-xs text-slate-300 mb-3">
-          Instala aplicaciones vía Windows Package Manager (winget). Requiere winget instalado.
+          {t('appInstDesc')}
         </p>
         <CollapsibleSection
           id="appinstaller-catalog"
-          title="Catálogo de aplicaciones"
+          title={t('appInstCatalog')}
           badge={apps.length}
           contentClassName="space-y-2"
         >
         <input
           type="text"
-          placeholder="Filtrar apps..."
+          placeholder={t('appInstFilterPlaceholder')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           className="w-full bg-[var(--panel-sunken)] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 mb-3"
@@ -119,7 +122,9 @@ export const AppInstallerPanel: React.FC = () => {
             disabled={batchInstalling}
             className="w-full mb-3 px-3 py-2 text-xs bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/30 cursor-pointer disabled:opacity-50 font-bold"
           >
-            {batchInstalling ? 'Instalando...' : `Instalar seleccionados (${selected.size})`}
+            {batchInstalling
+              ? t('appInstInstalling')
+              : t('appInstInstallSelected').replace('{count}', String(selected.size))}
           </button>
         )}
         {categories.map((cat) => {
@@ -146,7 +151,7 @@ export const AppInstallerPanel: React.FC = () => {
                       disabled={installing === app.id}
                       className="px-2.5 py-1 text-xs bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/30 cursor-pointer disabled:opacity-50"
                     >
-                      {installing === app.id ? 'Instalando...' : 'Instalar'}
+                      {installing === app.id ? t('appInstInstalling') : t('appInstInstall')}
                     </button>
                   </div>
                 ))}

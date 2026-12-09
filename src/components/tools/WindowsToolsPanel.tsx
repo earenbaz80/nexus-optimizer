@@ -24,7 +24,7 @@ interface WinFeature {
 }
 
 export const WindowsToolsPanel: React.FC = () => {
-  const { showToast, soundBeepEnabled } = useSystem();
+  const { showToast, soundBeepEnabled, t } = useSystem();
   const [tab, setTab] = useState<'dns' | 'appx' | 'features'>('dns');
 
   // DNS
@@ -52,7 +52,7 @@ export const WindowsToolsPanel: React.FC = () => {
     apiFetch('/api/system/appx')
       .then((r) => r.json())
       .then((d) => setAppxList(d.apps || []))
-      .catch(() => showToast('Error cargando AppX.'))
+      .catch(() => showToast(t('wintoolsErrLoadAppx')))
       .finally(() => setAppxLoading(false));
   };
 
@@ -61,7 +61,7 @@ export const WindowsToolsPanel: React.FC = () => {
     apiFetch('/api/system/features')
       .then((r) => r.json())
       .then((d) => setFeatures(d.features || []))
-      .catch(() => showToast('Error cargando features.'))
+      .catch(() => showToast(t('wintoolsErrLoadFeatures')))
       .finally(() => setFeaturesLoading(false));
   };
 
@@ -74,9 +74,9 @@ export const WindowsToolsPanel: React.FC = () => {
         body: JSON.stringify({ primary, secondary }),
       });
       const data = await res.json();
-      showToast(data.message || 'DNS actualizado.');
+      showToast(data.message || t('wintoolsDnsUpdated'));
     } catch {
-      showToast('Error configurando DNS.');
+      showToast(t('wintoolsErrDns'));
     } finally {
       setDnsLoading(false);
     }
@@ -90,10 +90,10 @@ export const WindowsToolsPanel: React.FC = () => {
         body: JSON.stringify({ packageFullName: pkg }),
       });
       const data = await res.json();
-      showToast(data.message || 'AppX eliminado.');
+      showToast(data.message || t('wintoolsAppxRemoved'));
       setAppxList((prev) => prev.filter((a) => a.PackageFullName !== pkg));
     } catch {
-      showToast('Error eliminando AppX.');
+      showToast(t('wintoolsErrAppx'));
     }
   };
 
@@ -105,12 +105,12 @@ export const WindowsToolsPanel: React.FC = () => {
         body: JSON.stringify({ featureName: name, enable }),
       });
       const data = await res.json();
-      showToast(data.message || 'Feature actualizada.');
+      showToast(data.message || t('wintoolsFeatureUpdated'));
       setFeatures((prev) =>
         prev.map((f) => (f.FeatureName === name ? { ...f, State: enable ? 'Enabled' : 'Disabled' } : f))
       );
     } catch {
-      showToast('Error actualizando feature.');
+      showToast(t('wintoolsErrFeature'));
     }
   };
 
@@ -120,33 +120,33 @@ export const WindowsToolsPanel: React.FC = () => {
 
   return (
     <div className="space-y-3 font-mono">
-      <LiquidGlassCard variant="elevated" title="Windows Tools (DNS, AppX, Features)">
+      <LiquidGlassCard variant="elevated" title={t('wintoolsTitle')}>
         <CollapsibleSection
           id="wintools-tools"
-          title="Herramientas disponibles"
+          title={t('wintoolsSectionTitle')}
           contentClassName="space-y-2"
         >
         <div className="flex items-center gap-2 mb-3">
-          {(['dns', 'appx', 'features'] as const).map((t) => (
+          {(['dns', 'appx', 'features'] as const).map((tabId) => (
             <button
-              key={t}
+              key={tabId}
               onClick={() => {
-                setTab(t);
-                if (t === 'appx' && appxList.length === 0) loadAppx();
-                if (t === 'features' && features.length === 0) loadFeatures();
+                setTab(tabId);
+                if (tabId === 'appx' && appxList.length === 0) loadAppx();
+                if (tabId === 'features' && features.length === 0) loadFeatures();
               }}
               className={`px-3 py-1.5 text-xs font-bold border cursor-pointer ${
-                tab === t ? 'bg-cyan-400 text-black border-white' : 'bg-[var(--panel-sunken)] text-slate-300 border-cyan-800 hover:border-cyan-400'
+                tab === tabId ? 'bg-cyan-400 text-black border-white' : 'bg-[var(--panel-sunken)] text-slate-300 border-cyan-800 hover:border-cyan-400'
               }`}
             >
-              {t === 'dns' ? 'DNS' : t === 'appx' ? 'AppX' : 'Features'}
+              {tabId === 'dns' ? t('wintoolsTabDns') : tabId === 'appx' ? t('wintoolsTabAppx') : t('wintoolsTabFeatures')}
             </button>
           ))}
         </div>
 
         {tab === 'dns' && (
           <div className="space-y-2">
-            <p className="text-xs text-slate-300">Configurar servidores DNS del sistema.</p>
+            <p className="text-xs text-slate-300">{t('wintoolsDnsDesc')}</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {dnsPresets.map((preset) => (
                 <button
@@ -164,8 +164,8 @@ export const WindowsToolsPanel: React.FC = () => {
 
         {tab === 'appx' && (
           <div className="space-y-2">
-            <p className="text-xs text-slate-300">Eliminar aplicaciones UWP/AppX (requiere admin).</p>
-            {appxLoading && <p className="text-xs text-slate-400">Cargando...</p>}
+            <p className="text-xs text-slate-300">{t('wintoolsAppxDesc')}</p>
+            {appxLoading && <p className="text-xs text-slate-400">{t('commonLoading')}</p>}
             <div className="space-y-1 max-h-60 overflow-y-auto">
               {appxList.map((app) => (
                 <div key={app.PackageFullName} className="flex items-center justify-between p-2 bg-[var(--panel-sunken)] border border-cyan-800 text-xs">
@@ -177,7 +177,7 @@ export const WindowsToolsPanel: React.FC = () => {
                     onClick={() => removeAppx(app.PackageFullName)}
                     className="px-2 py-1 text-xs bg-rose-500/20 border border-rose-400/30 text-rose-300 hover:bg-rose-500/30 cursor-pointer"
                   >
-                    Eliminar
+                    {t('wintoolsRemove')}
                   </button>
                 </div>
               ))}
@@ -189,12 +189,12 @@ export const WindowsToolsPanel: React.FC = () => {
           <div className="space-y-2">
             <input
               type="text"
-              placeholder="Filtrar features..."
+              placeholder={t('wintoolsFilterPlaceholder')}
               value={featureFilter}
               onChange={(e) => setFeatureFilter(e.target.value)}
               className="w-full bg-[var(--panel-sunken)] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
             />
-            {featuresLoading && <p className="text-xs text-slate-400">Cargando...</p>}
+            {featuresLoading && <p className="text-xs text-slate-400">{t('commonLoading')}</p>}
             <div className="space-y-1 max-h-60 overflow-y-auto">
               {filteredFeatures.map((feat) => (
                 <div key={feat.FeatureName} className="flex items-center justify-between p-2 bg-[var(--panel-sunken)] border border-cyan-800 text-xs">
@@ -210,7 +210,7 @@ export const WindowsToolsPanel: React.FC = () => {
                         : 'bg-emerald-500/20 border-emerald-400/30 text-emerald-300'
                     }`}
                   >
-                    {feat.State === 'Enabled' ? 'Deshabilitar' : 'Habilitar'}
+                    {feat.State === 'Enabled' ? t('wintoolsDisable') : t('wintoolsEnable')}
                   </button>
                 </div>
               ))}
