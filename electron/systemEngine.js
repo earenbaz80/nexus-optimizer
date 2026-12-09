@@ -6,7 +6,7 @@
 
 import { exec } from 'child_process';
 import { errorDetail } from '../src/shared/errorDetail.js';
-import { withPermissionKey } from '../src/shared/privileges.js';
+import { detectAdmin, isPermissionError } from '../src/shared/privileges.js';
 import { promisify } from 'util';
 import os from 'os';
 import fs from 'fs';
@@ -184,10 +184,17 @@ export async function executeKillProcess(pid) {
     }
     return { success: true, messageKey: 'hostKillDone', messageParams: { pid } };
   } catch (err) {
+    let detail = errorDetail(err);
+    if (isPermissionError(err)) {
+      // This path does not elevate, so a denial usually means missing admin
+      // rights. "Even with administrator rights" only fits an elevated run.
+      const elevated = isWindows && (await detectAdmin());
+      detail = { key: elevated ? 'hostElevationDenied' : 'hostPermissionDenied' };
+    }
     return {
       success: false,
       messageKey: 'hostKillFailedDetail',
-      messageParams: { pid, message: errorDetail(withPermissionKey(err)) }
+      messageParams: { pid, message: detail }
     };
   }
 }
