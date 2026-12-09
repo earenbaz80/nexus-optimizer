@@ -34,7 +34,7 @@ export const NotificationToast: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="absolute inset-0 flex items-center justify-end px-1.5"
+            className="absolute inset-x-0 bottom-0 flex items-end justify-end px-1.5"
           >
             <div className="flex items-center gap-2 max-w-md px-2.5 py-1.5 bg-[var(--panel-bar)] border-2 border-yellow-300 text-white text-xs font-bold shadow-[2px_2px_0px_rgba(0,0,0,0.8)]">
               <div
