@@ -79,6 +79,7 @@ async function main() {
     started = true;
     if (!(await waitForServer(90000))) {
       console.log('[check:focus] el server no respondió en ' + BASE);
+      stopTree(dev);
       return 1;
     }
     console.log('[check:focus] server listo');
@@ -106,7 +107,12 @@ async function main() {
     if (started) {
       console.log('[check:focus] cerrando el server de dev');
       stopTree(dev);
-      for (let i = 0; i < 20 && (await isUp()); i += 1) await sleep(250);
+      let stillUp = await isUp();
+      for (let i = 0; i < 20 && stillUp; i += 1) {
+        await sleep(250);
+        stillUp = await isUp();
+      }
+      if (stillUp) console.log('[check:focus] el :3000 sigue ocupado después de cerrar el server');
     }
   }
 }
