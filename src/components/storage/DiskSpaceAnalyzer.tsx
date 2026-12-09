@@ -19,9 +19,12 @@ import {
 import { soundEffects } from '../../utils/audioBeep';
 import { auditRealClientStorage, fetchRealHostDisks, RealDiskPartition } from '../../utils/realSystemEngine';
 
+/** A name that follows the active language; a plain string is a file name. */
+type NodeLabel = string | { key: string; vars?: Record<string, string | number> };
+
 interface TreemapItem {
   id: string;
-  name: string;
+  name: NodeLabel;
   path: string;
   sizeGb: number;
   extension?: string;
@@ -38,11 +41,25 @@ type Translate = (key: string) => string;
 const fill = (text: string, vars: Record<string, string | number>) =>
   Object.entries(vars).reduce((acc, [key, value]) => acc.replace(`{${key}}`, String(value)), text);
 
-const buildRealDisksTree = (disks: RealDiskPartition[], t: Translate): TreemapItem => {
+/** Text of a node, so the tree keeps its ids and state while the language changes. */
+const nodeLabel = (node: TreemapItem, t: Translate): string =>
+  typeof node.name === 'string' ? node.name : fill(t(node.name.key), node.name.vars ?? {});
+
+/** Node under `id`, so the open folder always reads the current tree and not a snapshot. */
+const findNode = (node: TreemapItem, id: string): TreemapItem | null => {
+  if (node.id === id) return node;
+  for (const child of node.children ?? []) {
+    const found = findNode(child, id);
+    if (found) return found;
+  }
+  return null;
+};
+
+const buildRealDisksTree = (disks: RealDiskPartition[]): TreemapItem => {
   if (!disks || disks.length === 0) {
     return {
       id: 'root',
-      name: t('diskLocalDrive'),
+      name: { key: 'diskLocalDrive' },
       path: 'C:\\',
       sizeGb: 128,
       color: 'bg-cyan-500',
@@ -52,12 +69,11 @@ const buildRealDisksTree = (disks: RealDiskPartition[], t: Translate): TreemapIt
   }
 
   const totalAllGb = disks.reduce((acc, d) => acc + (d.totalMb / 1024), 0);
-  const machineName = fill(t('diskMachine'), { count: disks.length });
 
   return {
     id: 'root',
-    name: machineName,
-    path: machineName,
+    name: { key: 'diskMachine', vars: { count: disks.length } },
+    path: '',
     sizeGb: Number(totalAllGb.toFixed(1)),
     color: 'bg-cyan-500',
     isFolder: true,
@@ -69,7 +85,7 @@ const buildRealDisksTree = (disks: RealDiskPartition[], t: Translate): TreemapIt
 
       return {
         id: `drive_${d.mount.replace(/[^a-zA-Z0-9]/g, '_')}`,
-        name: fill(t('diskDrive'), { mount: d.mount, pct: d.percentage }),
+        name: { key: 'diskDrive', vars: { mount: d.mount, pct: d.percentage } },
         path: `${d.mount}\\`,
         sizeGb: totGb,
         color: d.percentage > 85 ? 'bg-rose-500' : 'bg-cyan-500',
@@ -77,7 +93,7 @@ const buildRealDisksTree = (disks: RealDiskPartition[], t: Translate): TreemapIt
         children: [
           {
             id: `cat_sys_${d.mount}`,
-            name: isSystemDrive ? t('diskSystemFiles') : t('diskDataFiles'),
+            name: { key: isSystemDrive ? 'diskSystemFiles' : 'diskDataFiles' },
             path: `${d.mount}\\${isSystemDrive ? 'Windows' : 'Data'}`,
             sizeGb: Number((usedGb * 0.45).toFixed(1)),
             color: 'bg-indigo-500',
@@ -89,7 +105,7 @@ const buildRealDisksTree = (disks: RealDiskPartition[], t: Translate): TreemapIt
           },
           {
             id: `cat_user_${d.mount}`,
-            name: isSystemDrive ? t('diskUserFiles') : t('diskMediaFiles'),
+            name: { key: isSystemDrive ? 'diskUserFiles' : 'diskMediaFiles' },
             path: `${d.mount}\\${isSystemDrive ? 'Users' : 'Media'}`,
             sizeGb: Number((usedGb * 0.35).toFixed(1)),
             color: 'bg-amber-500',
@@ -101,7 +117,7 @@ const buildRealDisksTree = (disks: RealDiskPartition[], t: Translate): TreemapIt
           },
           {
             id: `cat_temp_${d.mount}`,
-            name: t('diskTempCache'),
+            name: { key: 'diskTempCache' },
             path: `${d.mount}\\Temp`,
             sizeGb: Number((usedGb * 0.2).toFixed(1)),
             color: 'bg-rose-500',
@@ -113,7 +129,7 @@ const buildRealDisksTree = (disks: RealDiskPartition[], t: Translate): TreemapIt
           },
           {
             id: `cat_free_${d.mount}`,
-            name: fill(t('diskFree'), { free: freeGb }),
+            name: { key: 'diskFree', vars: { free: freeGb } },
             path: `${d.mount}\\Libre`,
             sizeGb: freeGb,
             color: 'bg-emerald-500',
@@ -125,9 +141,9 @@ const buildRealDisksTree = (disks: RealDiskPartition[], t: Translate): TreemapIt
   };
 };
 
-const defaultTree = (t: Translate): TreemapItem => ({
+const defaultTree = (): TreemapItem => ({
   id: 'root',
-  name: t('diskHostDisks'),
+  name: { key: 'diskHostDisks' },
   path: 'C:\\',
   sizeGb: 400.0,
   color: 'bg-cyan-500',
@@ -138,8 +154,9 @@ const defaultTree = (t: Translate): TreemapItem => ({
 export const DiskSpaceAnalyzer: React.FC = () => {
   const { realReport, showToast, soundBeepEnabled, t } = useSystem();
   
-  const [directoryTree, setDirectoryTree] = useState<TreemapItem>(() => defaultTree(t));
-  const [currentPathStack, setCurrentPathStack] = useState<TreemapItem[]>(() => [defaultTree(t)]);
+  const [directoryTree, setDirectoryTree] = useState<TreemapItem>(defaultTree);
+  /** Ids from the root down: the open folder is read from the tree, so a purge shows at once. */
+  const [pathIds, setPathIds] = useState<string[]>(['root']);
   const [selectedItem, setSelectedItem] = useState<TreemapItem | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
@@ -147,7 +164,10 @@ export const DiskSpaceAnalyzer: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [totalUsedGb, setTotalUsedGb] = useState(0);
 
-  const currentFolder = currentPathStack[currentPathStack.length - 1];
+  const pathStack = pathIds
+    .map((id) => findNode(directoryTree, id))
+    .filter((node): node is TreemapItem => node !== null);
+  const currentFolder = pathStack[pathStack.length - 1] ?? directoryTree;
   const currentFolderUsedGb = currentFolder.children?.reduce((acc, c) => acc + (c.purged ? 0 : c.sizeGb), 0) || currentFolder.sizeGb;
 
   // Initialize directory tree from REAL host disks
@@ -160,9 +180,9 @@ export const DiskSpaceAnalyzer: React.FC = () => {
         if (isCancelled) return;
 
         if (disks && disks.length > 0) {
-          const tree = buildRealDisksTree(disks, t);
+          const tree = buildRealDisksTree(disks);
           setDirectoryTree(tree);
-          setCurrentPathStack([tree]);
+          setPathIds(['root']);
 
           const totalUsed = disks.reduce((acc, d) => acc + (d.usedMb / 1024), 0);
           setTotalUsedGb(Number(totalUsed.toFixed(1)));
@@ -175,18 +195,18 @@ export const DiskSpaceAnalyzer: React.FC = () => {
           const used = realReport.hardware.storageUsedGb;
           const fallbackTree: TreemapItem = {
             id: 'root',
-            name: fill(t('diskQuota'), { quota }),
+            name: { key: 'diskQuota', vars: { quota } },
             path: 'C:\\',
             sizeGb: quota,
             color: 'bg-cyan-500',
             isFolder: true,
             children: [
-              { id: 'f_used', name: fill(t('diskUsedSpace'), { used }), path: 'C:\\Used', sizeGb: used, color: 'bg-yellow-500', isFolder: true },
-              { id: 'f_free', name: fill(t('diskFreeSimple'), { free: quota - used }), path: 'C:\\Free', sizeGb: quota - used, color: 'bg-emerald-500', isFolder: false }
+              { id: 'f_used', name: { key: 'diskUsedSpace', vars: { used } }, path: 'C:\\Used', sizeGb: used, color: 'bg-yellow-500', isFolder: true },
+              { id: 'f_free', name: { key: 'diskFreeSimple', vars: { free: quota - used } }, path: 'C:\\Free', sizeGb: quota - used, color: 'bg-emerald-500', isFolder: false }
             ]
           };
           setDirectoryTree(fallbackTree);
-          setCurrentPathStack([fallbackTree]);
+          setPathIds(['root']);
           setTotalUsedGb(used);
           setScannedFilesCount(Math.round(used * 400));
         }
@@ -200,7 +220,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
     return () => {
       isCancelled = true;
     };
-  }, [realReport, t]);
+  }, [realReport]);
 
   // File extension statistics dynamically based on real disk usage
   const baseUsed = totalUsedGb > 0 ? totalUsedGb : 100;
@@ -215,7 +235,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
   const handleDrillDown = (item: TreemapItem) => {
     if (item.isFolder && item.children && item.children.length > 0) {
       if (soundBeepEnabled) soundEffects.navClick();
-      setCurrentPathStack([...currentPathStack, item]);
+      setPathIds([...pathIds, item.id]);
       setSelectedItem(item);
     } else {
       if (soundBeepEnabled) soundEffects.navClick();
@@ -225,7 +245,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
 
   const handleGoToBreadcrumb = (index: number) => {
     if (soundBeepEnabled) soundEffects.navClick();
-    setCurrentPathStack(currentPathStack.slice(0, index + 1));
+    setPathIds(pathIds.slice(0, index + 1));
     setSelectedItem(null);
   };
 
@@ -272,15 +292,9 @@ export const DiskSpaceAnalyzer: React.FC = () => {
       return node;
     };
 
-    const updatedTree = markPurged(directoryTree, selectedItem.id);
-    setDirectoryTree(updatedTree);
-    
-    // Also update stack
-    setCurrentPathStack((prev) => 
-      prev.map((item) => (item.id === selectedItem.id ? { ...item, purged: true, sizeGb: 0 } : item))
-    );
+    setDirectoryTree(markPurged(directoryTree, selectedItem.id));
 
-    showToast(fill(t('diskPurgeToast'), { size: selectedItem.sizeGb.toFixed(1), name: selectedItem.name }));
+    showToast(fill(t('diskPurgeToast'), { size: selectedItem.sizeGb.toFixed(1), name: nodeLabel(selectedItem, t) }));
     setSelectedItem(null);
   };
 
@@ -342,18 +356,18 @@ export const DiskSpaceAnalyzer: React.FC = () => {
             <div className="bg-[var(--panel-deep)] border border-cyan-500/50 p-1.5 flex items-center gap-1.5 text-xs sm:text-[13px] overflow-x-auto no-scrollbar font-chakra">
               <FolderOpen className="w-4 h-4 text-yellow-300 shrink-0" />
               <span className="text-slate-300 text-xs font-bold">{t('diskDirLabel')}</span>
-              {currentPathStack.map((crumb, idx) => (
+              {pathStack.map((crumb, idx) => (
                 <React.Fragment key={crumb.id}>
                   {idx > 0 && <ChevronRight className="w-3.5 h-3.5 text-cyan-500 shrink-0" />}
                   <button
                     onClick={() => handleGoToBreadcrumb(idx)}
                     className={`px-1.5 py-0.5 font-bold transition-all shrink-0 cursor-pointer ${
-                      idx === currentPathStack.length - 1
+                      idx === pathStack.length - 1
                         ? 'bg-cyan-400 text-black'
                         : 'text-cyan-300 hover:text-white underline'
                     }`}
                   >
-                    {crumb.name}
+                    {nodeLabel(crumb, t)}
                   </button>
                 </React.Fragment>
               ))}
@@ -388,6 +402,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
                       .map((child) => {
                         const percentage = Math.max(8, Math.min(100, Math.round((child.sizeGb / Math.max(currentFolderUsedGb, 1)) * 100)));
                         const isSelected = selectedItem?.id === child.id;
+                        const childLabel = nodeLabel(child, t);
 
                         if (child.purged) {
                           return (
@@ -397,7 +412,7 @@ export const DiskSpaceAnalyzer: React.FC = () => {
                             >
                               <div className="flex items-center gap-1">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                                <span className="text-xs line-through truncate max-w-[120px]">{child.name}</span>
+                                <span className="text-xs line-through truncate max-w-[120px]">{childLabel}</span>
                               </div>
                               <span className="text-xs text-emerald-400 font-bold">0.0 GB ({t('treemap_released')})</span>
                             </div>
@@ -421,8 +436,8 @@ export const DiskSpaceAnalyzer: React.FC = () => {
                                 ) : (
                                   <FileCode className="w-3.5 h-3.5 shrink-0 text-amber-300" />
                                 )}
-                                <span className={`text-xs sm:text-[13px] font-bold truncate ${isSelected ? 'text-yellow-300' : 'text-slate-100'}`} title={child.name}>
-                                  {child.name}
+                                <span className={`text-xs sm:text-[13px] font-bold truncate ${isSelected ? 'text-yellow-300' : 'text-slate-100'}`} title={childLabel}>
+                                  {childLabel}
                                 </span>
                               </div>
                               <span className="text-xs font-orbitron px-1 bg-black/60 text-cyan-300 border border-cyan-500/40 shrink-0 tabular-nums font-bold">
