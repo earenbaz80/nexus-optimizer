@@ -25,7 +25,8 @@
     "measure:ws": "node scripts/measure-working-set.mjs",
     "audit:contrast": "electron scripts/run-contrast-audit.cjs",
     "audit:focus": "electron scripts/run-focus-audit.cjs",
-    "check:focus": "npm run build && npm run audit:focus"
+    "audit:focus:clip": "electron scripts/run-focus-audit.cjs --theme=light --clip-test=uninstaller",
+    "check:focus": "node scripts/check-focus.cjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
