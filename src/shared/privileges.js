@@ -102,7 +102,9 @@ export function buildElevationLaunch(innerScriptPath) {
     '  Write-Output $_.Exception.Message',
     '  exit 1223',
     '}',
-  ].join(' ');
+    // Statements need a separator: with spaces, `exit` became an argument
+    // of Start-Process, PowerShell failed to parse and still exited 0.
+  ].join('\n');
   return {
     file: 'powershell.exe',
     args: ['-NoProfile', '-NonInteractive', '-Command', command],

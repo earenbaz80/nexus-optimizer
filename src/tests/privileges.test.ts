@@ -91,6 +91,8 @@ describe('buildElevationLaunch', () => {
     expect(command).toContain('-Verb RunAs');
     expect(command).toContain('-Wait');
     expect(command).toContain("'C:\\Temp\\nexus\\run.ps1'");
+    // `exit` must start a new statement, or Start-Process takes it as an argument.
+    expect(launch.args[3]).toMatch(/-WindowStyle Hidden\s*\n\s*exit \$p\.ExitCode/);
   });
 
   it('devuelve 1223 si el usuario rechaza el aviso', () => {
