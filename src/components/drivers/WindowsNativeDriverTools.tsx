@@ -86,7 +86,7 @@ pause
 Write-Host ">>> Nexus Optimizer: Buscando actualizaciones de software en Windows Package Manager..." -ForegroundColor Cyan
 winget upgrade
 
-Write-Host ">>> Para actualizar todos los programas y runtimes automáticamente:" -ForegroundColor Yellow
+Write-Host ">>> Para actualizar todo, ejecutá este comando:" -ForegroundColor Yellow
 Write-Host "winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements" -ForegroundColor Green
 `;
 
@@ -121,11 +121,11 @@ lsmod | head -n 25
             <h4 className="text-xs font-bold text-white uppercase flex items-center gap-2">
               <span>{t('nativeHardwareScanCommands')}</span>
               <span className="text-[10px] text-yellow-300 bg-[var(--panel-btn)] px-1 border border-yellow-400">
-                100% Real OS Execution
+                EJECUCIÓN MANUAL
               </span>
             </h4>
             <p className="text-[11px] text-slate-300">
-              Ejecución nativa en el sistema anfitrión de escritorio mediante herramientas oficiales (PowerShell, pnputil, winget, lspci, lscpu).
+              Scripts para ejecutar en tu sistema con herramientas oficiales (PowerShell, pnputil, winget, lspci, lscpu). La app solo los muestra y los copia.
             </p>
           </div>
         </div>
