@@ -14,7 +14,7 @@ const TOP_PROCESSES = 6;
  * cannot.
  */
 export const MemoryPanel: React.FC = () => {
-  const { processes, killProcess, hostInfo, telemetry, t } = useSystem();
+  const { processes, killProcess, hostInfo, telemetry, language, t } = useSystem();
   const [pending, setPending] = useState<ProcessItem | null>(null);
   const [killing, setKilling] = useState(false);
 
@@ -85,7 +85,12 @@ export const MemoryPanel: React.FC = () => {
                     />
                   </div>
                   <div className="text-[10px] text-slate-400">
-                    {share === null ? t('memPanelRamUnknown') : t('memPanelRamShare').replace('{share}', String(share))}
+                    {share === null
+                      ? t('memPanelRamUnknown')
+                      : t('memPanelRamShare').replace(
+                          '{share}',
+                          share.toLocaleString(language, { maximumFractionDigits: 1 })
+                        )}
                   </div>
                 </div>
               );
@@ -118,7 +123,7 @@ export const MemoryPanel: React.FC = () => {
                 type="button"
                 onClick={() => setPending(null)}
                 className="p-0.5 border border-rose-500/40 text-rose-200 hover:bg-rose-500/30 cursor-pointer"
-                aria-label="Cancelar"
+                aria-label={t('memPanelCancel')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>

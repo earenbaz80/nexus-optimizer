@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TRANSLATIONS } from '../i18n/translations';
+import { SUPPORTED_LANGUAGES, TRANSLATIONS } from '../i18n/translations';
 import { formatHealthCoverage } from '../shared/healthReading';
 import { buildSysInfoText } from '../shared/sysinfoReport';
 import { generateAsciiReport } from '../utils/reportExporter';
@@ -9,8 +9,6 @@ import { NO_READING, measured } from '../shared/measurement';
  * Coverage and missing-reading texts used to be hardcoded in Spanish on the
  * dashboard, header, CLI and exported report. They are translation keys now.
  */
-
-const LANGUAGES = ['es', 'en', 'de', 'fr', 'it', 'pt', 'ja'] as const;
 
 const KEYS = [
   'measurementUnavailable',
@@ -22,7 +20,7 @@ const KEYS = [
 
 describe('textos de lecturas y cobertura', () => {
   it('están definidos en los siete idiomas', () => {
-    for (const language of LANGUAGES) {
+    for (const language of SUPPORTED_LANGUAGES) {
       for (const key of KEYS) {
         const value = TRANSLATIONS[language][key];
         expect(typeof value, `${language}.${key}`).toBe('string');

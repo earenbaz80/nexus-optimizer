@@ -317,7 +317,7 @@ export const ManualDriverScanner: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-xs">
             <div className="p-1.5 bg-[var(--panel-btn)] border border-cyan-800">
               <div className="text-lg font-bold text-white">{driverScanResults.scannedCount}</div>
-              <div className="text-[10px] text-slate-300 uppercase">{t('manualScanDevicesEvaluated')}</div>
+              <div className="text-[10px] text-slate-300 uppercase">{t('manualScanDevicesRead')}</div>
             </div>
             <div className="p-1.5 bg-[var(--panel-btn)] border border-cyan-800">
               <div className="text-lg font-bold text-emerald-300">{driverScanResults.whqlCount}</div>
@@ -332,6 +332,7 @@ export const ManualDriverScanner: React.FC = () => {
             {t('manualScanFootnote')
               .replace('{drivers}', String(driverScanResults.driverCount))
               .replace('{software}', String(driverScanResults.softwareCount))}
+            {t('hostNoUpdateNote')}
           </div>
         </div>
       )}
