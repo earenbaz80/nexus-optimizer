@@ -217,9 +217,9 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
 
   const downloadHostsBlocker = () => {
     const hostsContent = `# ==============================================================================
-# Nexus Optimizer - Reglas de Bloqueo Anti-Telemetría y Rastreadores
-# Ubicación en Windows: C:\\\\Windows\\\\System32\\\\drivers\\\\etc\\\\hosts
-# Ubicación en Linux/macOS: /etc/hosts
+# ${t('hostsFileTitle')}
+# ${t('hostsFileWindowsPath')}
+# ${t('hostsFileUnixPath')}
 # ==============================================================================
 
 0.0.0.0 telemetry.microsoft.com

@@ -317,20 +317,21 @@ export const ManualDriverScanner: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-xs">
             <div className="p-1.5 bg-[var(--panel-btn)] border border-cyan-800">
               <div className="text-lg font-bold text-white">{driverScanResults.scannedCount}</div>
-              <div className="text-[10px] text-slate-300 uppercase">Dispositivos leídos</div>
+              <div className="text-[10px] text-slate-300 uppercase">{t('manualScanDevicesEvaluated')}</div>
             </div>
             <div className="p-1.5 bg-[var(--panel-btn)] border border-cyan-800">
               <div className="text-lg font-bold text-emerald-300">{driverScanResults.whqlCount}</div>
-              <div className="text-[10px] text-slate-300 uppercase">Con firma WHQL</div>
+              <div className="text-[10px] text-slate-300 uppercase">{t('manualScanWhqlCount')}</div>
             </div>
             <div className="p-1.5 bg-[var(--panel-btn)] border border-amber-600">
               <div className="text-lg font-bold text-yellow-300">{driverScanResults.softwareCount}</div>
-              <div className="text-[10px] text-yellow-300 uppercase">Paquetes de software</div>
+              <div className="text-[10px] text-yellow-300 uppercase">{t('manualScanSoftwareCount')}</div>
             </div>
           </div>
           <div className="text-[10px] text-slate-400 leading-snug">
-            {driverScanResults.driverCount} controladores y {driverScanResults.softwareCount} paquetes de software
-            leídos. El host no informa qué versión está disponible: la actualización no es verificable desde acá.
+            {t('manualScanFootnote')
+              .replace('{drivers}', String(driverScanResults.driverCount))
+              .replace('{software}', String(driverScanResults.softwareCount))}
           </div>
         </div>
       )}

@@ -7,7 +7,7 @@ import { useSystem } from '../../context/SystemContext';
  * front is better than letting the first action fail with "Access is denied".
  */
 const PrivilegeNotice = () => {
-  const { isAdmin } = useSystem();
+  const { isAdmin, t } = useSystem();
   if (isAdmin !== false) return null;
 
   return (
@@ -17,10 +17,8 @@ const PrivilegeNotice = () => {
     >
       <ShieldAlert className="w-4 h-4 text-yellow-400 shrink-0 mt-0.5" />
       <p>
-        <strong className="text-yellow-300">Sin privilegios de administrador:</strong>{' '}
-        las acciones que tocan el sistema (registro, servicios, DNS, AppX, características de Windows)
-        van a pedir confirmación de Windows al ejecutarse. Si cancelás ese aviso, la acción no se aplica
-        y la app te lo va a decir.
+        <strong className="text-yellow-300">{t('privNoticeTitle')}</strong>{' '}
+        {t('privNoticeBody')}
       </p>
     </div>
   );

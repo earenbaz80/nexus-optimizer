@@ -15,7 +15,7 @@ import {
   TelemetryData
 } from '../types/system';
 import { soundEffects } from '../utils/audioBeep';
-import { Language, TRANSLATIONS } from '../i18n/translations';
+import { Language, SUPPORTED_LANGUAGES, TRANSLATIONS } from '../i18n/translations';
 import { getFullSystemReport, FullSystemReport } from '../utils/hardwareDetector';
 import {
   carryAudioReading,
@@ -265,7 +265,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [language, setLanguageState] = useState<Language>(() => {
     try {
       const saved = localStorage.getItem('nexus_lang') || localStorage.getItem('aerocore_lang');
-      if (saved && ['es', 'en', 'de', 'fr', 'it', 'pt', 'ja'].includes(saved)) {
+      if (saved && SUPPORTED_LANGUAGES.includes(saved as Language)) {
         return saved as Language;
       }
     } catch {

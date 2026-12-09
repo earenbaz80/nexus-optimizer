@@ -14,7 +14,7 @@ const TOP_PROCESSES = 6;
  * cannot.
  */
 export const MemoryPanel: React.FC = () => {
-  const { processes, killProcess, hostInfo, telemetry } = useSystem();
+  const { processes, killProcess, hostInfo, telemetry, t } = useSystem();
   const [pending, setPending] = useState<ProcessItem | null>(null);
   const [killing, setKilling] = useState(false);
 
@@ -41,16 +41,16 @@ export const MemoryPanel: React.FC = () => {
   return (
     <CollapsibleSection
       id="monitor-top-memory"
-      title="MEMORIA REAL: PROCESOS QUE MÁS RAM USAN"
+      title={t('memPanelTitle')}
       icon={<MemoryStick className="w-3.5 h-3.5" />}
-      badge={top.length > 0 ? `TOP ${top.length}` : 'SIN LECTURA'}
-      subtitle="Lecturas del host vía /api/system/processes"
+      badge={top.length > 0 ? t('memPanelBadgeTop').replace('{count}', String(top.length)) : t('memPanelBadgeEmpty')}
+      subtitle={t('memPanelSubtitle')}
       contentClassName="pt-2"
     >
       <div className="border border-cyan-500/50 bg-[var(--panel-soft)]">
         {top.length === 0 ? (
           <p className="p-3 text-[11px] text-slate-300">
-            Todavía no hay lecturas de procesos del host. El monitor las refresca cada 5 segundos.
+            {t('memPanelEmpty')}
           </p>
         ) : (
           <div className="divide-y divide-cyan-500/20">
@@ -63,7 +63,7 @@ export const MemoryPanel: React.FC = () => {
                       <span className="text-white font-bold truncate">{proc.name}</span>
                       <span className="text-[10px] text-slate-400 font-mono shrink-0">PID {proc.pid}</span>
                       {proc.isSystem && (
-                        <span className="text-[9px] text-amber-300 border border-amber-500/50 px-1 shrink-0">SISTEMA</span>
+                        <span className="text-[9px] text-amber-300 border border-amber-500/50 px-1 shrink-0">{t('memPanelSystemBadge')}</span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -72,9 +72,9 @@ export const MemoryPanel: React.FC = () => {
                         type="button"
                         onClick={() => setPending(proc)}
                         className="px-2 py-0.5 text-[10px] font-bold bg-rose-500/20 border border-rose-400/40 text-rose-200 hover:bg-rose-500/40 cursor-pointer"
-                        title={`Finalizar ${proc.name} (PID ${proc.pid})`}
+                        title={t('memPanelKillTitle').replace('{name}', proc.name).replace('{pid}', String(proc.pid))}
                       >
-                        Finalizar
+                        {t('memPanelKill')}
                       </button>
                     </div>
                   </div>
@@ -85,7 +85,7 @@ export const MemoryPanel: React.FC = () => {
                     />
                   </div>
                   <div className="text-[10px] text-slate-400">
-                    {share === null ? 'RAM total no disponible' : `${share}% de la RAM del sistema`}
+                    {share === null ? t('memPanelRamUnknown') : t('memPanelRamShare').replace('{share}', String(share))}
                   </div>
                 </div>
               );
@@ -93,7 +93,7 @@ export const MemoryPanel: React.FC = () => {
           </div>
         )}
         <p className="p-2 border-t border-cyan-500/30 text-[10px] text-slate-400">
-          Finalizar un proceso libera su memoria mientras no vuelva a iniciarse; Windows puede negarlo o reiniciarlo.
+          {t('memPanelFootnote')}
         </p>
       </div>
 
@@ -112,7 +112,7 @@ export const MemoryPanel: React.FC = () => {
           >
             <div className="flex items-center justify-between gap-2 border-b border-rose-500/50 pb-2">
               <h3 id="memory-kill-title" className="text-sm font-bold text-rose-300 uppercase tracking-wide flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4" /> Finalizar proceso
+                <AlertTriangle className="w-4 h-4" /> {t('memPanelConfirmAction')}
               </h3>
               <button
                 type="button"
@@ -125,18 +125,20 @@ export const MemoryPanel: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-200">
-              ¿Finalizar <strong className="text-white">{pending.name}</strong> (PID {pending.pid})?
-              Ocupa <strong className="text-yellow-300">{pending.memoryMb} MB</strong>.
+              {t('memPanelConfirm')
+                .replace('{name}', pending.name)
+                .replace('{pid}', String(pending.pid))
+                .replace('{mb}', String(pending.memoryMb))}
             </p>
 
             {pending.isSystem && (
               <p className="text-[11px] text-amber-300 border border-amber-500/60 bg-amber-500/10 p-2">
-                Es un proceso de sistema. Windows puede negarse a finalizarlo o reiniciarlo solo; si lo cierra, puede afectar a otros programas.
+                {t('memPanelSystemWarning')}
               </p>
             )}
 
             <p className="text-[10px] text-slate-400">
-              La memoria vuelve si el proceso se reinicia o el sistema lo necesita de nuevo.
+              {t('memPanelMemoryNote')}
             </p>
 
             <div className="flex justify-end gap-2 pt-1">
@@ -146,7 +148,7 @@ export const MemoryPanel: React.FC = () => {
                 disabled={killing}
                 className="px-3 py-1.5 text-xs font-bold border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/20 cursor-pointer disabled:opacity-50"
               >
-                Cancelar
+                {t('memPanelCancel')}
               </button>
               <button
                 type="button"
@@ -154,7 +156,7 @@ export const MemoryPanel: React.FC = () => {
                 disabled={killing}
                 className="px-3 py-1.5 text-xs font-bold bg-rose-500 text-black hover:bg-rose-400 cursor-pointer disabled:opacity-50"
               >
-                {killing ? 'Finalizando…' : 'Finalizar proceso'}
+                {killing ? t('memPanelKilling') : t('memPanelConfirmAction')}
               </button>
             </div>
           </div>
