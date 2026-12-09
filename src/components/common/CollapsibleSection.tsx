@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { translateStored } from '../../i18n/translations';
 
 interface CollapsibleSectionProps {
   /** Stable id used to remember the open/closed state across sessions. */
@@ -85,7 +86,7 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-controls={panelId}
-          title={open ? 'Plegar sección' : 'Desplegar sección'}
+          title={open ? translateStored('secCollapse') : translateStored('secExpand')}
           className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer hover:text-white group"
         >
           <ChevronDown

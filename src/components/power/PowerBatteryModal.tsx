@@ -130,7 +130,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
           <button
             onClick={onClose}
             className="hover:bg-[var(--chrome)] hover:text-cyan-300 p-0.5 border border-black cursor-pointer"
-            aria-label="Cerrar"
+            aria-label={t('pwrCloseAria')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -178,11 +178,11 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
                       </span>
                     ) : isCharging ? (
                       <span className="text-[10px] text-yellow-300 bg-yellow-950 border border-yellow-500 px-1.5 py-0.2 font-bold flex items-center gap-1">
-                        <Zap className="w-3 h-3 text-yellow-400 fill-current" /> CARGANDO
+                        <Zap className="w-3 h-3 text-yellow-400 fill-current" /> {t('pwrCharging')}
                       </span>
                     ) : (
                       <span className="text-[10px] text-cyan-300 bg-[var(--panel-bar)] border border-cyan-500 px-1.5 py-0.2 font-bold">
-                        DESCARGANDO
+                        {t('pwrDischarging')}
                       </span>
                     )}
                   </div>
@@ -214,10 +214,10 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
             <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('batteryStatus')}</span>
               <span className="text-sm font-bold text-yellow-300 block">
-                {isCharging === null ? t('measurementUnavailable') : isCharging ? 'Conectado AC' : 'En Batería'}
+                {isCharging === null ? t('measurementUnavailable') : isCharging ? t('pwrAcConnected') : t('pwrOnBattery')}
               </span>
               <span className="text-[9px] text-cyan-300">
-                {batterySupported === true ? 'Sensor API del navegador' : t('measurementUnavailable')}
+                {batterySupported === true ? t('pwrSensorApi') : t('measurementUnavailable')}
               </span>
             </div>
 
@@ -227,17 +227,17 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
                 {t('measurementUnavailable')}
               </span>
               <span className="text-[9px] text-white">
-                La API del navegador no expone salud
+                {t('pwrHealthUnavailable')}
               </span>
             </div>
 
             <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('dischargingTime')}</span>
               <span className="text-sm font-bold text-cyan-300 block">
-                {isCharging === true ? 'Carga Completa' : formatTime(dischargingTime)}
+                {isCharging === true ? t('pwrFullCharge') : formatTime(dischargingTime)}
               </span>
               <span className="text-[9px] text-slate-300">
-                Lectura del sistema, sin estimaciones
+                {t('pwrSystemReading')}
               </span>
             </div>
 
@@ -247,7 +247,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
                 {t('measurementUnavailable')}
               </span>
               <span className="text-[9px] text-emerald-300">
-                Perfil: {boostProfile.toUpperCase()}
+                {t('pwrProfile').replace('{profile}', boostProfile.toUpperCase())}
               </span>
             </div>
           </div>
@@ -259,7 +259,9 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
               <span>{t('ecoRecommendation')}:</span>
             </span>
             <p>
-              Para alargar la vida útil de las baterías de Litio, mantén los ciclos de carga entre el 20% y el 80% y utiliza el <strong>Modo Eco</strong> cuando utilices el equipo para tareas ofimáticas, navegación o reproducción multimedia sin conexión a la pared.
+              {t('pwrCareBefore')}
+              <strong>{t('pwrCareEco')}</strong>
+              {t('pwrCareAfter')}
             </p>
           </div>
         </div>
@@ -270,7 +272,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
             onClick={onClose}
             className="px-4 py-1.5 bg-[var(--chrome)] text-cyan-300 border border-cyan-300 hover:bg-cyan-950 text-xs font-bold cursor-pointer"
           >
-            [ CERRAR ]
+            {t('pwrClose')}
           </button>
         </div>
       </div>

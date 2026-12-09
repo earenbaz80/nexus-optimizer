@@ -48,7 +48,7 @@ export const SystemSettings: React.FC = () => {
     if (perm === 'granted') {
       showToast(t('notifPermissionGranted'));
     } else {
-      showToast('Permiso de notificaciones denegado o no disponible en este navegador.');
+      showToast(t('settNotifDenied'));
     }
   };
 
@@ -156,17 +156,17 @@ export const SystemSettings: React.FC = () => {
             <div>
               <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
                 <Monitor className="w-3.5 h-3.5 text-cyan-300" />
-                <span>Tema (Oscuro/Claro)</span>
+                <span>{t('settThemeToggle')}</span>
               </h4>
               <p className="text-[10px] text-slate-300">
-                Alternar entre tema oscuro y claro.
+                {t('settThemeToggleDesc')}
               </p>
             </div>
             <button
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               className="px-3 py-1.5 rounded bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 text-xs font-semibold cursor-pointer"
             >
-              {theme === 'dark' ? 'Oscuro' : 'Claro'}
+              {theme === 'dark' ? t('settThemeDark') : t('settThemeLight')}
             </button>
           </div>
 
@@ -227,9 +227,9 @@ export const SystemSettings: React.FC = () => {
           {/* Overload Threshold Slider */}
           <div className="flex items-center justify-between pb-2 border-b border-cyan-500/40">
             <div>
-              <h4 className="text-xs font-bold text-white">Umbral de Disparo de Alarma</h4>
+              <h4 className="text-xs font-bold text-white">{t('settThresholdTitle')}</h4>
               <p className="text-[10px] text-slate-300">
-                Porcentaje de saturación en CPU o RAM para disparar la alerta.
+                {t('settThresholdDesc')}
               </p>
             </div>
             <div className="flex items-center gap-2">

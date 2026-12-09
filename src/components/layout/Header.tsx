@@ -34,6 +34,10 @@ import { PrivacySecurityModal } from '../security/PrivacySecurityModal';
 import { PowerBatteryModal } from '../power/PowerBatteryModal';
 import { downloadAsciiReport } from '../../utils/reportExporter';
 
+/** Replaces `{name}` markers in a translated text. */
+const fillText = (text: string, vars: Record<string, string>) =>
+  Object.entries(vars).reduce((acc, [key, value]) => acc.replace(`{${key}}`, value), text);
+
 interface HeaderProps {}
 
 export const Header: React.FC<HeaderProps> = () => {
@@ -166,13 +170,13 @@ export const Header: React.FC<HeaderProps> = () => {
               onClick={() => {
                 if (window.electronAPI?.close) {
                   window.electronAPI.close();
-                } else if (window.confirm('¿Desea salir de Nexus Optimizer?')) {
+                } else if (window.confirm(t('hdrExitConfirm'))) {
                   window.close();
                 }
               }}
               className="w-4 h-4 rounded-full bg-rose-500 hover:bg-rose-400 border border-rose-200/80 flex items-center justify-center text-black font-black cursor-pointer transition-transform hover:scale-110 shadow-[0_0_8px_rgba(244,63,94,0.9)]"
-              title="Cerrar (Close)"
-              aria-label="Cerrar Ventana"
+              title={t('hdrCloseTitle')}
+              aria-label={t('hdrCloseAria')}
             >
               <X className="w-2.5 h-2.5 text-black stroke-[3]" />
             </button>
@@ -186,8 +190,8 @@ export const Header: React.FC<HeaderProps> = () => {
                 }
               }}
               className="w-4 h-4 rounded-full bg-amber-400 hover:bg-amber-300 border border-amber-100/80 flex items-center justify-center text-black font-black cursor-pointer transition-transform hover:scale-110 shadow-[0_0_8px_rgba(251,191,36,0.9)]"
-              title="Minimizar (Minimize)"
-              aria-label="Minimizar Ventana"
+              title={t('hdrMinTitle')}
+              aria-label={t('hdrMinAria')}
             >
               <Minus className="w-2.5 h-2.5 text-black stroke-[3]" />
             </button>
@@ -201,8 +205,8 @@ export const Header: React.FC<HeaderProps> = () => {
                 }
               }}
               className="w-4 h-4 rounded-full bg-emerald-400 hover:bg-emerald-300 border border-emerald-100/80 flex items-center justify-center text-black font-black cursor-pointer transition-transform hover:scale-110 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
-              title="Maximizar (Maximize)"
-              aria-label="Maximizar Ventana"
+              title={t('hdrMaxTitle')}
+              aria-label={t('hdrMaxAria')}
             >
               <Square className="w-2 h-2 text-black stroke-[3]" />
             </button>
@@ -330,9 +334,12 @@ export const Header: React.FC<HeaderProps> = () => {
                   }`}
                   title={(() => {
                     const info = powerProfiles.find((p) => p.id === mode.id);
-                    if (!info) return `${t('title_boost_profile')} ${mode.label} — plan de energía de Windows`;
-                    if (!info.available) return `${t('title_boost_profile')} ${mode.label} — este equipo no tiene el plan ${info.expected}`;
-                    return `${t('title_boost_profile')} ${mode.label} — plan ${info.plan?.name}${activePowerPlan && info.plan?.name === activePowerPlan ? ' (activo)' : ''}`;
+                    const vars = { title: t('title_boost_profile'), label: mode.label };
+                    if (!info) return fillText(t('hdrBoostHint'), vars);
+                    if (!info.available) return fillText(t('hdrBoostNoPlan'), { ...vars, plan: info.expected });
+                    const plan = info.plan?.name ?? '';
+                    const isActive = Boolean(activePowerPlan && info.plan?.name === activePowerPlan);
+                    return fillText(isActive ? t('hdrBoostActive') : t('hdrBoostPlan'), { ...vars, plan });
                   })()}
                 >
                   {mode.label}
@@ -344,7 +351,11 @@ export const Header: React.FC<HeaderProps> = () => {
             <div className="flex items-center gap-1">
               <div
                 className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-[var(--chrome)] border border-cyan-300 flex items-center justify-center gap-1.5 shrink-0 hover:border-yellow-300 transition-colors cursor-default"
-                title={`Uso de CPU en Tiempo Real: ${displayCpuUsage === null ? t('measurementUnavailable') : `${displayCpuUsage}%`} | ${displayCpuModel} @ ${displayCpuFreq}`}
+                title={fillText(t('hdrCpuTitle'), {
+                  pct: displayCpuUsage === null ? t('measurementUnavailable') : `${displayCpuUsage}%`,
+                  model: displayCpuModel,
+                  freq: displayCpuFreq
+                })}
               >
                 <Cpu className="w-3.5 h-3.5 text-yellow-300 animate-pulse shrink-0" />
                 <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">CPU:</span>
@@ -390,7 +401,12 @@ export const Header: React.FC<HeaderProps> = () => {
                 onClick={purgeRamNow}
                 disabled={isPurgingRam}
                 className="h-8 px-2 sm:px-2.5 text-[11px] font-bold text-cyan-300 bg-[var(--chrome)] border border-cyan-300 hover:bg-cyan-950 hover:text-white hover:border-yellow-300 header-btn-lift flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
-                title={`${t('title_ram_purge_btn')} | Memoria Física: ${displayRamUsedGb ?? '—'} / ${displayRamTotalGb ?? '—'} GB (${displayRamPct ?? '—'}%)`}
+                title={fillText(t('hdrRamTitle'), {
+                  title: t('title_ram_purge_btn'),
+                  used: String(displayRamUsedGb ?? '—'),
+                  total: String(displayRamTotalGb ?? '—'),
+                  pct: String(displayRamPct ?? '—')
+                })}
                 aria-label="Purge RAM"
               >
                 <MemoryStick className={`w-3.5 h-3.5 shrink-0 ${isPurgingRam ? 'animate-spin text-yellow-300' : 'text-cyan-300'}`} />

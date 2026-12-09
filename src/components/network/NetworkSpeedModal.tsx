@@ -354,7 +354,9 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
               <span>{t('mtuStatus')}:</span>
             </span>
             <p>
-              {t('netMtuNote').replace('{tab}', t('navToolkit'))}
+              {t('netMtuNoteBefore')}
+              <strong>{t('netMtuTab')}</strong>
+              {t('netMtuNoteAfter')}
             </p>
           </div>
         </div>

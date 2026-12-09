@@ -4,6 +4,7 @@ import App from './App.tsx';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import './index.css';
 import { registerSW } from 'virtual:pwa-register';
+import { translateStored } from './i18n/translations';
 
 // The packaged app runs from file:// inside Electron: there is no origin to
 // scope a service worker there, so `register()` only produced a "Failed to
@@ -20,10 +21,10 @@ if (import.meta.env.PROD && !isElectronShell && typeof window !== 'undefined' &&
     registerSW({
       immediate: true,
       onNeedRefresh() {
-        console.log('[PWA] Nueva versión disponible.');
+        console.log(`[PWA] ${translateStored('pwaUpdateReady')}`);
       },
       onOfflineReady() {
-        console.log('[PWA] Aplicación lista para funcionar sin conexión.');
+        console.log(`[PWA] ${translateStored('pwaOfflineReady')}`);
       },
       onRegisterError(error: unknown) {
         console.warn('[PWA] Service worker registration error:', error);

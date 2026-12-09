@@ -114,8 +114,8 @@ export const SystemToolkit: React.FC = () => {
 
             <button
               onClick={() => {
-                voiceSynthesizer.speak("Game Turbo notice. No settings changed.");
-                showToast("Aviso de Game Turbo: no se cambió la configuración.");
+                voiceSynthesizer.speak(t('tkGameTurboToast'));
+                showToast(t('tkGameTurboToast'));
               }}
               className="w-full py-1.5 bg-yellow-500/20 border border-yellow-400/30 text-yellow-300 hover:bg-yellow-500/30 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
             >
@@ -164,15 +164,14 @@ export const SystemToolkit: React.FC = () => {
       >
         <LiquidGlassCard className="p-4 space-y-2">
           <p className="text-xs text-slate-300">
-            Los puntos de restauración reales se gestionan desde Restaurar sistema de Windows.
-            Nexus Optimizer no crea puntos fake; usa el botón para abrir la herramienta oficial.
+            {t('tkRestoreDesc')}
           </p>
           <button
             onClick={openSystemRestore}
             className="px-3 py-1.5 rounded bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-all"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Abrir Restaurar sistema de Windows</span>
+            <span>{t('tkRestoreBtn')}</span>
           </button>
         </LiquidGlassCard>
       </CollapsibleSection>
