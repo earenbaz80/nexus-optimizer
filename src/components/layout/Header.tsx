@@ -248,7 +248,7 @@ export const Header: React.FC<HeaderProps> = () => {
               onClick={() => setIsCliOpen(true)}
               className="w-8 h-8 bg-[var(--chrome)] text-cyan-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('cliTitle')}
-              aria-label="CLI Terminal"
+              aria-label={t('hdrAriaCli')}
             >
               <Terminal className="w-4 h-4" />
             </button>
@@ -258,7 +258,7 @@ export const Header: React.FC<HeaderProps> = () => {
               onClick={() => setIsBenchmarkOpen(true)}
               className="w-8 h-8 bg-[var(--chrome)] text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_benchmark_btn')}
-              aria-label="Benchmark Test"
+              aria-label={t('hdrAriaBenchmark')}
             >
               <Flame className="w-4 h-4 fill-current" />
             </button>
@@ -268,7 +268,7 @@ export const Header: React.FC<HeaderProps> = () => {
               onClick={() => setIsNetOpen(true)}
               className="w-8 h-8 bg-[var(--chrome)] text-cyan-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_network_btn')}
-              aria-label="Network Test"
+              aria-label={t('hdrAriaNetwork')}
             >
               <Wifi className="w-4 h-4" />
             </button>
@@ -278,7 +278,7 @@ export const Header: React.FC<HeaderProps> = () => {
               onClick={() => setIsSecurityOpen(true)}
               className="w-8 h-8 bg-[var(--chrome)] text-emerald-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_privacy_btn')}
-              aria-label="Privacy Shield"
+              aria-label={t('hdrAriaPrivacy')}
             >
               <ShieldCheck className="w-4 h-4" />
             </button>
@@ -288,7 +288,7 @@ export const Header: React.FC<HeaderProps> = () => {
               onClick={() => setIsBatteryOpen(true)}
               className="w-8 h-8 bg-[var(--chrome)] text-lime-400 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_battery_btn')}
-              aria-label="Battery Health"
+              aria-label={t('hdrAriaBattery')}
             >
               <Battery className="w-4 h-4" />
             </button>
@@ -311,7 +311,7 @@ export const Header: React.FC<HeaderProps> = () => {
               })}
               className="w-8 h-8 bg-[var(--chrome)] text-emerald-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_export_report_btn')}
-              aria-label="Download Report"
+              aria-label={t('hdrAriaExport')}
             >
               <Download className="w-4 h-4" />
             </button>
@@ -407,7 +407,7 @@ export const Header: React.FC<HeaderProps> = () => {
                   total: String(displayRamTotalGb ?? '—'),
                   pct: String(displayRamPct ?? '—')
                 })}
-                aria-label="Purge RAM"
+                aria-label={t('hdrAriaPurgeRam')}
               >
                 <MemoryStick className={`w-3.5 h-3.5 shrink-0 ${isPurgingRam ? 'animate-spin text-yellow-300' : 'text-cyan-300'}`} />
                 <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">RAM:</span>
@@ -456,7 +456,7 @@ export const Header: React.FC<HeaderProps> = () => {
                   : 'bg-black/40 text-black/60 border-black/40'
               }`}
               title={soundBeepEnabled ? t('beepOn') : t('beepOff')}
-              aria-label="Toggle Retro Beep"
+              aria-label={t('hdrAriaBeep')}
             >
               {soundBeepEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </button>
@@ -466,7 +466,7 @@ export const Header: React.FC<HeaderProps> = () => {
               onClick={toggleFullscreen}
               className="w-8 h-8 bg-[var(--chrome)] text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={isFullscreen ? t('fullscreenOff') : t('fullscreenOn')}
-              aria-label="Toggle Fullscreen"
+              aria-label={t('hdrAriaFullscreen')}
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
@@ -476,7 +476,7 @@ export const Header: React.FC<HeaderProps> = () => {
               onClick={() => setIsHelpOpen(true)}
               className="w-8 h-8 bg-[var(--chrome)] text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
               title={t('title_help_btn')}
-              aria-label="Help Guide"
+              aria-label={t('hdrAriaHelp')}
             >
               <HelpCircle className="w-4 h-4" />
             </button>
