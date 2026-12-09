@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getFullSystemReport, type FullSystemReport } from '../utils/hardwareDetector';
+import { translateStored } from '../i18n/translations';
 import {
   auditRealClientStorage,
   fetchRealHostConfiguration,
@@ -38,8 +39,9 @@ export interface HostInspection {
 }
 
 /** The local server did not answer: the read returned no host info at all. */
-export const HOST_UNREACHABLE_MESSAGE =
-  'El servidor local no devolvió datos del sistema.';
+export function hostUnreachableMessage(): string {
+  return translateStored('hostUnreachable');
+}
 
 export interface HostInspectionState {
   phase: HostPhase;
@@ -96,7 +98,7 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
       if (runId !== runRef.current) return;
 
       if (!host) {
-        setError(HOST_UNREACHABLE_MESSAGE);
+        setError(hostUnreachableMessage());
         setPhase('error');
         return;
       }

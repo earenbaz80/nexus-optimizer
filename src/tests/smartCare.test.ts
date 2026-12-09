@@ -4,7 +4,7 @@ import {
   summarizeScan,
   summarizeOptimization
 } from '../shared/smartCare';
-import type { ScanTexts } from '../shared/smartCare';
+import type { ScanTexts, SummaryTexts } from '../shared/smartCare';
 
 /**
  * The dashboard used to report a scan that never ran and an optimization whose
@@ -48,6 +48,20 @@ const TEXTS: ScanTexts = {
   rtt: 'Latencia RTT Real: {ms} ms',
   link: 'Enlace detectado: {value}',
   connection: 'Conexión: {value}'
+};
+
+const SUMMARY_TEXTS: SummaryTexts = {
+  measureStorage: 'almacenamiento web',
+  measureHost: 'estado del host',
+  measurePing: 'latencia de red',
+  failStorage: 'No se pudo leer el almacenamiento web.',
+  failHost: 'No se pudo leer el estado del host.',
+  failPing: 'No se pudo medir la latencia de red.',
+  purgeApplied: 'purga de caché y búferes ({mb} MB)',
+  purgeNoMb: 'La purga de búferes no reportó megabytes medidos.',
+  purgeNoResult: 'Sin resultado de la purga de búferes.',
+  cleanApplied: 'limpieza de temporales ({mb} MB)',
+  cleanUnconfirmed: 'El host no confirmó la limpieza de temporales.'
 };
 
 describe('buildScanCategories', () => {
@@ -115,7 +129,7 @@ describe('buildScanCategories', () => {
 
 describe('summarizeScan', () => {
   it('is a success only when every probe answered', () => {
-    expect(summarizeScan({ audit: EMPTY_STORAGE, host: HOST, pingMs: 40 })).toEqual({
+    expect(summarizeScan({ audit: EMPTY_STORAGE, host: HOST, pingMs: 40 }, SUMMARY_TEXTS)).toEqual({
       success: true,
       measured: ['almacenamiento web', 'estado del host', 'latencia de red'],
       failed: []
@@ -123,7 +137,7 @@ describe('summarizeScan', () => {
   });
 
   it('names the probe that failed and marks the scan incomplete', () => {
-    const summary = summarizeScan({ audit: EMPTY_STORAGE, host: HOST, pingMs: null });
+    const summary = summarizeScan({ audit: EMPTY_STORAGE, host: HOST, pingMs: null }, SUMMARY_TEXTS);
 
     expect(summary.success).toBe(false);
     expect(summary.measured).toEqual(['almacenamiento web', 'estado del host']);
@@ -131,7 +145,7 @@ describe('summarizeScan', () => {
   });
 
   it('does not treat an unreadable host as a host with no data', () => {
-    const summary = summarizeScan({ audit: null, host: null, pingMs: null });
+    const summary = summarizeScan({ audit: null, host: null, pingMs: null }, SUMMARY_TEXTS);
 
     expect(summary.success).toBe(false);
     expect(summary.failed).toHaveLength(3);
@@ -150,7 +164,8 @@ describe('summarizeOptimization', () => {
       purge: { freedMb: 8.4, details: ['Cachés purgadas: 1 contenedor.'] },
       clean: { success: true, freedMb: 120.5, details: ['user-temp: %TEMP%'] },
       categories: CATEGORIES,
-      afterHost: HOST
+      afterHost: HOST,
+      texts: SUMMARY_TEXTS
     });
 
     expect(summary.success).toBe(true);
@@ -167,7 +182,8 @@ describe('summarizeOptimization', () => {
       purge: { freedMb: 50 },
       clean: { success: true, freedMb: 900 },
       categories: CATEGORIES,
-      afterHost: null
+      afterHost: null,
+      texts: SUMMARY_TEXTS
     });
 
     expect(summary.afterRamUsedGb).toBeNull();
@@ -181,7 +197,8 @@ describe('summarizeOptimization', () => {
       purge: { freedMb: 4 },
       clean: { success: false, freedMb: 300, details: ['Error limpiando temporales: acceso denegado'] },
       categories: CATEGORIES,
-      afterHost: HOST
+      afterHost: HOST,
+      texts: SUMMARY_TEXTS
     });
 
     expect(summary.success).toBe(false);
@@ -196,7 +213,8 @@ describe('summarizeOptimization', () => {
       purge: null,
       clean: { success: true, freedMb: 10, details: [] },
       categories: CATEGORIES,
-      afterHost: HOST
+      afterHost: HOST,
+      texts: SUMMARY_TEXTS
     });
 
     // Tres categorías seleccionadas, pero solo una acción se ejecutó.
@@ -210,7 +228,8 @@ describe('summarizeOptimization', () => {
       purge: { details: ['Búfer de Resource Timing vaciado.'] },
       clean: { success: true, freedMb: 0, details: [] },
       categories: CATEGORIES,
-      afterHost: HOST
+      afterHost: HOST,
+      texts: SUMMARY_TEXTS
     });
 
     expect(summary.success).toBe(false);

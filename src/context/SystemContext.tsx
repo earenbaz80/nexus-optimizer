@@ -51,7 +51,14 @@ import {
   RealHostProcess
 } from '../utils/realSystemEngine';
 import { useHostInspection, HostInspection, HostPhase } from '../hooks/useHostInspection';
-import { buildScanCategories, scanCategoryTexts, summarizeScan, summarizeOptimization } from '../shared/smartCare';
+import {
+  buildScanCategories,
+  scanCategoryTexts,
+  summarizeScan,
+  summarizeOptimization,
+  summaryTexts,
+  type ScanReadings
+} from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
 import { actionsHeading, describeActions, incompleteRunMessage } from '../shared/actions';
 import {
@@ -83,7 +90,8 @@ interface SystemContextType {
   activePowerPlan: string | null;
   telemetry: TelemetryData;
   healthScore: number;
-  lastOptimizationDate: string;
+  /** When the last run happened, or null before the first one. */
+  lastOptimizationDate: string | null;
   totalSpaceFreedMb: number;
   totalIssuesRepaired: number;
 
@@ -356,7 +364,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [healthScore, setHealthScore] = useState<number>(85);
 
-  const [lastOptimizationDate, setLastOptimizationDate] = useState<string>('Hoy (En tiempo real)');
+  const [lastOptimizationDate, setLastOptimizationDate] = useState<string | null>(null);
   const [totalSpaceFreedMb, setTotalSpaceFreedMb] = useState<number>(0);
   const [totalIssuesRepaired, setTotalIssuesRepaired] = useState<number>(0);
 
@@ -365,6 +373,27 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [scanProgress, setScanProgress] = useState<number>(0);
   const [currentScanningCategory, setCurrentScanningCategory] = useState<string>('');
   const [scanCategories, setScanCategories] = useState<ScanCategory[]>([]);
+  // The readings the categories were built from: a language change rebuilds
+  // their texts instead of freezing the scan language.
+  const scanReadingsRef = useRef<ScanReadings | null>(null);
+
+  useEffect(() => {
+    const readings = scanReadingsRef.current;
+    if (!readings) return;
+    const rebuilt = buildScanCategories(
+      { ...readings, unavailable: t('measurementUnavailable') },
+      scanCategoryTexts(t)
+    );
+    // Numbers and status come from the current cards: a rebuild only changes texts.
+    setScanCategories((prev) =>
+      prev.map((cat) => {
+        const next = rebuilt.find((item) => item.id === cat.id);
+        return next
+          ? { ...next, count: cat.count, sizeMb: cat.sizeMb, status: cat.status, selected: cat.selected }
+          : cat;
+      })
+    );
+  }, [t]);
 
   // System validation states: strictly Windows or Linux, desktop only, real hardware detected
   const [hasCheckedSystem, setHasCheckedSystem] = useState<boolean>(false);
@@ -699,17 +728,14 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setStartupItems([]);
         setInstalledApps([]);
         setRegistryItems([]);
+        scanReadingsRef.current = null;
         setScanCategories([]);
         return;
       }
 
       // Update scan categories with actual live measurements
-      setScanCategories(
-        buildScanCategories(
-          { audit, host, report, pingMs, unavailable: t('measurementUnavailable') },
-          scanCategoryTexts(t)
-        )
-      );
+      scanReadingsRef.current = { audit, host, report, pingMs, unavailable: t('measurementUnavailable') };
+      setScanCategories(buildScanCategories(scanReadingsRef.current, scanCategoryTexts(t)));
 
       // Build 100% Real Drivers list
       const combinedDrivers: DriverItem[] = [...hostDrivers];
@@ -1048,7 +1074,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setScanProgress(100);
 
     const readings = { audit, host, report, pingMs: ping.latencyMs, unavailable: t('measurementUnavailable') };
-    const summary = summarizeScan(readings);
+    scanReadingsRef.current = readings;
+    const summary = summarizeScan(readings, summaryTexts(t));
     const measured = buildScanCategories(readings, scanCategoryTexts(t));
 
     setScanCategories((prev) =>
@@ -1100,7 +1127,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const afterHost = await fetchRealHostInfo();
     setScanProgress(90);
 
-    const summary = summarizeOptimization({ purge, clean, categories: scanCategories, afterHost });
+    const summary = summarizeOptimization({
+      purge,
+      clean,
+      categories: scanCategories,
+      afterHost,
+      texts: summaryTexts(t)
+    });
     setScanProgress(100);
     setCurrentScanningCategory('');
 

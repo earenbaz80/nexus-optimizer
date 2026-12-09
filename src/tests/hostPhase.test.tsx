@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  HOST_UNREACHABLE_MESSAGE,
+  hostUnreachableMessage,
   useHostInspection,
   type HostInspection
 } from '../hooks/useHostInspection';
@@ -112,7 +112,7 @@ describe('useHostInspection', () => {
     await mount(apply);
 
     expect(latest?.phase).toBe('error');
-    expect(latest?.error).toBe(HOST_UNREACHABLE_MESSAGE);
+    expect(latest?.error).toBe(hostUnreachableMessage());
     expect(apply).not.toHaveBeenCalled();
   });
 

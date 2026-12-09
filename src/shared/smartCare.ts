@@ -132,6 +132,38 @@ export function scanCategoryTexts(t: (key: string) => string): ScanTexts {
   };
 }
 
+/** Texts of the scan and optimization summaries; the caller passes them translated. */
+export interface SummaryTexts {
+  measureStorage: string;
+  measureHost: string;
+  measurePing: string;
+  failStorage: string;
+  failHost: string;
+  failPing: string;
+  purgeApplied: string;
+  purgeNoMb: string;
+  purgeNoResult: string;
+  cleanApplied: string;
+  cleanUnconfirmed: string;
+}
+
+/** Resolves the summary texts for a translator from the system context. */
+export function summaryTexts(t: (key: string) => string): SummaryTexts {
+  return {
+    measureStorage: t('smartMeasureStorage'),
+    measureHost: t('smartMeasureHost'),
+    measurePing: t('smartMeasurePing'),
+    failStorage: t('smartFailStorage'),
+    failHost: t('smartFailHost'),
+    failPing: t('smartFailPing'),
+    purgeApplied: t('smartPurgeApplied'),
+    purgeNoMb: t('smartPurgeNoMb'),
+    purgeNoResult: t('smartPurgeNoResult'),
+    cleanApplied: t('smartCleanApplied'),
+    cleanUnconfirmed: t('smartCleanUnconfirmed')
+  };
+}
+
 /**
  * Builds the scan categories from the measurements themselves. A missing
  * measurement yields zero, never a placeholder count/size, and the details say
@@ -220,18 +252,18 @@ export function buildScanCategories(readings: ScanReadings, texts: ScanTexts): S
 }
 
 /** Says which probes really answered; one failure makes the scan incomplete. */
-export function summarizeScan(readings: ScanReadings): ScanSummary {
+export function summarizeScan(readings: ScanReadings, texts: SummaryTexts): ScanSummary {
   const measured: string[] = [];
   const failed: string[] = [];
 
-  if (readings.audit) measured.push('almacenamiento web');
-  else failed.push('No se pudo leer el almacenamiento web.');
+  if (readings.audit) measured.push(texts.measureStorage);
+  else failed.push(texts.failStorage);
 
-  if (readings.host) measured.push('estado del host');
-  else failed.push('No se pudo leer el estado del host.');
+  if (readings.host) measured.push(texts.measureHost);
+  else failed.push(texts.failHost);
 
-  if (finiteOrNull(readings.pingMs) !== null) measured.push('latencia de red');
-  else failed.push('No se pudo medir la latencia de red.');
+  if (finiteOrNull(readings.pingMs) !== null) measured.push(texts.measurePing);
+  else failed.push(texts.failPing);
 
   return { success: failed.length === 0, measured, failed };
 }
@@ -278,8 +310,9 @@ export function summarizeOptimization(params: {
   clean: CleanResultLike | null;
   categories: OptimizationCategoryLike[];
   afterHost: HostReading | null;
+  texts: SummaryTexts;
 }): OptimizationSummary {
-  const { purge, clean, categories, afterHost } = params;
+  const { purge, clean, categories, afterHost, texts } = params;
   const applied: string[] = [];
   const failed: string[] = [];
   const details: string[] = [];
@@ -287,20 +320,20 @@ export function summarizeOptimization(params: {
 
   const purgeFreed = finiteOrNull(purge?.freedMb);
   if (purgeFreed !== null) {
-    applied.push(`purga de caché y búferes (${round1(purgeFreed)} MB)`);
+    applied.push(fill(texts.purgeApplied, { mb: round1(purgeFreed) }));
     freedMb += purgeFreed;
     if (purge?.details?.length) details.push(...purge.details);
   } else {
-    failed.push(purge ? 'La purga de búferes no reportó megabytes medidos.' : 'Sin resultado de la purga de búferes.');
+    failed.push(purge ? texts.purgeNoMb : texts.purgeNoResult);
   }
 
   if (clean?.success === true) {
     const cleanFreed = finiteOrNull(clean.freedMb) ?? 0;
-    applied.push(`limpieza de temporales (${round1(cleanFreed)} MB)`);
+    applied.push(fill(texts.cleanApplied, { mb: round1(cleanFreed) }));
     freedMb += cleanFreed;
     if (clean.details?.length) details.push(...clean.details);
   } else {
-    failed.push(clean?.details?.find((line) => Boolean(line)) || 'El host no confirmó la limpieza de temporales.');
+    failed.push(clean?.details?.find((line) => Boolean(line)) || texts.cleanUnconfirmed);
     if (clean?.details?.length) details.push(...clean.details);
   }
 
@@ -308,9 +341,10 @@ export function summarizeOptimization(params: {
   const afterRamUsedGb = afterMemMb === null ? null : Number((afterMemMb / 1024).toFixed(2));
   const afterRamPct = finiteOrNull(afterHost?.memPercentage);
 
+  // Only the junk category has a cleanup that can complete; being selected is not enough.
   const cleanedCategoryIds =
-    clean?.success === true
-      ? categories.filter((category) => category.selected && category.id === 'junk_files').map((category) => category.id)
+    clean?.success === true && categories.some((category) => category.selected && category.id === 'junk_files')
+      ? ['junk_files']
       : [];
 
   return {

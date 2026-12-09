@@ -300,7 +300,7 @@ export const Header: React.FC<HeaderProps> = () => {
                 healthSampleCount: registryItems.length + startupItems.length,
                 totalSpaceFreedMb,
                 totalIssuesRepaired,
-                lastOptimizationDate,
+                lastOptimizationDate: lastOptimizationDate ?? t('lastOptInitial'),
                 report: realReport,
                 hostInfo
               }, reportTexts(t))}

@@ -319,7 +319,7 @@ export const SmartCareDashboard: React.FC = () => {
               <div>
                 <span className="text-slate-200 text-xs font-bold block">{t('lastCheck')}</span>
                 <span className="text-white text-xs sm:text-[13px] font-semibold block break-words mt-0.5">
-                  {lastOptimizationDate}
+                  {lastOptimizationDate ?? t('lastOptInitial')}
                 </span>
               </div>
               <div>

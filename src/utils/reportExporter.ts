@@ -10,7 +10,7 @@
 
 import { FullSystemReport } from './hardwareDetector';
 import { formatHealthCoverage, readHealthScore } from '../shared/healthReading';
-import { UNAVAILABLE_TEXT, isAvailable } from '../shared/measurement';
+import { isAvailable } from '../shared/measurement';
 import { readTotalRam } from '../shared/ramReading';
 import { translateStored } from '../i18n/translations';
 
@@ -30,6 +30,8 @@ export interface AuditReportData {
 
 /** Texts the report prints; the caller passes them in the active language. */
 export interface ReportText {
+  titleAudit: string;
+  titleBenchmark: string;
   unavailable: string;
   coverageOne: string;
   coverageMany: string;
@@ -121,6 +123,8 @@ export interface ReportText {
 /** Resolves the report texts for a translator from the system context. */
 export function reportTexts(t: (key: string) => string): ReportText {
   return {
+    titleAudit: t('rptTitleAudit'),
+    titleBenchmark: t('rptTitleBenchmark'),
     unavailable: t('measurementUnavailable'),
     coverageOne: t('rptCoverageOne'),
     coverageMany: t('rptCoverageMany'),
@@ -227,6 +231,19 @@ function joinParts(parts: Array<string | null | undefined>, text: ReportText, se
   return present.length > 0 ? present.join(separator) : text.unavailable;
 }
 
+/** `label` left-padded to `width`, then the value. */
+function field(label: string, value: string, width: number): string {
+  return `${label.padEnd(width)}: ${value}`;
+}
+
+const RULE = '='.repeat(79);
+
+/** Centers a title in the 79-column rule; a longer title is left as is. */
+function centered(title: string): string {
+  if (title.length >= RULE.length) return title;
+  return `${' '.repeat(Math.floor((RULE.length - title.length) / 2))}${title}`;
+}
+
 function readCount(value: unknown, singular: string, plural: string): string | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   return `${value} ${value === 1 ? singular : plural}`;
@@ -325,16 +342,14 @@ function readSources(data: AuditReportData, text: ReportText): string {
       )
     : text.unavailable;
 
-  const line = (label: string, value: string) => `${label.padEnd(12)}: ${value}`;
-
   return [
-    line(text.srcCpu, cpu),
-    line(text.srcRam, ramSource),
-    line(text.srcGpu, gpu),
-    line(text.srcScreen, hw?.screenDetected === true ? text.srcBrowserScreen : text.unavailable),
-    line(text.srcGamut, hw?.colorGamutDetected === true ? text.srcBrowserMatchMedia : text.unavailable),
-    line(text.srcAudio, hw?.audioSampleRate != null ? text.srcBrowserAudio : text.srcNotRead),
-    line(text.srcHealth, healthSource)
+    field(text.srcCpu, cpu, 12),
+    field(text.srcRam, ramSource, 12),
+    field(text.srcGpu, gpu, 12),
+    field(text.srcScreen, hw?.screenDetected === true ? text.srcBrowserScreen : text.unavailable, 12),
+    field(text.srcGamut, hw?.colorGamutDetected === true ? text.srcBrowserMatchMedia : text.unavailable, 12),
+    field(text.srcAudio, hw?.audioSampleRate != null ? text.srcBrowserAudio : text.srcNotRead, 12),
+    field(text.srcHealth, healthSource, 12)
   ].join('\n');
 }
 
@@ -421,14 +436,13 @@ export function generateAsciiReport(
       )
     : text.unavailable;
 
-  const row = (label: string, value: string) => `* ${label.padEnd(19)}: ${value}`;
-  const reading = (label: string, value: string) => `${label.padEnd(20)}: ${value}`;
-  const prov = (label: string, value: string) => `${label.padEnd(23)}: ${value}`;
+  const row = (label: string, value: string) => `* ${field(label, value, 19)}`;
+  const reading = (label: string, value: string) => field(label, value, 20);
+  const prov = (label: string, value: string) => field(label, value, 23);
 
-  return `
-===============================================================================
-               NEXUS OPTIMIZER SYSTEM CARE & HARDWARE AUDIT REPORT
-===============================================================================
+  return `${RULE}
+${centered(text.titleAudit)}
+${RULE}
 ${reading(text.labelDate, dateStr)}
 ${reading(text.labelHealth, readHealth(data, text))}
 ${reading(text.labelRecovered, `${(data.totalSpaceFreedMb / 1024).toFixed(2)} GB`)}
@@ -474,7 +488,7 @@ ${text.sectionProvenance}
 ${prov(text.provHost, host ? text.available : text.notAvailable)}
 ${prov(text.provBrowser, data.report ? text.available : text.notAvailable)}
 ${text.disclaimer.replace('{value}', text.unavailable)}
-===============================================================================
+${RULE}
 `;
 }
 
@@ -507,13 +521,12 @@ export function generateBenchmarkReport(
 ): string {
   const dateStr = new Date().toLocaleString(text.dateLocale);
   const hw = params.report?.hardware;
-  const reading = (label: string, value: string) => `${label.padEnd(24)}: ${value}`;
-  const row = (label: string, value: string) => `* ${label.padEnd(19)}: ${value}`;
+  const reading = (label: string, value: string) => field(label, value, 24);
+  const row = (label: string, value: string) => `* ${field(label, value, 19)}`;
 
-  const content = `
-===============================================================================
-               NEXUS OPTIMIZER BENCHMARK & HARDWARE PERFORMANCE AUDIT
-===============================================================================
+  const content = `${RULE}
+${centered(text.titleBenchmark)}
+${RULE}
 ${reading(text.labelDate, dateStr)}
 ${reading(text.bmScore, `${params.totalScore} PTS`)}
 ${reading(text.bmTier, params.tierLabel)}
@@ -539,7 +552,7 @@ ${row(text.bmScreen, readScreen(hw, text))}
 ${text.bmConclusion}
 -------------------------------------------------------------------------------
 ${params.totalScore > 8000 ? text.bmGreat : text.bmAdvice}
-===============================================================================
+${RULE}
 `;
 
   return content;
