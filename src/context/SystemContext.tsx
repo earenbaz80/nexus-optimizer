@@ -61,7 +61,7 @@ import {
 } from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
 import { describeActions, incompleteRunMessage } from '../shared/actions';
-import { buildRunAuditTexts, type RunAuditRecord } from '../shared/auditLog';
+import { buildAuditTexts, type AuditTextRecord } from '../shared/auditLog';
 import {
   TELEMETRY_POLL_MS,
   appendHistoryValue,
@@ -385,7 +385,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       let changed = false;
       const next = prev.map((log) => {
         if (!log.run) return log;
-        const texts = buildRunAuditTexts(log.run, t);
+        const texts = buildAuditTexts(log.run, t);
         if (texts.action === log.action && texts.details === log.details) return log;
         changed = true;
         return { ...log, action: texts.action, details: texts.details };
@@ -1023,12 +1023,17 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       setBoostProfileState(profile);
       if (data.active?.name) setActivePowerPlan(data.active.name);
+      const run: AuditTextRecord = {
+        kind: 'power',
+        profile: profile.toUpperCase(),
+        message: data.message
+      };
       const log: AuditLog = {
         id: `log-${Date.now()}`,
         timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
         category: 'Optimization',
-        action: t('auditPowerChanged').replace('{profile}', profile.toUpperCase()),
-        details: data.message || t('auditPowerUpdated')
+        ...buildAuditTexts(run, t),
+        run
       };
       setAuditLogs((prev) => [log, ...prev]);
       showToast(data.message || t('toastProfileActive').replace('{profile}', profile.toUpperCase()));
@@ -1189,7 +1194,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             .replace('{after}', String(summary.afterRamUsedGb))
             .replace('{afterPct}', String(summary.afterRamPct));
 
-    const run: RunAuditRecord = {
+    const run: AuditTextRecord = {
       kind: 'optimization',
       purge,
       clean,
@@ -1202,7 +1207,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      ...buildRunAuditTexts(run, t),
+      ...buildAuditTexts(run, t),
       run
     };
     setAuditLogs((prev) => [newLog, ...prev]);
@@ -1485,14 +1490,19 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     setProcesses((prev) => prev.filter((p) => p.pid !== pid));
 
+    const run: AuditTextRecord = {
+      kind: 'process',
+      name: proc?.name || 'PID ' + pid,
+      pid,
+      memoryMb: proc?.memoryMb || 0,
+      message: result.message
+    };
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: t('auditProcessStopped')
-        .replace('{name}', proc?.name || 'PID ' + pid)
-        .replace('{pid}', String(pid)),
-      details: result.message || t('auditMemoryFreed').replace('{mb}', String(proc?.memoryMb || 0))
+      ...buildAuditTexts(run, t),
+      run
     };
     setAuditLogs((prev) => [newLog, ...prev]);
     showToast(result.message || t('toastKilled').replace('{name}', proc?.name || String(pid)));
@@ -1533,7 +1543,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             .replace('{after}', String(afterGb))
             .replace('{afterPct}', String(summary.afterRamPct ?? '?'));
 
-    const run: RunAuditRecord = {
+    const run: AuditTextRecord = {
       kind: 'ramPurge',
       purge: res,
       hostPurge,
@@ -1544,7 +1554,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      ...buildRunAuditTexts(run, t),
+      ...buildAuditTexts(run, t),
       run
     };
     setAuditLogs((prev) => [newLog, ...prev]);
@@ -1720,12 +1730,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (soundBeepEnabled) soundEffects.actionSuccess();
     showToast(res.message || t('toastDnsDone'));
 
+    const run: AuditTextRecord = { kind: 'dns', message: res.message };
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: t('auditDnsFlushed'),
-      details: res.message
+      ...buildAuditTexts(run, t),
+      run
     };
     setAuditLogs((prev) => [newLog, ...prev]);
   };
@@ -1741,12 +1752,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (soundBeepEnabled) soundEffects.actionSuccess();
     showToast(res.message || t('toastTcpDone'));
 
+    const run: AuditTextRecord = { kind: 'tcp', message: res.message };
     const newLog: AuditLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       category: 'Optimization',
-      action: t('auditTcpOptimized'),
-      details: res.message
+      ...buildAuditTexts(run, t),
+      run
     };
     setAuditLogs((prev) => [newLog, ...prev]);
   };

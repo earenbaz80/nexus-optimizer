@@ -14,8 +14,11 @@ import type { CleanResultLike, HostReading, OptimizationCategoryLike, PurgeResul
 import { summarizeRamPurge } from './ramPurge';
 import type { HeapPurgeLike, HostPurgeLike, RamReadingLike } from './ramPurge';
 
-/** What a run left in the host: the same data the run was reported from. */
-export type RunAuditRecord =
+/**
+ * What an entry was reported from: the measured run, or the values and host
+ * messages of a single action. The entry keeps it so its texts can be rebuilt.
+ */
+export type AuditTextRecord =
   | {
       kind: 'optimization';
       purge: PurgeResultLike | null;
@@ -31,13 +34,17 @@ export type RunAuditRecord =
       hostPurge: HostPurgeLike | null;
       beforeHost: RamReadingLike | null;
       afterHost: RamReadingLike | null;
-    };
+    }
+  | { kind: 'power'; profile: string; message?: string }
+  | { kind: 'process'; name: string; pid: number; memoryMb: number; message?: string }
+  | { kind: 'dns'; message?: string }
+  | { kind: 'tcp'; message?: string };
 
 /** The texts of an audit entry, in the language the caller passes in. */
 export interface RunAuditTexts {
   action: string;
   details: string;
-  freedSpaceMb: number;
+  freedSpaceMb?: number;
   itemsRepaired?: number;
 }
 
@@ -50,7 +57,7 @@ function failureLine(failed: string[], t: (key: string) => string): string[] {
 }
 
 function optimizationTexts(
-  record: Extract<RunAuditRecord, { kind: 'optimization' }>,
+  record: Extract<AuditTextRecord, { kind: 'optimization' }>,
   t: (key: string) => string
 ): RunAuditTexts {
   const summary = summarizeOptimization({
@@ -88,7 +95,7 @@ function optimizationTexts(
 }
 
 function ramPurgeTexts(
-  record: Extract<RunAuditRecord, { kind: 'ramPurge' }>,
+  record: Extract<AuditTextRecord, { kind: 'ramPurge' }>,
   t: (key: string) => string
 ): RunAuditTexts {
   const summary = summarizeRamPurge({
@@ -122,6 +129,27 @@ function ramPurgeTexts(
 }
 
 /** Rebuilds an entry's action and details in the language of `t`. */
-export function buildRunAuditTexts(record: RunAuditRecord, t: (key: string) => string): RunAuditTexts {
-  return record.kind === 'optimization' ? optimizationTexts(record, t) : ramPurgeTexts(record, t);
+export function buildAuditTexts(record: AuditTextRecord, t: (key: string) => string): RunAuditTexts {
+  switch (record.kind) {
+    case 'optimization':
+      return optimizationTexts(record, t);
+    case 'ramPurge':
+      return ramPurgeTexts(record, t);
+    case 'power':
+      return {
+        action: t('auditPowerChanged').replace('{profile}', record.profile),
+        details: record.message || t('auditPowerUpdated')
+      };
+    case 'process':
+      return {
+        action: t('auditProcessStopped')
+          .replace('{name}', record.name)
+          .replace('{pid}', String(record.pid)),
+        details: record.message || t('auditMemoryFreed').replace('{mb}', String(record.memoryMb))
+      };
+    case 'dns':
+      return { action: t('auditDnsFlushed'), details: record.message ?? '' };
+    case 'tcp':
+      return { action: t('auditTcpOptimized'), details: record.message ?? '' };
+  }
 }

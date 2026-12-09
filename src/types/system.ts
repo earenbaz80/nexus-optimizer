@@ -1,4 +1,4 @@
-import type { RunAuditRecord } from '../shared/auditLog';
+import type { AuditTextRecord } from '../shared/auditLog';
 
 export interface ElectronAPI {
   isElectron?: boolean;
@@ -183,8 +183,8 @@ export interface AuditLog {
   details: string;
   freedSpaceMb?: number;
   itemsRepaired?: number;
-  /** The measured run behind the texts, so a language change can rebuild them. */
-  run?: RunAuditRecord;
+  /** What the texts were built from, so a language change can rebuild them. */
+  run?: AuditTextRecord;
 }
 
 export interface TelemetryPoint {
