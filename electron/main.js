@@ -16,7 +16,6 @@ import {
   getRealSystemInfo,
   getRealProcesses,
   getRealDisks,
-  executeKillProcess,
   executeFlushDns,
   executeTuneTcp,
   executeScanDrivers
@@ -25,6 +24,7 @@ import { getCommandById, COMMAND_IDS } from '../src/shared/commandCatalog.js';
 import { detectAdmin } from '../src/shared/privileges.js';
 import { executeDeepSystemClean } from '../src/shared/systemClean.js';
 import { buildHostPurgeResult } from '../src/shared/hostPurge.js';
+import { registerKillProcessIpc } from './killProcessIpc.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -247,9 +247,9 @@ ipcMain.handle('system:get-disks', async () => {
 // The host purge neither runs nor measures anything: it answers "not measured".
 ipcMain.handle('system:purge-ram', async () => buildHostPurgeResult());
 
-ipcMain.handle('system:kill-process', async (event, pid) => {
-  return await executeKillProcess(pid);
-});
+// Same PROTECTED_PROCESSES list as the local API: lsass.exe and the other
+// critical processes are refused before taskkill runs.
+registerKillProcessIpc(ipcMain);
 
 ipcMain.handle('system:run-command', async (event, commandId) => {
   const definition = getCommandById(commandId);

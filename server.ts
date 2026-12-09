@@ -44,6 +44,7 @@ import {
   isValidTaskPath,
   buildDisableScheduledTaskScript
 } from './src/shared/scheduledTask.js';
+import { PROTECTED_PROCESSES, readProcessName } from './src/shared/processKill.js';
 import {
   LOOPBACK_HOSTNAMES,
   isSameRequestOrigin,
@@ -376,37 +377,15 @@ export async function createApp() {
   });
 
   // 11. Kill Real Host Process (validated: real PID, real owner, no critical process)
-  const PROTECTED_PROCESSES = new Set([
-    'system', 'system idle process', 'smss.exe', 'csrss.exe', 'wininit.exe',
-    'winlogon.exe', 'services.exe', 'lsass.exe', 'svchost.exe'
-  ]);
-
-  async function getProcessName(pid: number): Promise<string | null> {
-    try {
-      if (isWindows) {
-        const { stdout } = await execAdmin(
-          'tasklist.exe',
-          ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'],
-          { timeout: 8000, windowsHide: true }
-        );
-        const line = stdout.trim().split('\n')[0] || '';
-        const name = line.split('","')[0]?.replace(/"/g, '').trim();
-        return name || null;
-      }
-      const comm = fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim();
-      return comm || null;
-    } catch {
-      return null;
-    }
-  }
-
+  // The list and the name read are shared with the packaged app
+  // (electron/killProcessIpc.js); `execAdmin` keeps the server's elevation path.
   app.post('/api/system/process/kill', async (req, res) => {
     const pid = Number(req.body?.pid);
     if (!Number.isInteger(pid) || pid <= 4) {
       return res.status(400).json({ success: false, message: 'PID inválido.' });
     }
 
-    const name = await getProcessName(pid);
+    const name = await readProcessName(pid, { run: execAdmin });
     if (!name) {
       return res.status(404).json({ success: false, message: `No existe un proceso con PID ${pid}.` });
     }
