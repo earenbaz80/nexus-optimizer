@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   checks:
-    name: Typecheck, tests and build
+    name: Typecheck, i18n, tests and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -31,6 +31,9 @@ jobs:
 
       - name: Typecheck
         run: npx tsc --noEmit
+
+      - name: i18n keys
+        run: npm run check:i18n
 
       - name: Tests
         run: npx vitest run
