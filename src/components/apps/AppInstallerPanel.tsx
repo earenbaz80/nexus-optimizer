@@ -47,7 +47,7 @@ export const AppInstallerPanel: React.FC = () => {
       const data = await res.json();
       showToast(data.message || (data.success ? 'Instalado.' : 'Error.'));
     } catch {
-      showToast('Error de conexion al instalar.');
+      showToast('Error de conexión al instalar.');
     } finally {
       setInstalling(null);
     }

@@ -20,7 +20,7 @@ export const WindowsUpdatePanel: React.FC = () => {
       const data = await res.json();
       showToast(data.message || (data.success ? 'Aplicado.' : 'Error.'));
     } catch {
-      showToast('Error de conexion.');
+      showToast('Error de conexión.');
     } finally {
       setApplying(false);
     }

@@ -40,12 +40,12 @@ export const NativeScriptGenerator: React.FC = () => {
       labelKey: 'tweakPowerPlan',
       category: 'performance',
       defaultEnabled: true,
-      powershellSnippet: `# Desbloquear y activar plan de energia "Rendimiento Maximo" (Ultimate Performance)
-Write-Host "[*] Desbloqueando plan de energia Rendimiento Maximo..." -ForegroundColor Cyan
+      powershellSnippet: `# Desbloquear y activar plan de energía "Rendimiento Máximo" (Ultimate Performance)
+Write-Host "[*] Desbloqueando plan de energía Rendimiento Máximo..." -ForegroundColor Cyan
 powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61
 powercfg -setactive e9a42b02-d5df-448d-aa00-03f14749eb61`,
-      batchSnippet: `:: Desbloquear plan Rendimiento Maximo
-echo [*] Desbloqueando plan de energia Rendimiento Maximo...
+      batchSnippet: `:: Desbloquear plan Rendimiento Máximo
+echo [*] Desbloqueando plan de energía Rendimiento Máximo...
 powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61
 powercfg -setactive e9a42b02-d5df-448d-aa00-03f14749eb61`,
       bashSnippet: `# Optimizar regulador de frecuencia CPU (Performance governor)
@@ -61,16 +61,16 @@ fi`
       labelKey: 'tweakUnparkCpu',
       category: 'performance',
       defaultEnabled: true,
-      powershellSnippet: `# Desaparcar nucleos CPU para evitar latencia de reactivacion
-Write-Host "[*] Desaparcando nucleos de CPU (CPU Core Unparking)..." -ForegroundColor Cyan
+      powershellSnippet: `# Desaparcar núcleos CPU para evitar latencia de reactivación
+Write-Host "[*] Desaparcando núcleos de CPU (CPU Core Unparking)..." -ForegroundColor Cyan
 powercfg -setacvalueindex scheme_current sub_processor CPMINCORES 100
 powercfg -setactive scheme_current`,
-      batchSnippet: `:: Desaparcar nucleos CPU
-echo [*] Desaparcando nucleos de CPU...
+      batchSnippet: `:: Desaparcar núcleos CPU
+echo [*] Desaparcando núcleos de CPU...
 powercfg -setacvalueindex scheme_current sub_processor CPMINCORES 100
 powercfg -setactive scheme_current`,
-      bashSnippet: `# Desactivar estados de suspension profunda en hilos de ejecucion
-echo "[*] Desactivando reposo profundo de nucleos en Linux..."
+      bashSnippet: `# Desactivar estados de suspensión profunda en hilos de ejecución
+echo "[*] Desactivando reposo profundo de núcleos en Linux..."
 sysctl -w kernel.sched_autogroup_enabled=0 > /dev/null 2>&1`
     },
     {
@@ -78,22 +78,22 @@ sysctl -w kernel.sched_autogroup_enabled=0 > /dev/null 2>&1`
       labelKey: 'tweakUpdateCache',
       category: 'cleanup',
       defaultEnabled: true,
-      powershellSnippet: `# Purgar cache residual de Windows Update
+      powershellSnippet: `# Purgar caché residual de Windows Update
 Write-Host "[*] Vaciando SoftwareDistribution\\Download..." -ForegroundColor Yellow
 Stop-Service -Name "wuauserv" -Force -ErrorAction SilentlyContinue
 Stop-Service -Name "bits" -Force -ErrorAction SilentlyContinue
 Remove-Item -Path "$env:SystemRoot\\SoftwareDistribution\\Download\\*" -Recurse -Force -ErrorAction SilentlyContinue
 Start-Service -Name "wuauserv" -ErrorAction SilentlyContinue
 Start-Service -Name "bits" -ErrorAction SilentlyContinue`,
-      batchSnippet: `:: Purgar cache de Windows Update
+      batchSnippet: `:: Purgar caché de Windows Update
 echo [*] Vaciando SoftwareDistribution\\Download...
 net stop wuauserv >nul 2>&1
 net stop bits >nul 2>&1
 del /s /f /q "%SystemRoot%\\SoftwareDistribution\\Download\\*.*" >nul 2>&1
 net start wuauserv >nul 2>&1
 net start bits >nul 2>&1`,
-      bashSnippet: `# Limpiar cache de gestor de paquetes apt/dnf/pacman
-echo "[*] Limpiando cache de paquetes del sistema..."
+      bashSnippet: `# Limpiar caché de gestor de paquetes apt/dnf/pacman
+echo "[*] Limpiando caché de paquetes del sistema..."
 if command -v apt-get &> /dev/null; then
   sudo apt-get clean && sudo apt-get autoremove -y
 elif command -v dnf &> /dev/null; then
@@ -120,8 +120,8 @@ echo [*] Purgando temporales de usuario y Windows...
 del /s /f /q "%temp%\\*.*" 2>nul
 del /s /f /q "C:\\Windows\\Temp\\*.*" 2>nul
 del /s /f /q "C:\\Windows\\Prefetch\\*.*" 2>nul`,
-      bashSnippet: `# Purgar temporales de sistema /tmp y caches locales
-echo "[*] Limpiando /tmp y caches de usuario..."
+      bashSnippet: `# Purgar temporales de sistema /tmp y cachés locales
+echo "[*] Limpiando /tmp y cachés de usuario..."
 sudo rm -rf /tmp/* /var/tmp/* ~/.cache/* 2>/dev/null`
     },
     {
@@ -129,22 +129,22 @@ sudo rm -rf /tmp/* /var/tmp/* ~/.cache/* 2>/dev/null`
       labelKey: 'tweakTelemetry',
       category: 'privacy',
       defaultEnabled: true,
-      powershellSnippet: `# Detener telemetria de diagnostico y recoleccion
-Write-Host "[*] Desactivando servicios de telemetria DiagTrack..." -ForegroundColor Magenta
+      powershellSnippet: `# Detener telemetría de diagnóstico y recolección
+Write-Host "[*] Desactivando servicios de telemetría DiagTrack..." -ForegroundColor Magenta
 Stop-Service -Name "DiagTrack" -Force -ErrorAction SilentlyContinue
 Set-Service -Name "DiagTrack" -StartupType Disabled -ErrorAction SilentlyContinue
 Stop-Service -Name "dmwappushservice" -Force -ErrorAction SilentlyContinue
 Set-Service -Name "dmwappushservice" -StartupType Disabled -ErrorAction SilentlyContinue
 reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection" /v "AllowTelemetry" /t REG_DWORD /d 0 /f > $null`,
-      batchSnippet: `:: Detener telemetria de Windows
-echo [*] Desactivando servicios DiagTrack y recoleccion...
+      batchSnippet: `:: Detener telemetría de Windows
+echo [*] Desactivando servicios DiagTrack y recolección...
 sc stop "DiagTrack" >nul 2>&1
 sc config "DiagTrack" start=disabled >nul 2>&1
 sc stop "dmwappushservice" >nul 2>&1
 sc config "dmwappushservice" start=disabled >nul 2>&1
 reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection" /v "AllowTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1`,
-      bashSnippet: `# Neutralizar reportes de error y telemetria
-echo "[*] Desactivando telemetria y enviadores de reportes..."
+      bashSnippet: `# Neutralizar reportes de error y telemetría
+echo "[*] Desactivando telemetría y enviadores de reportes..."
 if command -v systemctl &> /dev/null; then
   sudo systemctl stop apport 2>/dev/null || true
   sudo systemctl disable apport 2>/dev/null || true
@@ -155,7 +155,7 @@ fi`
       labelKey: 'tweakWinsock',
       category: 'network',
       defaultEnabled: true,
-      powershellSnippet: `# Restablecer pila Winsock y purgar cache DNS
+      powershellSnippet: `# Restablecer pila Winsock y purgar caché DNS
 Write-Host "[*] Purgando tabla DNS y restableciendo Winsock..." -ForegroundColor Green
 Clear-DnsClientCache
 ipconfig /flushdns
@@ -166,8 +166,8 @@ echo [*] Restableciendo Winsock y vaciando DNS...
 ipconfig /flushdns >nul
 netsh winsock reset >nul
 netsh int ip reset >nul`,
-      bashSnippet: `# Vaciar caches DNS locales en Linux
-echo "[*] Vaciando cache de resolucion DNS..."
+      bashSnippet: `# Vaciar cachés DNS locales en Linux
+echo "[*] Vaciando caché de resolución DNS..."
 if command -v resolvectl &> /dev/null; then
   sudo resolvectl flush-caches
 elif command -v systemd-resolve &> /dev/null; then
@@ -249,7 +249,7 @@ fi`
 # Ejecutar en PowerShell como Administrador (Run as Administrator)
 # ==============================================================================
 
-Write-Host ">>> Iniciando Optimizacion Personalizada Nexus Optimizer..." -ForegroundColor Green
+Write-Host ">>> Iniciando Optimización Personalizada Nexus Optimizer..." -ForegroundColor Green
 `;
       const snippets = activeTweaks.map(t => t.powershellSnippet).join('\n\n');
       const footer = `\n\nWrite-Host ">>> ¡Optimizaciones aplicadas exitosamente por Nexus Optimizer!" -ForegroundColor Green
@@ -268,7 +268,7 @@ Pause
 title Nexus Optimizer Custom Optimizer
 color 0b
 echo ========================================================
-echo       NEXUS OPTIMIZER - OPTIMIZACION PERSONALIZADA
+echo       NEXUS OPTIMIZER - OPTIMIZACIÓN PERSONALIZADA
 echo ========================================================
 echo.
 `;
@@ -277,7 +277,7 @@ echo.
 echo [*] Todas las tareas seleccionadas han finalizado correctamente.
 pause
 `;
-      return header + (snippets || ':: No se seleccionaron modulos de optimizacion.') + footer;
+      return header + (snippets || ':: No se seleccionaron módulos de optimización.') + footer;
     }
 
     // Bash
@@ -288,12 +288,12 @@ pause
 # Ejecutar: chmod +x script.sh && sudo ./script.sh
 # ==============================================================================
 
-echo ">>> Iniciando Optimizacion Personalizada Nexus Optimizer..."
+echo ">>> Iniciando Optimización Personalizada Nexus Optimizer..."
 `;
     const snippets = activeTweaks.map(t => t.bashSnippet).join('\n\n');
-    const footer = `\n\necho ">>> Tareas de kernel finalizadas con exito."
+    const footer = `\n\necho ">>> Tareas de kernel finalizadas con éxito."
 `;
-    return header + (snippets || '# No se seleccionaron modulos de optimizacion.') + footer;
+    return header + (snippets || '# No se seleccionaron módulos de optimización.') + footer;
   }, [selectedTweaks, customFormat, tweakOptions]);
 
   // Standard static full scripts
@@ -304,7 +304,7 @@ echo ">>> Iniciando Optimizacion Personalizada Nexus Optimizer..."
       ext: '.ps1',
       description: 'Script completo estándar: purga profunda, reparación DISM y desactivación de telemetría.',
       content: `# ==============================================================================
-# Nexus Optimizer - Script Completo de Optimizacion Nativa
+# Nexus Optimizer - Script Completo de Optimización Nativa
 # Ejecutar en PowerShell como Administrador
 # ==============================================================================
 
@@ -325,14 +325,14 @@ foreach ($dir in $TempDirs) {
 # 3. Vaciar Papelera
 Clear-RecycleBin -Force -ErrorAction SilentlyContinue
 
-# 4. Desactivar Telemetria DiagTrack
+# 4. Desactivar Telemetría DiagTrack
 Stop-Service -Name "DiagTrack" -Force -ErrorAction SilentlyContinue
 Set-Service -Name "DiagTrack" -StartupType Disabled -ErrorAction SilentlyContinue
 
 # 5. ComponentCleanup DISM
 dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase
 
-Write-Host ">>> ¡Mantenimiento Completado con Exito!" -ForegroundColor Green
+Write-Host ">>> ¡Mantenimiento Completado con Éxito!" -ForegroundColor Green
 `
     },
     batch: {
@@ -346,18 +346,18 @@ color 0b
 echo ========================================================
 echo       NEXUS OPTIMIZER - LIMPIEZA RAPIDA
 echo ========================================================
-echo [*] Vaciando cache de resolucion DNS...
+echo [*] Vaciando caché de resolución DNS...
 ipconfig /flushdns
 echo [*] Purgando temporales...
 del /s /f /q "%temp%\\*.*" 2>nul
 del /s /f /q "C:\\Windows\\Temp\\*.*" 2>nul
 echo [*] Vaciando papelera...
 rd /s /q %systemdrive%\\$Recycle.bin 2>nul
-echo [*] Desactivando telemetria...
+echo [*] Desactivando telemetría...
 sc stop "DiagTrack" >nul 2>&1
 sc config "DiagTrack" start=disabled >nul 2>&1
 echo.
-echo [*] Optimizacion finalizada.
+echo [*] Optimización finalizada.
 pause
 `
     },
@@ -373,10 +373,10 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
-echo "[1/4] Vaciando caches DNS..."
+echo "[1/4] Vaciando cachés DNS..."
 systemd-resolve --flush-caches 2>/dev/null || resolvectl flush-caches 2>/dev/null
 
-echo "[2/4] Purgando archivos temporales y caches..."
+echo "[2/4] Purgando archivos temporales y cachés..."
 rm -rf /tmp/* /var/tmp/* ~/.cache/* 2>/dev/null
 
 echo "[3/4] Limpiando paquetes huerfanos..."
@@ -388,7 +388,7 @@ elif command -v pacman &> /dev/null; then
   pacman -Sc --noconfirm
 fi
 
-echo ">>> Sistema optimizado con exito."
+echo ">>> Sistema optimizado con éxito."
 `
     }
   };

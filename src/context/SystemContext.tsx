@@ -1242,9 +1242,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
     if (driver.signature === 'whql') {
-      showToast(driver.name + ': firma WHQL valida (' + (driver.signerName || 'Microsoft Windows Hardware Compatibility Publisher') + '). Version instalada ' + driver.currentVersion + '.');
+      showToast(driver.name + ': firma WHQL válida (' + (driver.signerName || 'Microsoft Windows Hardware Compatibility Publisher') + '). Versión instalada ' + driver.currentVersion + '.');
     } else if (driver.signature === 'vendor') {
-      showToast(driver.name + ': catalogo con firma valida de ' + (driver.signerName || 'un tercero') + ', sin certificacion WHQL.');
+      showToast(driver.name + ': catálogo con firma válida de ' + (driver.signerName || 'un tercero') + ', sin certificación WHQL.');
     } else if (driver.signature === 'unsigned') {
       showToast(driver.name + ': el catalogo del paquete no valida su firma. Revisalo antes de usarlo.');
     } else {
@@ -1255,7 +1255,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const verifySingleSoftware = useCallback(async (id: string) => {
     if (soundBeepEnabled) soundEffects.scanTick();
-    showToast('La verificacion automatica de paquetes no esta disponible; revisa el instalador del fabricante.');
+    showToast('La verificación automática de paquetes no está disponible; revisa el instalador del fabricante.');
   }, [soundBeepEnabled, showToast]);
 
   const openExternalUrl = async (url: string) => {

@@ -34,7 +34,7 @@ export const PresetsPanel: React.FC = () => {
       const data = await res.json();
       showToast(data.message || (data.success ? 'Preset aplicado.' : 'Error.'));
     } catch {
-      showToast('Error de conexion al aplicar preset.');
+      showToast('Error de conexión al aplicar preset.');
     } finally {
       setApplying(null);
     }
