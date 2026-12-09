@@ -5,12 +5,15 @@
  *
  * 1. Corre el build (el server sirve `dist`, así se mide el CSS que se entrega).
  * 2. Arranca `npm run dev` en 127.0.0.1:3000 si el puerto está libre.
- * 3. Corre `npm run audit:focus` y hereda su código de salida.
- * 4. Cierra el server que arrancó este script.
+ * 3. Corre las tres pruebas de recorte (`right,bottom`, `right` y `right` en el
+ *    header, cuyo anillo va por dentro), que deben ver el recorte y salir con 0.
+ * 4. Corre `npm run audit:focus` al final, para que los JSON de verificación
+ *    queden con la medición real.
+ * 5. Cierra el server que arrancó este script, una sola vez.
  *
  * Si el :3000 ya está arriba, se usa ese server y no se cierra: no es nuestro.
- * Sale con 1 si el build falla, si el server no llega a responder o si el
- * auditor falla.
+ * Sale con 1 si el build falla, si el server no llega a responder o si alguna
+ * de las corridas falla.
  */
 const { spawn, spawnSync } = require('child_process');
 const http = require('http');
@@ -83,9 +86,21 @@ async function main() {
 
   try {
     const electron = require('electron');
-    const run = spawnSync(electron, [path.join('scripts', 'run-focus-audit.cjs')], { cwd: ROOT, stdio: 'inherit' });
-    const code = run.status === null ? 1 : run.status;
-    console.log('[check:focus] auditor terminó con código ' + code);
+    const script = path.join('scripts', 'run-focus-audit.cjs');
+    const runs = [
+      { label: 'prueba de recorte right,bottom', args: ['--theme=light', '--clip-test=uninstaller'] },
+      { label: 'prueba de recorte right', args: ['--theme=light', '--clip-test=uninstaller', '--clip-side=right'] },
+      { label: 'prueba de recorte right con anillo interior (header)', args: ['--theme=light', '--clip-test=header', '--clip-side=right'] },
+      { label: 'auditor normal (oscuro y claro)', args: [] }
+    ];
+    let code = 0;
+    for (const step of runs) {
+      console.log('[check:focus] ' + step.label);
+      const run = spawnSync(electron, [script, ...step.args], { cwd: ROOT, stdio: 'inherit' });
+      const status = run.status === null ? 1 : run.status;
+      console.log('[check:focus] ' + step.label + ' terminó con código ' + status);
+      if (status !== 0 && code === 0) code = status;
+    }
     return code;
   } finally {
     if (started) {

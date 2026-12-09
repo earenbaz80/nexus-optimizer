@@ -49,6 +49,15 @@ const THEME_ARG = (process.argv.find((arg) => arg.startsWith('--theme=')) || '')
 const THEME_REQUEST = THEME_ARG || process.env.FOCUS_THEME;
 const THEMES = THEME_REQUEST ? [THEME_REQUEST === 'light' ? 'light' : 'dark'] : ['dark', 'light'];
 const MIN_RATIO = Number(process.env.FOCUS_MIN_RATIO || 3);
+// Tamaño de la ventana de medición: --size=900x800 o AUDIT_SIZE. Sirve para
+// ver si el layout angosto recorta algún anillo.
+const SIZE_ARG = (process.argv.find((arg) => arg.startsWith('--size=')) || '').slice('--size='.length);
+// `--app` mide la ventana de la app Electron real (main.js), con su preload,
+// su CSP y su tamaño, en lugar de una ventana offscreen sobre el server.
+const APP_MODE = process.argv.includes('--app');
+const SIZE = (SIZE_ARG || process.env.AUDIT_SIZE || '1400x900').split('x').map(Number);
+const WINDOW_WIDTH = SIZE[0] > 0 ? SIZE[0] : 1400;
+const WINDOW_HEIGHT = SIZE[1] > 0 ? SIZE[1] : 900;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -241,48 +250,122 @@ const TARGETS = [
 app.disableHardwareAcceleration();
 
 app.whenReady().then(async () => {
-  const cookie = await getSessionCookie();
-  const inventory = await readInventory(cookie);
-  if (inventory.count <= 0) {
-    console.log('FOCUS_ERROR inventario vacío en ' + BASE + ': ' + JSON.stringify(inventory));
-    console.log('FOCUS_ERROR se necesita al menos un programa instalado para medir el botón "Desinstalar"');
-    app.exit(1);
-    return;
+  if (!APP_MODE) {
+    const cookie = await getSessionCookie();
+    const inventory = await readInventory(cookie);
+    if (inventory.count <= 0) {
+      console.log('FOCUS_ERROR inventario vacío en ' + BASE + ': ' + JSON.stringify(inventory));
+      console.log('FOCUS_ERROR se necesita al menos un programa instalado para medir el botón "Desinstalar"');
+      app.exit(1);
+      return;
+    }
+    console.log('FOCUS_INVENTORY programas=' + inventory.count);
+    await session.defaultSession.cookies.set({ url: BASE, name: 'nexus_session', value: cookie, httpOnly: true });
   }
-  console.log('FOCUS_INVENTORY programas=' + inventory.count);
-  await session.defaultSession.cookies.set({ url: BASE, name: 'nexus_session', value: cookie, httpOnly: true });
 
-  const win = new BrowserWindow({
-    width: 1400,
-    height: 900,
-    show: false,
-    webPreferences: { offscreen: true, backgroundThrottling: false }
+  /**
+   * Bitmap BGRA a lector de píxeles sRGB, con límites de la imagen. `scaleX` y
+   * `scaleY` pasan de píxeles CSS (los de getBoundingClientRect) a píxeles de la
+   * captura, que en la app real pueden no coincidir por zoom o escala de pantalla.
+   */
+  const reader = (bitmap, width, height, scaleX = 1, scaleY = 1) => ({
+    scaleX,
+    scaleY,
+    /** Lee un píxel del bitmap por coordenadas de la imagen (device px). */
+    atDevice: (px, py) => {
+      // Los bordes del control pueden caer fuera del bitmap si la ventana es chica.
+      const x = Math.min(Math.max(Math.round(px), 0), width - 1);
+      const y = Math.min(Math.max(Math.round(py), 0), height - 1);
+      const i = (y * width + x) * 4;
+      return { r: bitmap[i + 2], g: bitmap[i + 1], b: bitmap[i] };
+    }
   });
-  win.webContents.setFrameRate(30);
 
-  let lastPaint = null;
-  win.webContents.on('paint', (_event, _dirty, image) => { lastPaint = image; });
+  let win;
+  let snapshot;
+
+  if (APP_MODE) {
+    // Arranca la app real: main.js crea su ventana, registra el preload y el CSP.
+    // La sesión lleva la cookie del server para que la app cargue como siempre.
+    const appCookie = await getSessionCookie().catch(() => null);
+    if (appCookie) {
+      await session.defaultSession.cookies.set({ url: BASE, name: 'nexus_session', value: appCookie, httpOnly: true });
+    }
+    const url = require('url');
+    // En modo app se carga el HTML empaquetado de `dist` desde disco: es el CSS
+    // que se entrega, con el preload y el CSP reales de la app.
+    if (!process.env.VITE_DEV_SERVER_URL) {
+      process.env.VITE_DEV_SERVER_URL = url.pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href;
+    }
+    await import(url.pathToFileURL(path.join(__dirname, '..', 'electron', 'main.js')).href);
+    for (let i = 0; i < 120 && !BrowserWindow.getAllWindows().length; i += 1) await sleep(250);
+    win = BrowserWindow.getAllWindows()[0];
+    if (!win) {
+      console.log('FOCUS_ERROR la app no abrió ninguna ventana');
+      app.exit(1);
+      return;
+    }
+    // La ventana nace en about:blank y main.js la carga después: hay que esperar
+    // a que tenga URL real y a que la barra lateral exista.
+    win.webContents.on('did-fail-load', (_e, code, desc, failedUrl) => {
+      console.log('APP_FAIL_LOAD ' + code + ' ' + desc + ' ' + failedUrl);
+    });
+    let ready = false;
+    for (let i = 0; i < 240 && !ready; i += 1) {
+      const url = win.webContents.getURL();
+      // La app puede cargar http (server) o file (HTML empaquetado).
+      if (url && url !== 'about:blank') {
+        try {
+          ready = await win.webContents.executeJavaScript('!!document.querySelector("aside button")', true);
+        } catch {
+          ready = false;
+        }
+      }
+      if (!ready) await sleep(500);
+    }
+    console.log('FOCUS_MODE app url=' + win.webContents.getURL() + ' lista=' + ready);
+    if (!ready) {
+      const start = await win.webContents.executeJavaScript(
+        'JSON.stringify({ text: (document.body ? document.body.innerText : "").slice(0, 160), asides: document.querySelectorAll("aside").length, buttons: document.querySelectorAll("button").length })',
+        true
+      ).catch((err) => 'error: ' + err.message);
+      console.log('FOCUS_ERROR la app no terminó de cargar: ' + JSON.stringify(start));
+      app.exit(1);
+      return;
+    }
+    snapshot = async () => {
+      const image = await win.webContents.capturePage();
+      const { width, height } = image.getSize();
+      const view = await win.webContents.executeJavaScript('({ w: innerWidth, h: innerHeight })', true);
+      const scaleX = view.w > 0 ? width / view.w : 1;
+      const scaleY = view.h > 0 ? height / view.h : 1;
+      return reader(image.toBitmap(), width, height, scaleX, scaleY);
+    };
+  } else {
+    console.log('FOCUS_SIZE ' + WINDOW_WIDTH + 'x' + WINDOW_HEIGHT);
+    win = new BrowserWindow({
+      width: WINDOW_WIDTH,
+      height: WINDOW_HEIGHT,
+      show: false,
+      webPreferences: { offscreen: true, backgroundThrottling: false }
+    });
+    win.webContents.setFrameRate(30);
+
+    let lastPaint = null;
+    win.webContents.on('paint', (_event, _dirty, image) => { lastPaint = image; });
+
+    /** Fuerza un frame y devuelve una función para leer píxeles en sRGB (bitmap BGRA). */
+    snapshot = async () => {
+      lastPaint = null;
+      win.webContents.invalidate();
+      for (let i = 0; i < 40 && !lastPaint; i++) await sleep(50);
+      if (!lastPaint) throw new Error('la ventana no pintó ningún frame');
+      const { width, height } = lastPaint.getSize();
+      return reader(lastPaint.toBitmap(), width, height);
+    };
+  }
 
   const js = (code) => win.webContents.executeJavaScript(code, true);
-
-  /** Fuerza un frame y devuelve una función para leer píxeles en sRGB (bitmap BGRA). */
-  const snapshot = async () => {
-    lastPaint = null;
-    win.webContents.invalidate();
-    for (let i = 0; i < 40 && !lastPaint; i++) await sleep(50);
-    if (!lastPaint) throw new Error('la ventana no pintó ningún frame');
-    const bitmap = lastPaint.toBitmap();
-    const { width, height } = lastPaint.getSize();
-    return {
-      at: (x, y) => {
-        // Los bordes del control pueden caer fuera del bitmap si la ventana es chica.
-        const px = Math.min(Math.max(x, 0), width - 1);
-        const py = Math.min(Math.max(y, 0), height - 1);
-        const i = (py * width + px) * 4;
-        return { r: bitmap[i + 2], g: bitmap[i + 1], b: bitmap[i] };
-      }
-    };
-  };
 
   const activeState = () => js(`(() => {
     const el = document.activeElement;
@@ -336,10 +419,20 @@ app.whenReady().then(async () => {
    */
   const measureEdge = async (rect, ring) => {
     const cap = await snapshot();
-    const centerX = rect.x + Math.floor(rect.w / 2);
-    const centerY = rect.y + Math.floor(rect.h / 2);
-    const rightX = rect.x + rect.w - 1;
-    const bottomY = rect.y + rect.h - 1;
+    // Todo se mide en píxeles de la captura. Con zoom o escala de pantalla, un
+    // píxel CSS no es un píxel de imagen y la muestra saltearía el anillo.
+    const scaleX = cap.scaleX || 1;
+    const scaleY = cap.scaleY || 1;
+    const ringWidth = Math.max(1, Math.round(ring.width * Math.max(scaleX, scaleY)));
+    const x0 = Math.round(rect.x * scaleX);
+    const y0 = Math.round(rect.y * scaleY);
+    const width = Math.round(rect.w * scaleX);
+    const height = Math.round(rect.h * scaleY);
+    const centerX = x0 + Math.floor(width / 2);
+    const centerY = y0 + Math.floor(height / 2);
+    const rightX = x0 + width - 1;
+    const bottomY = y0 + height - 1;
+    const reach = Math.max(6, Math.round(6 * Math.max(scaleX, scaleY)));
     // Un lado tiene anillo si aparece una banda con el color y el ancho que el
     // navegador declara para el outline, y en el lado correcto del borde: por
     // fuera con offset positivo, por dentro con offset negativo. Sin eso, el
@@ -347,12 +440,14 @@ app.whenReady().then(async () => {
     const hasRing = (bands) =>
       ring.width > 0 && bands.some((b) => {
         if (css(b.color) !== ring.color) return false;
-        if (b.pixels < Math.max(1, ring.width - 1)) return false;
-        return ring.offset > 0 ? b.to < 0 : b.from >= 0;
+        if (b.pixels < Math.max(1, ringWidth - 1)) return false;
+        // Un píxel de tolerancia: con zoom o escala de pantalla el borde cae
+        // entre dos píxeles de la captura.
+        return ring.offset > 0 ? b.to <= 0 : b.from >= -1;
       });
     const scan = (at) => {
       const pixels = [];
-      for (let d = -6; d <= 6; d += 1) pixels.push({ d, c: at(d) });
+      for (let d = -reach; d <= reach; d += 1) pixels.push({ d, c: at(d) });
       const bands = toBands(pixels);
       return {
         bands,
@@ -362,12 +457,12 @@ app.whenReady().then(async () => {
       };
     };
     const format = (bands) => bands.map((b) => `${b.from >= 0 ? '+' : ''}${b.from}: ${css(b.color)} x${b.pixels}`);
-    const topEdge = scan((d) => cap.at(centerX, rect.y + d));
-    const leftEdge = scan((d) => cap.at(rect.x + d, centerY));
+    const topEdge = scan((d) => cap.atDevice(centerX, y0 + d));
+    const leftEdge = scan((d) => cap.atDevice(x0 + d, centerY));
     // En el borde derecho e inferior la distancia se mide hacia adentro, para
     // que `d` negativo sea siempre afuera y `d` positivo siempre adentro.
-    const rightEdge = scan((d) => cap.at(rightX - d, centerY));
-    const bottomEdge = scan((d) => cap.at(centerX, bottomY - d));
+    const rightEdge = scan((d) => cap.atDevice(rightX - d, centerY));
+    const bottomEdge = scan((d) => cap.atDevice(centerX, bottomY - d));
     return {
       exterior: css(topEdge.bands[0].color),
       interior: css(topEdge.bands[topEdge.bands.length - 1].color),
@@ -390,10 +485,10 @@ app.whenReady().then(async () => {
   const out = { generatedAt: new Date().toISOString(), minRatio: MIN_RATIO, themes: {} };
 
   for (const theme of THEMES) {
-    await win.loadURL(BASE);
+    if (!APP_MODE) await win.loadURL(BASE);
     await js(`localStorage.setItem('nexus_theme', ${JSON.stringify(theme)})`);
     await win.webContents.reload();
-    await sleep(1800);
+    await sleep(APP_MODE ? 3000 : 1800);
     for (let i = 0; i < 120; i++) {
       if (await js("!!document.querySelector('aside button')")) break;
       await sleep(500);

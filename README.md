@@ -32,6 +32,8 @@ For each control it reports the indicator band on each edge, its width and its c
 
 A point fails when any of the four edges has no ring band, or when the ring has less than 3:1 against a neighbour. A missing band means the ring is not painted on that side, usually because the container clipped it with `overflow`.
 
+The window is 1400x900 by default. Add `--size=900x800` (or set `AUDIT_SIZE`) to measure a narrower layout. Add `--app` to measure inside the real Electron window instead: it runs `electron/main.js`, loads the built `dist/index.html` with the app preload and CSP, and reads pixels with `capturePage`. The app window appears on screen while it runs.
+
 The command needs the dev server on `http://127.0.0.1:3000` (`npm run dev` in another terminal). It exits with code 1 when any point fails, when the server returns an empty software inventory, or when the run cannot start. It exits with 0 only when every measured point passes.
 
 `npm run audit:focus:clip` is the test of that rule. It forces the light theme, moves the "Desinstalar" button 4 px inside a box with `overflow: hidden` that is 4 px larger than the button, so the ring fits on the top and left sides and is cut on the right and bottom. The test passes only when the point fails and `clipped` is exactly `["right","bottom"]`. It exits with code 0 when it sees that, and with 1 when it does not, so a test that sees nothing reads as a failure. Run it with the dev server up.
