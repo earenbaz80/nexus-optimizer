@@ -662,14 +662,14 @@ body:focus-visible {
 }
 
 /* Botones de peligro del Desinstalador. En tema claro el relleno rosa deja el
-   anillo interior en 2,57:1, así que el anillo va por fuera como en la consola:
-   los mismos 3px de --focus-ring separados 2px del borde, sobre el fondo del
-   panel en los dos lados (6,4:1). El tema oscuro no necesita el cambio: su
+   anillo interior en 2,57:1, así que se usa la misma receta que en la consola:
+   una línea blanca de 1px separa el relleno del anillo oscuro de 2px, que va
+   por fuera y se lee contra el fondo del panel. El tema oscuro no cambia: su
    anillo amarillo por dentro ya pasa contra el rosa. */
 :root[data-theme="light"] .focus-ring-outside:focus-visible {
-  outline: 3px solid var(--focus-ring) !important;
-  outline-offset: 2px !important;
-  box-shadow: none !important;
+  outline: 2px solid #0b0b0b !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85) !important;
 }
 
 

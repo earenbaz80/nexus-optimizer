@@ -24,7 +24,8 @@
     "test:watch": "vitest",
     "measure:ws": "node scripts/measure-working-set.mjs",
     "audit:contrast": "electron scripts/run-contrast-audit.cjs",
-    "audit:focus": "electron scripts/run-focus-audit.cjs"
+    "audit:focus": "electron scripts/run-focus-audit.cjs",
+    "check:focus": "npm run build && npm run audit:focus"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
