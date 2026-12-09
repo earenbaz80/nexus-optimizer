@@ -6,6 +6,7 @@
 
 import { exec } from 'child_process';
 import { errorDetail } from '../src/shared/errorDetail.js';
+import { withPermissionKey } from '../src/shared/privileges.js';
 import { promisify } from 'util';
 import os from 'os';
 import fs from 'fs';
@@ -186,7 +187,7 @@ export async function executeKillProcess(pid) {
     return {
       success: false,
       messageKey: 'hostKillFailedDetail',
-      messageParams: { pid, message: errorDetail(err) }
+      messageParams: { pid, message: errorDetail(withPermissionKey(err)) }
     };
   }
 }

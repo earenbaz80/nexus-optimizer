@@ -42,12 +42,36 @@ export function parseElevationFromWhoami(output) {
  * @returns {boolean}
  */
 export function isPermissionError(error) {
+  // Exit code 5 is ERROR_ACCESS_DENIED. It reads the same on every Windows
+  // language, so the text below is only a fallback.
+  const code = typeof error === 'object' && error !== null ? error.code : undefined;
+  if (String(code) === '5') return true;
   // sc.exe writes "Access is denied." to stdout, so stdout must be checked too.
   const parts = typeof error === 'string'
     ? [error]
     : [error?.message, error?.stderr, error?.stdout, error?.code];
   const text = parts.filter(Boolean).join(' ');
   return /access is denied|acceso denegado|requested registry access is not allowed|requires elevation|se requiere elevaci[oó]n|\bEPERM\b|\bEACCES\b|code:\s*5\b/i.test(text);
+}
+
+/**
+ * Marks a permission error with the elevation key, so the renderer shows the
+ * translated sentence instead of the Windows text in its own language. The
+ * text stays on the error for logs. Any other error goes back unchanged.
+ * @template T
+ * @param {T} error
+ * @returns {T & { messageKey?: string }}
+ */
+export function withPermissionKey(error) {
+  if (
+    error &&
+    typeof error === 'object' &&
+    typeof error.messageKey !== 'string' &&
+    isPermissionError(error)
+  ) {
+    error.messageKey = DENIED_KEY;
+  }
+  return error;
 }
 
 /**
@@ -209,7 +233,7 @@ async function runElevated(file, args, options = {}) {
       failure.code = exitCode;
       failure.stdout = stdout;
       failure.stderr = '';
-      if (isPermissionError(stdout)) {
+      if (isPermissionError(failure)) {
         // Even elevated, Windows can deny the action (e.g. a self-protected
         // process). The OS text comes in its own language, so send a key.
         failure.messageKey = DENIED_KEY;
@@ -249,7 +273,11 @@ export async function runPrivileged(file, args, options = {}) {
     const platform = typeof execOptions.platform === 'string' ? execOptions.platform : process.platform;
     if (!elevate || platform !== 'win32') throw err;
     if (!isPermissionError(err)) throw err;
-    if (await detectAdmin({ platform })) throw err;
+    if (await detectAdmin({ platform })) {
+      // Already elevated: no prompt will follow, so a denial must still carry
+      // the key or the toast shows the Windows text as it is.
+      throw platform === 'win32' ? withPermissionKey(err) : err;
+    }
 
     return runElevated(file, args, execOptions);
   }

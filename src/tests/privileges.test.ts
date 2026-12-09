@@ -6,6 +6,7 @@ import {
   buildElevatedWrapperScript,
   buildElevationLaunch,
   psQuote,
+  withPermissionKey,
 } from '../shared/privileges.js';
 
 describe('parseElevationFromWhoami', () => {
@@ -47,6 +48,26 @@ describe('isPermissionError', () => {
   it('no confunde otros fallos con permisos', () => {
     expect(isPermissionError(new Error('The system cannot find the path specified.'))).toBe(false);
     expect(isPermissionError('winget: package not found')).toBe(false);
+  });
+
+  it('reconoce el código 5 aunque el texto venga en otro idioma', () => {
+    expect(isPermissionError({ code: 5 })).toBe(true);
+    expect(isPermissionError({ code: '5' })).toBe(true);
+  });
+});
+
+describe('withPermissionKey', () => {
+  it('marca la denegación por texto o por código', () => {
+    expect(withPermissionKey(new Error('Access is denied.')).messageKey).toBe('hostElevationDenied');
+    expect(withPermissionKey(Object.assign(new Error('boom'), { code: 5 })).messageKey).toBe(
+      'hostElevationDenied'
+    );
+  });
+
+  it('deja intactos los demás errores y las claves que ya venían', () => {
+    expect(withPermissionKey(new Error('The system cannot find the path specified.')).messageKey).toBeUndefined();
+    const canceled = Object.assign(new Error('canceled'), { messageKey: 'hostElevationCanceled' });
+    expect(withPermissionKey(canceled).messageKey).toBe('hostElevationCanceled');
   });
 });
 

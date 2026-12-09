@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import { responseText } from '../shared/hostMessages';
+import { resetAdminCache } from '../shared/privileges.js';
 import { TRANSLATIONS } from '../i18n/translations';
 
 /**
@@ -13,7 +14,7 @@ import { TRANSLATIONS } from '../i18n/translations';
  */
 
 /** What the stubbed UAC launcher does. Set per test. */
-const control = vi.hoisted(() => ({ launcher: 'canceled' as 'canceled' | 'denied' }));
+const control = vi.hoisted(() => ({ launcher: 'canceled' as 'canceled' | 'denied', admin: false }));
 
 vi.mock('child_process', async () => {
   const fs = await import('node:fs');
@@ -29,7 +30,7 @@ vi.mock('child_process', async () => {
       if (typeof callback === 'function') callback(error, { stdout, stderr }, stderr);
     };
 
-    if (command.includes('whoami')) return reply(null, 'S-1-16-8192');
+    if (command.includes('whoami')) return reply(null, control.admin ? 'S-1-16-12288' : 'S-1-16-8192');
     if (command.includes('tasklist')) {
       return reply(null, '"notepad.exe","4242","Console","1","12.345 K"');
     }
@@ -140,6 +141,25 @@ describe('POST /api/system/process/kill con UAC aprobado y "Access is denied"', 
       expect(text).not.toContain('Access is denied');
     } finally {
       control.launcher = 'canceled';
+    }
+  });
+});
+
+describe('POST /api/system/process/kill con la app ya elevada', () => {
+  it('devuelve la clave de denegación sin abrir UAC', async () => {
+    control.admin = true;
+    resetAdminCache();
+    try {
+      const res = await kill();
+      const body = await res.json();
+
+      expect(res.status).toBe(500);
+      expect(body.messageKey).toBe('hostKillError');
+      expect(body.messageParams.message).toEqual({ key: 'hostElevationDenied' });
+      expect(JSON.stringify(body)).not.toContain('Access is denied');
+    } finally {
+      control.admin = false;
+      resetAdminCache();
     }
   });
 });
