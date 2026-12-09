@@ -112,7 +112,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
     setProgress(0);
     setStage('pingIdle');
     if (soundBeepEnabled) soundEffects.scanTick();
-    voiceSynthesizer.speak("Iniciando prueba de latencia, fluctuación y bufferbloat en vivo.");
+    voiceSynthesizer.speak(t('netTestStartSpeech'));
 
     const endpoints = [
       'https://www.cloudflare.com/cdn-cgi/trace',
@@ -189,7 +189,9 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
     setStage('completed');
     setTesting(false);
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    voiceSynthesizer.speak(`Prueba de red finalizada. Grado de Bufferbloat ${grade}. Latencia promedio ${avgIdle} milisegundos.`);
+    voiceSynthesizer.speak(
+      t('netTestDoneSpeech').replace('{grade}', grade).replace('{ms}', String(avgIdle))
+    );
   };
 
   if (!isOpen) return null;
@@ -206,7 +208,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
           <button
             onClick={onClose}
             className="hover:bg-[var(--chrome)] hover:text-cyan-300 p-0.5 border border-black cursor-pointer"
-            aria-label="Cerrar modal"
+            aria-label={t('netCloseModal')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -215,7 +217,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
         {/* Modal Body */}
         <div className="p-3.5 space-y-3 max-h-[85vh] overflow-y-auto">
           {/* Real-time Oscilloscope Canvas */}
-          <LiquidGlassCard title="OSCILOSCOPIO DE LATENCIA Y PAQUETES EN VIVO">
+          <LiquidGlassCard title={t('netScopeTitle')}>
             <div className="space-y-2">
               <canvas
                 ref={canvasRef}
@@ -224,9 +226,9 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
                 className="w-full h-24 border border-cyan-500/50 bg-[var(--panel-softest)] rounded-none"
               />
               <div className="flex justify-between text-[11px] text-slate-300">
-                <span>Tipo Conexión: <strong className="text-yellow-300">{realReport?.hardware?.connectionTypeDetected ? realReport.hardware.connectionType : t('measurementUnavailable')}</strong></span>
-                <span>Enlace Teórico: <strong className="text-emerald-300">{realReport?.hardware?.downlinkSpeedDetected ? `${realReport.hardware.downlinkSpeedMbps} Mbps` : t('measurementUnavailable')}</strong></span>
-                <span>RTT Base: <strong className="text-cyan-300">{realReport?.hardware?.rttDetected ? `${realReport.hardware.rttLatencyMs} ms` : t('measurementUnavailable')}</strong></span>
+                <span>{t('netConnectionType')} <strong className="text-yellow-300">{realReport?.hardware?.connectionTypeDetected ? realReport.hardware.connectionType : t('measurementUnavailable')}</strong></span>
+                <span>{t('netLinkSpeed')} <strong className="text-emerald-300">{realReport?.hardware?.downlinkSpeedDetected ? `${realReport.hardware.downlinkSpeedMbps} Mbps` : t('measurementUnavailable')}</strong></span>
+                <span>{t('netRttBase')} <strong className="text-cyan-300">{realReport?.hardware?.rttDetected ? `${realReport.hardware.rttLatencyMs} ms` : t('measurementUnavailable')}</strong></span>
               </div>
             </div>
           </LiquidGlassCard>
@@ -240,13 +242,13 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
                     {stage === 'pingIdle' && (
                       <>
                         <Zap className="w-3.5 h-3.5 text-yellow-300 fill-current" />
-                        <span>[1/2] Midiendo Ping en Reposo y Jitter...</span>
+                        <span>{t('netStageIdle')}</span>
                       </>
                     )}
                     {stage === 'loadBurst' && (
                       <>
                         <Activity className="w-3.5 h-3.5 text-cyan-300 animate-pulse" />
-                        <span>[2/2] Evaluando Bufferbloat bajo Ráfaga de Tráfico...</span>
+                        <span>{t('netStageLoad')}</span>
                       </>
                     )}
                   </span>
@@ -263,7 +265,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
                 className="px-5 py-2 bg-yellow-300 text-black font-extrabold text-xs border border-white hover:bg-yellow-200 active:scale-95 cursor-pointer disabled:opacity-50 flex items-center gap-2"
               >
                 <RefreshCw className={`w-4 h-4 ${testing ? 'animate-spin' : ''}`} />
-                <span>{testing ? 'EJECUTANDO TEST...' : '[ INICIAR TEST DE LATENCIA Y BUFFERBLOAT ]'}</span>
+                <span>{testing ? t('netTestRunning') : t('netTestStart')}</span>
               </button>
             </div>
           </LiquidGlassCard>
@@ -308,7 +310,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
                 {idlePingMs !== null ? `${idlePingMs} ms` : '----'}
               </span>
               <span className="text-[9px] text-cyan-300">
-                {idlePingMs !== null ? (idlePingMs < 30 ? 'Excelente' : 'Aceptable') : 'Sin prueba'}
+                {idlePingMs !== null ? (idlePingMs < 30 ? t('netExcellent') : t('netAcceptable')) : t('netNotTested')}
               </span>
             </div>
 
@@ -318,17 +320,19 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
                 {loadedPingMs !== null ? `${loadedPingMs} ms` : '----'}
               </span>
               <span className="text-[9px] text-emerald-300">
-                {loadedPingMs !== null ? `+${Math.max(0, loadedPingMs - (idlePingMs || 0))}ms delta` : 'Sin prueba'}
+                {loadedPingMs !== null
+                  ? t('netLoadedDelta').replace('{value}', String(Math.max(0, loadedPingMs - (idlePingMs || 0))))
+                  : t('netNotTested')}
               </span>
             </div>
 
             <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
-              <span className="text-[10px] text-slate-300 block">JITTER / VARIACIÓN</span>
+              <span className="text-[10px] text-slate-300 block">{t('netJitterLabel')}</span>
               <span className="text-xl font-bold text-emerald-300 block">
                 {jitterMs !== null ? `±${jitterMs} ms` : '----'}
               </span>
               <span className="text-[9px] text-yellow-300">
-                {jitterMs !== null ? (jitterMs < 6 ? 'Estabilidad Pro' : 'Fluctuación') : 'Sin prueba'}
+                {jitterMs !== null ? (jitterMs < 6 ? t('netStabilityPro') : t('netFluctuation')) : t('netNotTested')}
               </span>
             </div>
 
@@ -338,7 +342,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
                 {packetLossPct}%
               </span>
               <span className="text-[9px] text-cyan-300">
-                {packetLossPct === 0 ? '0% Pérdidas' : 'Reintentos TCP'}
+                {packetLossPct === 0 ? t('netNoLoss') : t('netTcpRetries')}
               </span>
             </div>
           </div>
@@ -350,7 +354,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
               <span>{t('mtuStatus')}:</span>
             </span>
             <p>
-              MTU óptimo detectado en 1500 bytes sin fragmentación. Para gaming competitivo o videollamadas con cero jitter, ejecuta la optimización de pila TCP/IP en la pestaña <strong>Herramientas (F7)</strong>.
+              {t('netMtuNote').replace('{tab}', t('navToolkit'))}
             </p>
           </div>
         </div>
@@ -361,7 +365,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
             onClick={onClose}
             className="px-4 py-1.5 bg-[var(--chrome)] text-cyan-300 border border-cyan-300 hover:bg-cyan-950 text-xs font-bold cursor-pointer"
           >
-            [ CERRAR ]
+            {t('netClose')}
           </button>
         </div>
       </div>

@@ -72,7 +72,9 @@ export const AppUninstaller: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <span>{t('total_software_mgmt')}: {installedApps.length} programas instalados</span>
+              <span>
+                {t('total_software_mgmt')}: {t('uninstProgramsCount').replace('{count}', String(installedApps.length))}
+              </span>
               {bloatwareCount > 0 && (
                 <span className="text-xs bg-amber-500 text-black font-extrabold px-2 py-0.5 border border-yellow-300">
                   {bloatwareCount} bloatware
@@ -89,20 +91,20 @@ export const AppUninstaller: React.FC = () => {
               onClick={handleRefreshInventory}
               disabled={isRefreshingInventory}
               className="px-3 py-1.5 min-h-[36px] bg-[var(--panel-bar)] hover:bg-[var(--panel-head)] text-cyan-200 font-extrabold text-xs flex items-center gap-1.5 border border-cyan-400 cursor-pointer active:scale-95 disabled:opacity-50"
-              title="Releer la lista de programas instalados sin re-escanear el hardware"
+              title={t('uninstRefreshTitle')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingInventory ? 'animate-spin' : ''}`} />
-              <span>{isRefreshingInventory ? 'Actualizando...' : 'Actualizar inventario'}</span>
+              <span>{isRefreshingInventory ? t('uninstRefreshing') : t('uninstRefreshBtn')}</span>
             </button>
 
             <button
               onClick={() => refreshRealHardwareReport()}
               disabled={isInspectingHardware}
               className="px-3 py-1.5 min-h-[36px] bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold text-xs flex items-center gap-1.5 border border-white cursor-pointer active:scale-95 disabled:opacity-50"
-              title="Detectar software instalado en este ordenador"
+              title={t('uninstRescanTitle')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isInspectingHardware ? 'animate-spin' : ''}`} />
-              <span>{isInspectingHardware ? 'Escaneando PC...' : 'Re-escanear PC'}</span>
+              <span>{isInspectingHardware ? t('uninstScanning') : t('uninstRescanBtn')}</span>
             </button>
 
             {selectedAppIds.length > 0 && (
@@ -120,7 +122,7 @@ export const AppUninstaller: React.FC = () => {
 
       <CollapsibleSection
         id="uninstaller-apps"
-        title="Programas instalados"
+        title={t('uninstInstalledPrograms')}
         badge={filteredApps.length}
         contentClassName="space-y-2"
       >
@@ -206,7 +208,7 @@ export const AppUninstaller: React.FC = () => {
                     </div>
 
                     <div className="text-xs text-slate-300 flex items-center gap-2 flex-wrap">
-                      <span>{app.version?.trim() ? app.version : 'no informada'}</span>
+                      <span>{app.version?.trim() ? app.version : t('uninstVersionUnknown')}</span>
                       {app.sizeMb != null && <span>· {app.sizeMb} MB</span>}
                       <span>· {app.installDate}</span>
                       {app.frequency && (

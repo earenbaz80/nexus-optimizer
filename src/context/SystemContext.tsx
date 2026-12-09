@@ -1143,7 +1143,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...summary.details,
         ramLine,
         summary.applied.length > 0
-          ? `${actionsHeading(summary.applied.length)}: ${summary.applied.join('; ')}.`
+          ? `${actionsHeading(summary.applied.length, {
+              one: t('actionsHeadingOne'),
+              many: t('actionsHeadingMany')
+            })}: ${summary.applied.join('; ')}.`
           : t('auditNoAction'),
         ...(summary.failed.length > 0 ? [t('auditFailures').replace('{list}', summary.failed.join(' '))] : [])
       ].join(' '),
@@ -1158,7 +1161,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       showToast(
         t('toastOptDone')
           .replace('{free}', String(summary.freedMb))
-          .replace('{actions}', describeActions(summary.applied.length))
+          .replace(
+            '{actions}',
+            describeActions(summary.applied.length, { one: t('actionsOne'), many: t('actionsMany') })
+          )
           .replace('{ram}', ramLine)
       );
     } else {
@@ -1484,7 +1490,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...summary.details,
         ramLine,
         summary.applied.length > 0
-          ? `${actionsHeading(summary.applied.length)}: ${summary.applied.join('; ')}.`
+          ? `${actionsHeading(summary.applied.length, {
+              one: t('actionsHeadingOne'),
+              many: t('actionsHeadingMany')
+            })}: ${summary.applied.join('; ')}.`
           : t('auditNoAction'),
         ...(summary.failed.length > 0 ? [t('auditFailures').replace('{list}', summary.failed.join(' '))] : [])
       ].join(' '),
