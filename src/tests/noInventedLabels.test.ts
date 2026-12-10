@@ -123,7 +123,7 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /\bDLLs?\b|\bActiveX\b|\bCOM\b|extension|estensione|extensi|Erweiterung|Dateiendung|拡張子/i
   },
   {
-    key: /^(uninstaller_module_title|total_software_mgmt)$/,
+    key: /^(uninstaller_module_title|total_software_mgmt|helpTopicUninstallerTitle)$/,
     label: 'leftover purge in title',
     pattern: /residu|leftover|résidu|resíduo|残存|残留|\brest[eo]s?\b|purge|purgar/i
   },
@@ -200,6 +200,32 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     key: /^(tcp_tune_btn|hostTcpDone|hostTcpWindowsDone|hostTcpLinuxDone|hostTcpFailed|hostTcpFlushError|hostTcpIpcError|hostTcpUnsupported)$/,
     label: 'tcp optimization',
     pattern: /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc/i
+  },
+  {
+    // The main flow scans, deletes temp files and app storage, and repairs
+    // registry values. It measures no speed gain, so it cannot promise one.
+    key: /^(scan_state_idle_heading|items_to_optimize)$/,
+    label: 'optimization promise',
+    pattern: /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc|potenci|boost/i
+  },
+  {
+    // The run clears app buffers, deletes temp files and repairs registry
+    // values. It measures no speed gain, so the toast cannot promise one.
+    key: /^toastOptDone$/,
+    label: 'optimization promise',
+    pattern: /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc|potenci|boost/i
+  },
+  {
+    // Only the renderer's JS buffers are measured; the host purge is not run.
+    key: /^(auditRamPurgeDone|auditRamPurgeIncomplete|toastRamPurge)$/,
+    label: 'host RAM purge',
+    pattern: /\bRAM\b(?!\})|memoria RAM|memory|Speicher|mémoire|memória|メモリ/i
+  },
+  {
+    // The button acts on the selected categories, not on everything.
+    key: /^fixAll$/,
+    label: 'everything cleaned',
+    pattern: /\btodo\b|\ball\b|alles|tout|tutto|tudo|すべて/i
   },
   {
     // The benchmark draws on a canvas, loops the CPU and copies a buffer.
@@ -290,11 +316,54 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /cambiar|change|ändern|changer|modific|変更|alter|modificar/i
   },
   {
+    // These three messages come from the power-plan switch. The host rejects an
+    // id it does not know, does not list a scheme, or reads back a different
+    // active scheme. None of them creates or edits a plan.
+    key: /^(hostPowerUnknown|hostPowerMissing|hostPowerNotConfirmed)$/,
+    label: 'power plan created or modified',
+    pattern: /desconocid|desconhec|unknown|unbekannt|inconnu|sconosciut|不明|no tiene|does not have|hat keinen|a pas le plan|non ha il piano|não tem|がない|no confirmó|did not confirm|nicht bestätigt|pas confirmé|non ha confermato|não confirmou|確認しません/i
+  },
+  {
+    // The scan measures one request to the app's own backend. That round trip
+    // is not network latency, and the scan reads no DNS cache or TCP setting.
+    key: /^(cat_network_optim_name|cat_network_optim_desc|smartNetName|smartNetDesc|smartNetUnreadable|smartRtt)$/,
+    label: 'network latency or TCP measurement',
+    pattern: /latencia|latency|Latenz|Latenza|latência|レイテンシ|RTT|\bTCP\b|congesti|bottleneck|cuello|goulot|gargalo|ボトルネック|\bDNS\b/i
+  },
+  {
+    // The scan runs `pnputil /scan-devices`: it asks Windows to re-detect the
+    // hardware. It reads no driver list and scans no driver files.
+    key: /^(hostScanFailed|hostScanDone)$/,
+    label: 'driver scan',
+    pattern: /driver|controlador|treiber|pilote|ドライバー/i
+  },
+  {
     // Smart Care deletes temporary files and the thumbnail cache; it reads no
     // recent file list and no browsing history.
     key: /^helpTopicSmartcareContent2$/,
     label: 'privacy cleanup of browsing data',
     pattern: /privac|privacy|Datenschutz|vie privée|privacidade|プライバシー|recent|récents|recenti|recientes|navegaci|navigation|Surfspuren|traces|rastros|閲覧/i
+  },
+  {
+    // Smart Care reads the app's web storage, the host status and a local RTT.
+    // It reads no system configuration and no kernel settings.
+    key: /^helpTopicSmartcareContent0$/,
+    label: 'system configuration inspection',
+    pattern: /configuraci|configuraç|configuration|Konfiguration|configurazione|構成/i
+  },
+  {
+    // The temp cleanup touches %TEMP%, C:\Windows\Temp, the thumbnail cache
+    // and, on Linux, /tmp. It deletes no browser data from other programs.
+    key: /^helpTopicSmartcareContent1$/,
+    label: 'browser data cleanup',
+    pattern: /navegador|browser|navigateur|navegatore|ブラウザ/i
+  },
+  {
+    // The score starts at 100 and subtracts for registry values, startup entries
+    // and CPU temperature. It measures no general system health.
+    key: /^helpTopicSmartcareContent3$/,
+    label: 'full system health measurement',
+    pattern: /salud del sistema|system health|Systemgesundheit|santé du système|salute del sistema|saúde do sistema|システム ヘルス/i
   }
 ];
 
