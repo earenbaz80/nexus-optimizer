@@ -166,6 +166,83 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     key: /^(treemapTitle|treemapDesc|scanStorage|scanningDisk)$/,
     label: 'folder tree claim',
     pattern: /WINDIRSTAT|treemap|\btree\b|árbol|arborescen|explor|esplorazione|exploração|carpetas|\bfolders?\b|Ordner|dossiers|cartelle|pastas|フォルダー|ディレクトリ|スキャン|\bscan|escane/i
+  },
+  {
+    // `purge` only clears app caches, and the terminal has no `benchmark`
+    // handler: that word ends in the host whitelist and is rejected.
+    key: /^cliTermHelpText$/,
+    label: 'terminal command that does not exist',
+    pattern: /benchmark|memoria RAM|memory RAM|mémoire RAM|memória RAM|RAM purge|RAM-Bereinigung|RAM の即時/i
+  },
+  {
+    // The hosts button downloads a file; the person applies it by hand, so the
+    // subtitle must name the download and cannot say the block is in place.
+    key: /^privHostsSubtitle$/,
+    label: 'hosts blocker applied',
+    pattern: /^(Bloquea|Blocks|Blockiert|Bloque la|Blocca|Bloqueia)\b|^テレメトリをブロック$|^(?!.*(descarg|download|télécharg|lädt|scarica|baixa|ダウンロード)).*$/i
+  },
+  {
+    // The clipboard call writes empty text: it clears text, not images or files.
+    key: /^privToastClipboardWiped$/,
+    label: 'whole clipboard wiped',
+    pattern: /por completo|completely|vollständig|entièrement|completamente|totalmente|完全に|^(?!.*(texto|text|texte|testo|テキスト)).*$/i
+  },
+  {
+    // The section holds DNS flush and TCP settings; it accelerates nothing.
+    key: /^toolkit_network_title$/,
+    label: 'network accelerator',
+    pattern: /acelerad|accelerat|beschleunig|accélér|アクセラレータ/i
+  },
+  {
+    // The button writes one TCP autotuning value and reads it back.
+    key: /^(tcp_tune_btn|hostTcpDone)$/,
+    label: 'tcp optimization',
+    pattern: /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc/i
+  },
+  {
+    // The benchmark draws on a canvas, loops the CPU and copies a buffer.
+    key: /^(title_benchmark_btn|hwBenchHeader)$/,
+    label: '3D hardware stress test',
+    pattern: /3D|benchmark|estrés|estres|stress|負荷|ハードウェア/i
+  },
+  {
+    // The profiles apply a host power plan; they add no acceleration.
+    key: /^rtmProfilesTitle$/,
+    label: 'acceleration profiles',
+    pattern: /acelerac|aceleraç|accelerat|acceleraz|beschleunig|accélér|高速化|boost|turbo|potenci/i
+  },
+  {
+    // The tweak writes CPMINCORES; it promises no gaming gain.
+    key: /^tweakUnparkCpu$/,
+    label: 'gaming gain',
+    pattern: /gaming|gioco|ゲーム/i
+  },
+  {
+    // The button switches to the power saver plan.
+    key: /^applyEcoProfileBtn$/,
+    label: 'power saving claim',
+    pattern: /para ahorro|for power saving|エコモード/i
+  },
+  {
+    // The driver module reads the installed version, its date and the catalog
+    // signature. The host reports no available version, so nothing is outdated.
+    key: /^helpTopicDriversContent0$/,
+    label: 'outdated driver detection',
+    pattern: /desactualiz|outdated|veraltet|obsol|desatualiz|古い/i
+  },
+  {
+    // The kernel card shows the host, the GPU renderer and the CPU arch; it
+    // reads no kernel value, so it cannot name memory or descriptor settings.
+    key: /^smartKernelDesc$/,
+    label: 'kernel parameters measured',
+    pattern: /alineaci|alinhament|memoria virtual|memória virtual|virtual memory|Speicher|descriptor|descripteur|accelerat|accelerazi|acceleraci|beschleunig|仮想メモリ|高速化/i
+  },
+  {
+    // RegistryCleaner renders these two keys over registry entries, so neither
+    // may talk about drivers or files: one entry is not a driver or a file.
+    key: /^(registry_status_unrepaired|registry_entry_count)$/,
+    label: 'driver or file word in the registry list',
+    pattern: /desactualiz|outdated|veraltet|obsol|desatualiz|古い|archivos|files?|dateien|fichiers|arquivos|ファイル/i
   }
 ];
 

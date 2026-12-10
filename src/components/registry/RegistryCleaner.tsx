@@ -121,7 +121,7 @@ export const RegistryCleaner: React.FC = () => {
         </div>
 
         <span className="text-cyan-300 text-[10px]">
-          {filteredItems.length} {t('treemap_files_count')}
+          {filteredItems.length} {t('registry_entry_count')}
         </span>
       </div>
 
@@ -173,7 +173,7 @@ export const RegistryCleaner: React.FC = () => {
                     </span>
                   ) : (
                     <span className="text-xs text-rose-300 font-bold">
-                      {t('driver_status_outdated')}
+                      {t('registry_status_unrepaired')}
                     </span>
                   )}
                 </div>

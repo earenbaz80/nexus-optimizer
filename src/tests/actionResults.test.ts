@@ -7,6 +7,7 @@ import {
   executeRealOptimizeTcp,
   executeRealHardwareDriverScan
 } from '../utils/realSystemEngine';
+import { TRANSLATIONS } from '../i18n/translations';
 
 type MutableWindow = Window & { electronAPI?: unknown };
 
@@ -119,7 +120,7 @@ describe('dns / tcp / driver scan', () => {
     (window as MutableWindow).electronAPI = { tuneTcp: async () => true };
     await expect(executeRealOptimizeTcp()).resolves.toEqual({
       success: true,
-      message: 'Pila TCP/IP optimizada.'
+      message: TRANSLATIONS.es.hostTcpDone
     });
   });
 
