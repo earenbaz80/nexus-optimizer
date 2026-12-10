@@ -143,6 +143,18 @@ describe('Tipo de inicio de servicio: la respuesta sigue el valor releído', () 
     expect(body).toMatchObject({ success: true, messageKey: 'hostServiceUpdated' });
   });
 
+  it('responde 200 cuando el servicio quedó como AutomaticDelayedStart', async () => {
+    control.startType = 'AutomaticDelayedStart';
+
+    const { status, body } = await post('/api/system/win-services/set', {
+      name: 'Spooler',
+      startupType: 'Automatic'
+    });
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ success: true, messageKey: 'hostServiceUpdated' });
+  });
+
   it('responde 500 con la clave cuando el servicio conservó otro tipo', async () => {
     control.startType = 'Disabled';
 

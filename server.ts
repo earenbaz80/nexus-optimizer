@@ -1468,7 +1468,12 @@ export async function createApp() {
       // sc.exe exits 0 even on a refused change: ask Windows for the start type
       // it kept, and report an error when it is not the one requested.
       const { stdout: appliedType } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Service -Name ${psLiteral(name)}).StartType`], { timeout: 10000, windowsHide: true });
-      if (appliedType.trim().toLowerCase() !== startupType.toLowerCase()) {
+      // A delayed automatic service is still automatic: Windows reports
+      // AutomaticDelayedStart for the same start type the request asked for.
+      const applied = appliedType.trim().toLowerCase() === 'automaticdelayedstart'
+        ? 'automatic'
+        : appliedType.trim().toLowerCase();
+      if (applied !== startupType.toLowerCase()) {
         return res.status(500).json({
           success: false,
           messageKey: 'hostServiceStartNotApplied',
