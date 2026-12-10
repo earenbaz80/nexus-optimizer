@@ -338,9 +338,9 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /proceso|process|hilo|thread|proces|processus|processi|processos|プロセス|スレッド/i
   },
   {
-    // The heading shows when the scan ends, even if a probe failed or nothing
-    // was found; it cannot call the run complete or report issues.
-    key: /^scan_state_scanned_heading$/,
+    // These headings show when the phase ends, even if a probe or the cleanup
+    // failed; they cannot call the run complete or report issues.
+    key: /^(scan_state_scanned_heading|scan_state_completed_heading)$/,
     label: 'complete scan or issues claim',
     pattern: /complet|vollständig|vollstaendig|完全|problema|issues|errores|falhas|problemi|problème|fehler|問題/i
   },
@@ -350,6 +350,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     key: /^(lastCheck|lastOptInitial)$/,
     label: 'check or real time claim',
     pattern: /\bcheck\b|contrôle|controle|チェック|\bhoy\b|today|heute|aujourd|oggi|hoje|今日|real ?time|tiempo real|echtzeit|temps réel|tempo reale|リアルタイム/i
+  },
+  {
+    // The banner shows after any cleanup, failed or not; the app cleaned no
+    // whole system.
+    key: /^scanClean$/,
+    label: 'whole system clean claim',
+    pattern: /sistema limpio|system clean|system sauber|système propre|sistema pulito|sistema limpo|システムは正常/i
   },
   {
     // The score subtracts for unfixed registry values, enabled startup entries
