@@ -542,6 +542,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /memoria|memory|speicher|mémoire|memória|メモリ|\bRAM\b/i
   },
   {
+    // The report prints the readings it has, with their provenance and gaps.
+    // It audits nothing, so its title names readings, not an audit.
+    key: /^rptTitle(Audit|Benchmark)$/,
+    label: 'hardware audit claim',
+    pattern: /audit|auditor|auditoría|auditoria|監査/i
+  },
+  {
     // The report prints one line per kind, so its memory label names no files.
     key: /^rptLabelPurgeFreed$/,
     label: 'files or disk in the report memory label',
