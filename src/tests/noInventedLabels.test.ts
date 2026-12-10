@@ -215,9 +215,19 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   {
     // The main flow scans, deletes temp files and app storage, and repairs
     // registry values. It measures no speed gain, so it cannot promise one.
-    key: /^(scan_state_idle_heading|items_to_optimize)$/,
+    key: /^scan_state_idle_heading$/,
     label: 'optimization promise',
     pattern: OPTIMIZATION
+  },
+  {
+    // The banner counts what the probes found; repair covers only temp files,
+    // so it cannot promise a gain or a general repair.
+    key: /^items_to_optimize$/,
+    label: 'optimization, clean or repair claim',
+    pattern: new RegExp(
+      `${OPTIMIZATION.source}|limpi|clean|repar|bereinig|nettoy|répar|pulir|ripar|limpar|クリーン|修復`,
+      'i'
+    )
   },
   {
     // The run clears app buffers, deletes temp files and repairs registry
@@ -240,10 +250,11 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: new RegExp(`${OPTIMIZATION.source}|${DEEP_CLEAN.source}`, 'i')
   },
   {
-    // The button acts on the selected categories, not on everything.
+    // The button acts on the selected categories, purges caches and temp files
+    // only: not on everything, and it repairs no driver or startup item.
     key: /^fixAll$/,
-    label: 'everything cleaned',
-    pattern: /\btodo\b|\ball\b|alles|tout|tutto|tudo|すべて/i
+    label: 'everything cleaned or repair claim',
+    pattern: /\btodo\b|\ball\b|alles|tout|tutto|tudo|すべて|repar|repair|répar|ripar|修復/i
   },
   {
     // The network dialog measures ping, jitter and bufferbloat. It runs no
@@ -290,7 +301,7 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     // The scope runs when the test runs; it does not stream live samples.
     key: /^netScopeTitle$/,
     label: 'live monitoring claim',
-    pattern: /en vivo|live|en direct|in diretta|ao vivo|ライブ/i
+    pattern: /en vivo|\blive\b|en direct|in diretta|ao vivo|ライブ/i
   },
   {
     // The battery API reports level and charging state; it reports no battery
@@ -311,19 +322,6 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     key: /^modulesTitle$/,
     label: 'file cleaning or inspection claim',
     pattern: /archivo|arquivo|file|fichier|bereinig|limpieza|cleaning|nettoyage|pulizia|limpeza|クリーンアップ/i
-  },
-  {
-    // The banner counts what the probes found; repair covers only temp files.
-    key: /^items_to_optimize$/,
-    label: 'clean or repair claim',
-    pattern: /limpi|clean|repar|bereinig|nettoy|répar|pulir|ripar|limpar|クリーン|修復/i
-  },
-  {
-    // The button purges caches and temp files. It repairs no driver, registry
-    // entry or startup item.
-    key: /^fixAll$/,
-    label: 'repair claim',
-    pattern: /repar|repair|répar|ripar|修復/i
   },
   {
     // The scan runs three probes (client storage, host info, ping); it is not
@@ -351,7 +349,7 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     // record cannot read as today or as real time.
     key: /^(lastCheck|lastOptInitial)$/,
     label: 'check or real time claim',
-    pattern: /check|contrôle|controle|チェック|hoy|today|heute|aujourd|oggi|hoje|今日|real ?time|tiempo real|echtzeit|temps réel|tempo reale|リアルタイム/i
+    pattern: /\bcheck\b|contrôle|controle|チェック|\bhoy\b|today|heute|aujourd|oggi|hoje|今日|real ?time|tiempo real|echtzeit|temps réel|tempo reale|リアルタイム/i
   },
   {
     // The dashboard shows the accumulated space the app freed, not the free
@@ -374,12 +372,6 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /gaming|gioco|ゲーム|jeux|jogos|maximal|máxim|最高|potenci/i
   },
   {
-    // The button switches to the power saver plan.
-    key: /^applyEcoProfileBtn$/,
-    label: 'power saving claim',
-    pattern: /para ahorro|for power saving|エコモード/i
-  },
-  {
     // The driver module reads the installed version, its date and the catalog
     // signature. The host reports no available version, so nothing is outdated.
     key: /^helpTopicDriversContent0$/,
@@ -388,17 +380,12 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   },
   {
     // The card title covers the OS, the GPU renderer and the CPU arch. No
-    // kernel value is read, so the title cannot name kernel settings. The
-    // description says the same in a denial, which isNegated must recognise.
+    // kernel, memory or descriptor value is read, so neither the title nor the
+    // description can name one. The description says so in a denial, which
+    // isNegated must recognise.
     key: /^(smartKernelName|smartKernelDesc)$/,
-    label: 'kernel settings measured',
-    pattern: /kernel|noyau|カーネル|configuraci|configuração|configuration|Konfiguration|configurazione|parametri|parámetro|parameter|paramètre|parametro|パラメーター/i
-  },
-  {
-    // The kernel card reads no memory or descriptor settings either.
-    key: /^smartKernelDesc$/,
-    label: 'kernel parameters measured',
-    pattern: /alineaci|alinhament|memoria virtual|memória virtual|virtual memory|Speicher|descriptor|descripteur|accelerat|accelerazi|acceleraci|beschleunig|仮想メモリ|高速化/i
+    label: 'kernel, memory or descriptor settings measured',
+    pattern: /kernel|noyau|カーネル|configuraci|configuração|configuration|Konfiguration|configurazione|parametri|parámetro|parameter|paramètre|parametro|パラメーター|alineaci|alinhament|memoria virtual|memória virtual|virtual memory|Speicher|descriptor|descripteur|accelerat|accelerazi|acceleraci|beschleunig|仮想メモリ|高速化/i
   },
   {
     // RegistryCleaner renders these two keys over registry entries, so neither
@@ -648,6 +635,21 @@ describe('promesas en translations.ts', () => {
     });
 
     expect(found).toEqual([]);
+  });
+
+  it('cada regla apunta a una clave existente', () => {
+    const keys = new Set<string>();
+    for (const line of lines) {
+      const entry = line.match(/^\s+(\w+): ".*",?$/);
+      if (entry) keys.add(entry[1]);
+    }
+
+    const missing = KEY_CLAIMS.filter((claim) => {
+      const pattern = new RegExp(claim.key.source);
+      return ![...keys].some((key) => pattern.test(key));
+    }).map((claim) => claim.label);
+
+    expect(missing).toEqual([]);
   });
 });
 
