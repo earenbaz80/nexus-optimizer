@@ -14,7 +14,12 @@ import { TRANSLATIONS } from '../i18n/translations';
  */
 
 /** What the stubbed UAC launcher does. Set per test. */
-const control = vi.hoisted(() => ({ launcher: 'canceled' as 'canceled' | 'denied', admin: false }));
+const control = vi.hoisted(() => ({
+  launcher: 'canceled' as 'canceled' | 'denied',
+  admin: false,
+  // The consent window is on screen while the user decides.
+  promptOpen: false,
+}));
 
 vi.mock('child_process', async () => {
   const fs = await import('node:fs');
@@ -32,7 +37,8 @@ vi.mock('child_process', async () => {
 
     if (command.includes('whoami')) return reply(null, control.admin ? 'S-1-16-12288' : 'S-1-16-8192');
     if (command.includes('tasklist')) {
-      return reply(null, '"notepad.exe","4242","Console","1","12.345 K"');
+      const consent = control.promptOpen ? '\r\n"consent.exe","900","Console","1","12.345 K"' : '';
+      return reply(null, `"notepad.exe","4242","Console","1","12.345 K"${consent}`);
     }
     if (command.includes('taskkill')) {
       const denied = new Error('Command failed: taskkill.exe /PID 4242 /F') as Error & { stderr?: string };
@@ -51,11 +57,17 @@ vi.mock('child_process', async () => {
         }
         return reply(null, '');
       }
-      const canceled = new Error(
-        'Command failed: powershell.exe -Command Start-Process (The operation was canceled by the user.)'
-      ) as Error & { stdout?: string };
-      canceled.stdout = 'The operation was canceled by the user.';
-      return reply(canceled);
+      // The prompt shows, and the user closes it without approving a moment later.
+      control.promptOpen = true;
+      setTimeout(() => {
+        control.promptOpen = false;
+        const canceled = new Error(
+          'Command failed: powershell.exe -Command Start-Process (The operation was canceled by the user.)'
+        ) as Error & { stdout?: string };
+        canceled.stdout = 'The operation was canceled by the user.';
+        reply(canceled);
+      }, 900);
+      return;
     }
     return reply(null, 'stub-output');
   };

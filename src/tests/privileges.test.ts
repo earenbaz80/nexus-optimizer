@@ -8,6 +8,8 @@ import {
   psQuote,
   withPermissionKey,
   permissionDetail,
+  waitForConsentPrompt,
+  classifyElevationCancel,
 } from '../shared/privileges.js';
 
 describe('parseElevationFromWhoami', () => {
@@ -123,6 +125,57 @@ describe('isElevationCanceled', () => {
 
   it('no trata otros errores como cancelación', () => {
     expect(isElevationCanceled('Access is denied')).toBe(false);
+  });
+});
+
+describe('waitForConsentPrompt', () => {
+  it('espera a que se cierre el aviso de Windows y no lanza nada', async () => {
+    let calls = 0;
+    let time = 0;
+
+    await waitForConsentPrompt({
+      isOpen: async () => {
+        calls += 1;
+        return calls < 3;
+      },
+      timeoutMs: 10000,
+      pollMs: 100,
+      sleep: async (ms) => {
+        time += ms;
+      },
+      now: () => time,
+    });
+
+    // Two answers "open" and the third "closed": it waited exactly twice.
+    expect(calls).toBe(3);
+    expect(time).toBe(200);
+  });
+
+  it('corta la espera cuando un aviso no se cierra nunca', async () => {
+    let time = 0;
+
+    await waitForConsentPrompt({
+      isOpen: async () => true,
+      timeoutMs: 1000,
+      pollMs: 100,
+      sleep: async (ms) => {
+        time += ms;
+      },
+      now: () => time,
+    });
+
+    expect(time).toBe(1000);
+  });
+});
+
+describe('classifyElevationCancel', () => {
+  it('distingue el aviso abierto del cierre inmediato y del rechazo real', () => {
+    // Windows refused a second request because a prompt was on screen.
+    expect(classifyElevationCancel({ promptOpen: true, promptSeen: true })).toBe('hostElevationPromptBusy');
+    // The prompt never appeared: nobody could have canceled it.
+    expect(classifyElevationCancel({ promptOpen: false, promptSeen: false })).toBe('hostElevationPromptClosed');
+    // The prompt appeared and the user closed it without approving.
+    expect(classifyElevationCancel({ promptOpen: false, promptSeen: true })).toBe('hostElevationCanceled');
   });
 });
 
