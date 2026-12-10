@@ -307,8 +307,15 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /desactualiz|outdated|veraltet|obsol|desatualiz|古い/i
   },
   {
-    // The kernel card shows the host, the GPU renderer and the CPU arch; it
-    // reads no kernel value, so it cannot name memory or descriptor settings.
+    // The card title covers the OS, the GPU renderer and the CPU arch. No
+    // kernel value is read, so the title cannot name kernel settings. The
+    // description says the same in a denial, which isNegated must recognise.
+    key: /^(smartKernelName|smartKernelDesc)$/,
+    label: 'kernel settings measured',
+    pattern: /kernel|noyau|カーネル|configuraci|configuração|configuration|Konfiguration|configurazione|parametri|parámetro|parameter|paramètre|parametro|パラメーター/i
+  },
+  {
+    // The kernel card reads no memory or descriptor settings either.
     key: /^smartKernelDesc$/,
     label: 'kernel parameters measured',
     pattern: /alineaci|alinhament|memoria virtual|memória virtual|virtual memory|Speicher|descriptor|descripteur|accelerat|accelerazi|acceleraci|beschleunig|仮想メモリ|高速化/i
@@ -430,7 +437,11 @@ const NEGATIONS = [
   'nem ',
   'sem ',
   'しません',
-  'ありません'
+  'ありません',
+  // General polite negative: covers 読み取りません, 行いません and similar.
+  'ません',
+  'nenhum',
+  'nenhuma'
 ];
 
 /**
