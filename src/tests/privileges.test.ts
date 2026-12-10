@@ -55,6 +55,12 @@ describe('isPermissionError', () => {
     expect(isPermissionError({ code: 5 })).toBe(true);
     expect(isPermissionError({ code: '5' })).toBe(true);
   });
+
+  it('reconoce el HRESULT de acceso denegado en un Windows no inglés', () => {
+    // German PowerShell: the sentence is localized, the HRESULT is not.
+    expect(isPermissionError(new Error('Remove-AppxPackage: Vorgang nicht zulässig 0x80070005'))).toBe(true);
+    expect(isPermissionError({ stderr: 'HRESULT: 0X80070005 (E_ACCESSDENIED)' })).toBe(true);
+  });
 });
 
 describe('withPermissionKey', () => {
@@ -97,6 +103,14 @@ describe('permissionDetail', () => {
   it('conserva la clave que ya traía el error', async () => {
     const canceled = Object.assign(new Error('hostElevationCanceled'), { messageKey: 'hostElevationCanceled' });
     expect(await permissionDetail(canceled, { platform: 'linux' })).toEqual({ key: 'hostElevationCanceled' });
+  });
+
+  it('no pisa la clave de una denegación elevada aunque el proceso no esté elevado', async () => {
+    const denied = Object.assign(new Error('Access is denied.'), {
+      code: 5,
+      messageKey: 'hostElevationDenied',
+    });
+    expect(await permissionDetail(denied, { platform: 'win32' })).toEqual({ key: 'hostElevationDenied' });
   });
 });
 

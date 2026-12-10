@@ -4,7 +4,6 @@
  */
 import { exec, execFile } from 'child_process';
 import { permissionDetail, runPrivileged } from './privileges.js';
-import { errorDetail } from './errorDetail.js';
 import { runPowerShellSlot } from './powerShellGate.js';
 import { classifyDriverSignature } from './driverSignature.js';
 import { promisify } from 'util';
@@ -16,8 +15,10 @@ const execFileAsync = promisify(execFile);
 const platform = os.platform();
 const isWindows = platform === 'win32';
 const isLinux = platform === 'linux';
-// Helper to execute PowerShell with proper UTF-8 output & 10s timeout
-async function runPowerShell(command) {
+// Helper to execute PowerShell with proper UTF-8 output & 10s timeout.
+// Reads swallow a failure (an empty reading is valid); an action must not, or
+// a denied uninstall would be reported as done.
+async function runPowerShell(command, { strict = false } = {}) {
     if (!isWindows)
         return '';
     try {
@@ -35,6 +36,8 @@ async function runPowerShell(command) {
         }
     }
     catch (err) {
+        if (strict)
+            throw err;
         console.warn('PowerShell execution warning:', err.message || err);
         return err.stdout || '';
     }
@@ -647,11 +650,11 @@ export async function executeRealUninstall(data) {
         }
         if (isWindows) {
             try {
-                await runPowerShell(`Remove-AppxPackage -Package "${data.packageName}" -ErrorAction Stop`);
+                await runPowerShell(`Remove-AppxPackage -Package "${data.packageName}" -ErrorAction Stop`, { strict: true });
                 return { success: true, messageKey: 'hostUwpUninstalled', messageParams: { name: data.packageName }, message: `Windows Store app (${data.packageName}) uninstalled.` };
             }
             catch (err) {
-                return { success: false, messageKey: 'hostUwpUninstallError', messageParams: { message: errorDetail(err) }, message: `Error uninstalling UWP: ${err.message}` };
+                return { success: false, messageKey: 'hostUwpUninstallError', messageParams: { message: await permissionDetail(err) }, message: `Error uninstalling UWP: ${err.message}` };
             }
         }
     }
@@ -670,7 +673,7 @@ export async function executeRealUninstall(data) {
                 return { success: true, messageKey: 'hostUninstallDone', message: 'Uninstall process completed.' };
             }
             catch (err) {
-                return { success: false, messageKey: 'hostUninstallRunError', messageParams: { message: errorDetail(err) }, message: `Error running the uninstaller: ${err.message}` };
+                return { success: false, messageKey: 'hostUninstallRunError', messageParams: { message: await permissionDetail(err) }, message: `Error running the uninstaller: ${err.message}` };
             }
         }
         else if (isLinux) {

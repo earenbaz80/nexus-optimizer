@@ -5,7 +5,6 @@
  */
 
 import { exec } from 'child_process';
-import { errorDetail } from '../src/shared/errorDetail.js';
 import { permissionDetail } from '../src/shared/privileges.js';
 import { promisify } from 'util';
 import os from 'os';
@@ -238,7 +237,7 @@ export async function executeScanDrivers() {
       ? { success: true, message: output }
       : { success: true, messageKey: 'hostScanPnpQuiet' };
   } catch (err) {
-    return { success: false, messageKey: 'hostScanFailedDetail', messageParams: { message: errorDetail(err) } };
+    return { success: false, messageKey: 'hostScanFailedDetail', messageParams: { message: await permissionDetail(err) } };
   }
 }
 

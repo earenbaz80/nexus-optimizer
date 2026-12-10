@@ -7,7 +7,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import type { HostMessage } from './src/shared/hostMessages';
-import { errorDetail } from './src/shared/errorDetail.js';
 import crypto from 'crypto';
 import {
   getRealInstalledApps,
@@ -109,22 +108,15 @@ function getLinuxDistroName(): string {
 /** A step of a tweak or preset run, with the reason it failed. */
 type FailedStep = HostMessage & { error: string; errorKey?: string; errorParams?: Record<string, string | number> };
 
-/** A failed step keeps the key of an elevation error, so it can be translated. */
-function failedStep(step: HostMessage, err: unknown): FailedStep {
-  const value = err as { message?: string; messageKey?: string; messageParams?: Record<string, string | number> };
-  return value?.messageKey
-    ? { ...step, error: '', errorKey: value.messageKey, errorParams: value.messageParams }
-    : { ...step, error: value?.message || String(err) };
-}
-
 /**
- * Turns a failed action into a response body. An elevation error carries a key
- * (the host does not translate); any other error carries its own text.
+ * A failed step keeps a key when the failure can be translated: an elevation
+ * error, or a Windows denial, whose text comes in the language of the machine.
  */
-function actionError(err: unknown): { errorKey?: string; errorParams?: Record<string, string | number>; error?: string } {
-  const value = err as { messageKey?: string; messageParams?: Record<string, string | number>; message?: string };
-  if (value?.messageKey) return { errorKey: value.messageKey, errorParams: value.messageParams };
-  return { error: value?.message || String(err) };
+async function failedStep(step: HostMessage, err: unknown): Promise<FailedStep> {
+  const detail = await permissionDetail(err);
+  return typeof detail === 'string'
+    ? { ...step, error: detail }
+    : { ...step, error: '', errorKey: detail.key, errorParams: detail.params };
 }
 
 /**
@@ -454,7 +446,7 @@ export async function createApp() {
     } catch (err: any) {
       res
         .status(500)
-        .json({ success: false, messageKey: 'hostKillError', messageParams: { message: errorDetail(err) } });
+        .json({ success: false, messageKey: 'hostKillError', messageParams: { message: await permissionDetail(err) } });
     }
   });
 
@@ -518,7 +510,7 @@ export async function createApp() {
     } catch (err: any) {
       res
         .status(500)
-        .json({ success: false, messageKey: 'hostScanError', messageParams: { message: errorDetail(err) } });
+        .json({ success: false, messageKey: 'hostScanError', messageParams: { message: await permissionDetail(err) } });
     }
   });
 
@@ -634,7 +626,7 @@ export async function createApp() {
     } catch (err: any) {
       return res.status(500).json({
         messageKey: 'hostCommandError',
-        messageParams: { id: commandId, message: errorDetail(err) }
+        messageParams: { id: commandId, message: await permissionDetail(err) }
       });
     }
   });
@@ -667,7 +659,7 @@ export async function createApp() {
         await run();
         appliedKeys.push(step);
       } catch (err) {
-        failedKeys.push(failedStep(step, err));
+        failedKeys.push(await failedStep(step, err));
       }
     };
 
@@ -750,7 +742,7 @@ export async function createApp() {
         failedKeys
       });
     } catch (err) {
-      res.status(500).json({ success: false, ...actionError(err) });
+      res.status(500).json({ success: false, ...(await actionFailure(err)) });
     }
   });
 
@@ -777,7 +769,7 @@ export async function createApp() {
     } catch (err) {
       res
         .status(500)
-        .json({ success: false, messageKey: 'hostPowerReadError', messageParams: { message: errorDetail(err) } });
+        .json({ success: false, messageKey: 'hostPowerReadError', messageParams: { message: await permissionDetail(err) } });
     }
   });
 
@@ -831,7 +823,7 @@ export async function createApp() {
         .json({
           success: false,
           messageKey: 'hostPowerChangeError',
-          messageParams: { message: errorDetail(err) }
+          messageParams: { message: await permissionDetail(err) }
         });
     }
   });
@@ -890,7 +882,7 @@ export async function createApp() {
         messageParams: { servers: `${primary}${secondary ? ', ' + secondary : ''}`, iface: ifaceName }
       });
     } catch (err) {
-      return res.status(500).json({ success: false, ...actionError(err) });
+      return res.status(500).json({ success: false, ...(await actionFailure(err)) });
     }
   });
 
@@ -916,7 +908,7 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -not
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ ...actionError(err), apps: [] });
+      res.status(500).json({ ...(await actionFailure(err)), apps: [] });
     }
   });
 
@@ -955,7 +947,7 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -not
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ success: false, ...actionError(err) });
+      res.status(500).json({ success: false, ...(await actionFailure(err)) });
     }
   });
 
@@ -980,7 +972,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ ...actionError(err), features: [] });
+      res.status(500).json({ ...(await actionFailure(err)), features: [] });
     }
   });
 
@@ -1024,7 +1016,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ success: false, ...actionError(err) });
+      res.status(500).json({ success: false, ...(await actionFailure(err)) });
     }
   });
 
@@ -1054,7 +1046,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
       await execAdmin('winget', ['install', '--id', wingetId, '--silent', '--accept-package-agreements', '--accept-source-agreements'], { timeout: 300000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
       res.json({ success: true, messageKey: 'hostWingetInstalled', messageParams: { id: wingetId } });
     } catch (err) {
-      res.status(500).json({ success: false, ...actionError(err) });
+      res.status(500).json({ success: false, ...(await actionFailure(err)) });
     }
   });
 
@@ -1092,7 +1084,7 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
         try {
           await run();
         } catch (err) {
-          problems.push(failedStep(step, err));
+          problems.push(await failedStep(step, err));
         }
       };
 
@@ -1176,7 +1168,7 @@ if (-not $tasks) { Write-Output '[]' } else { $tasks }
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ ...actionError(err), tasks: [] });
+      res.status(500).json({ ...(await actionFailure(err)), tasks: [] });
     }
   });
 
@@ -1218,7 +1210,7 @@ if (-not $tasks) { Write-Output '[]' } else { $tasks }
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ success: false, ...actionError(err) });
+      res.status(500).json({ success: false, ...(await actionFailure(err)) });
     }
   });
 
@@ -1243,7 +1235,7 @@ Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Jso
         try { fs.unlinkSync(tmpFile); } catch {}
       }
     } catch (err) {
-      res.status(500).json({ ...actionError(err), services: [] });
+      res.status(500).json({ ...(await actionFailure(err)), services: [] });
     }
   });
 

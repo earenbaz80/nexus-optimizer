@@ -52,7 +52,9 @@ export function isPermissionError(error) {
     ? [error]
     : [error?.message, error?.stderr, error?.stdout, error?.code];
   const text = parts.filter(Boolean).join(' ');
-  return /access is denied|acceso denegado|requested registry access is not allowed|requires elevation|se requiere elevaci[oó]n|\bEPERM\b|\bEACCES\b|code:\s*5\b/i.test(text);
+  // 0x80070005 is E_ACCESSDENIED. PowerShell prints it as the HRESULT on a
+  // localized Windows, where the sentence around it is not in English.
+  return /access is denied|acceso denegado|requested registry access is not allowed|requires elevation|se requiere elevaci[oó]n|\bEPERM\b|\bEACCES\b|0x80070005|code:\s*5\b/i.test(text);
 }
 
 /**
@@ -87,6 +89,11 @@ export function withPermissionKey(error) {
  * @returns {Promise<string | { key: string, params?: Record<string, string | number> }>}
  */
 export async function permissionDetail(error, { platform = process.platform } = {}) {
+  // The error may already carry the key that fits it (canceled prompt, an
+  // elevation attempt that was denied): that key wins over a guess.
+  if (error && typeof error === 'object' && typeof error.messageKey === 'string' && error.messageKey) {
+    return errorDetail(error);
+  }
   if (platform === 'win32' && isPermissionError(error)) {
     const key = (await detectAdmin({ platform })) ? DENIED_KEY : 'hostPermissionDenied';
     return { key };

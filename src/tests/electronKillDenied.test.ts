@@ -17,6 +17,9 @@ const control = vi.hoisted(() => ({
   dnsDenied: false,
   tcpDenied: false,
   regDenied: false,
+  uwpDenied: false,
+  uninstallDenied: false,
+  scanDenied: false,
 }));
 
 vi.mock('child_process', () => {
@@ -40,7 +43,10 @@ vi.mock('child_process', () => {
       (control.denied && command.includes('taskkill')) ||
       (control.dnsDenied && command.includes('ipconfig')) ||
       (control.tcpDenied && command.includes('netsh')) ||
-      (control.regDenied && command.includes('reg.exe'));
+      (control.regDenied && command.includes('reg.exe')) ||
+      (control.uwpDenied && command.includes('powershell')) ||
+      (control.uninstallDenied && command.includes('notepad.exe')) ||
+      (control.scanDenied && command.includes('pnputil'));
 
     if (deniedCommand) {
       const failed = new Error(`Command failed: ${command}`) as Error & {
@@ -150,6 +156,70 @@ describe('denegación en DNS, TCP y registro', () => {
       expect(JSON.stringify(result)).not.toContain('Zugriff');
     } finally {
       control.tcpDenied = false;
+      control.admin = false;
+      resetAdminCache();
+    }
+  });
+
+  it('manda la clave de elevación cuando Windows niega el escaneo de drivers', async () => {
+    control.scanDenied = true;
+    control.admin = true;
+    resetAdminCache();
+    try {
+      const { executeScanDrivers } = await import('../../electron/systemEngine.js');
+
+      const result = await executeScanDrivers();
+
+      expect(result.success).toBe(false);
+      expect(result.messageKey).toBe('hostScanFailedDetail');
+      expect(result.messageParams!.message).toEqual({ key: 'hostElevationDenied' });
+      expect(JSON.stringify(result)).not.toContain('Zugriff');
+    } finally {
+      control.scanDenied = false;
+      control.admin = false;
+      resetAdminCache();
+    }
+  });
+
+  it('manda la clave de permisos cuando Windows niega desinstalar una app de la Store', async () => {
+    control.uwpDenied = true;
+    control.admin = false;
+    resetAdminCache();
+    try {
+      const { executeRealUninstall } = await import('../../src/shared/systemScanner.js');
+
+      const result = await executeRealUninstall({
+        isUwp: true,
+        packageName: 'Nexus.Test_1.0.0.0_x64__abc123',
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.messageKey).toBe('hostUwpUninstallError');
+      expect(result.messageParams!.message).toEqual({ key: 'hostPermissionDenied' });
+      expect(JSON.stringify(result)).not.toContain('Zugriff');
+    } finally {
+      control.uwpDenied = false;
+      resetAdminCache();
+    }
+  });
+
+  it('manda la clave de elevación cuando el desinstalador falla por permisos', async () => {
+    control.uninstallDenied = true;
+    control.admin = true;
+    resetAdminCache();
+    try {
+      const { executeRealUninstall } = await import('../../src/shared/systemScanner.js');
+
+      const result = await executeRealUninstall({
+        uninstallString: '"C:\\Windows\\System32\\notepad.exe"',
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.messageKey).toBe('hostUninstallRunError');
+      expect(result.messageParams!.message).toEqual({ key: 'hostElevationDenied' });
+      expect(JSON.stringify(result)).not.toContain('Zugriff');
+    } finally {
+      control.uninstallDenied = false;
       control.admin = false;
       resetAdminCache();
     }
