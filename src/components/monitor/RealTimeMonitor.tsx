@@ -751,12 +751,14 @@ export const RealTimeMonitor: React.FC = () => {
             </div>
           </div>
 
-          <DosProgressBar
-            value={telemetry.cpuTotal ?? 0}
-            totalBlocks={14}
-            color={(telemetry.cpuTotal ?? 0) > 75 ? 'yellow' : 'cyan'}
-            size="md"
-          />
+          {telemetry.cpuTotal !== null && (
+            <DosProgressBar
+              value={telemetry.cpuTotal ?? 0}
+              totalBlocks={14}
+              color={(telemetry.cpuTotal ?? 0) > 75 ? 'yellow' : 'cyan'}
+              size="md"
+            />
+          )}
 
           <div className="pt-2 grid grid-cols-4 gap-1 text-[9px] text-center border-t border-cyan-500/30">
             {telemetry.cpuCores.map((coreVal, idx) => (
