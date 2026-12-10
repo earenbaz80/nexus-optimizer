@@ -17,8 +17,10 @@ import { TRANSLATIONS } from '../i18n/translations';
 const control = vi.hoisted(() => ({
   launcher: 'canceled' as 'canceled' | 'denied',
   admin: false,
-  // The consent window is on screen while the user decides.
+  // Another consent window is already on screen.
   promptOpen: false,
+  // How many times the UAC launcher ran.
+  launched: 0,
 }));
 
 vi.mock('child_process', async () => {
@@ -57,17 +59,12 @@ vi.mock('child_process', async () => {
         }
         return reply(null, '');
       }
-      // The prompt shows, and the user closes it without approving a moment later.
-      control.promptOpen = true;
-      setTimeout(() => {
-        control.promptOpen = false;
-        const canceled = new Error(
-          'Command failed: powershell.exe -Command Start-Process (The operation was canceled by the user.)'
-        ) as Error & { stdout?: string };
-        canceled.stdout = 'The operation was canceled by the user.';
-        reply(canceled);
-      }, 900);
-      return;
+      control.launched += 1;
+      const canceled = new Error(
+        'Command failed: powershell.exe -Command Start-Process (The operation was canceled by the user.)'
+      ) as Error & { stdout?: string };
+      canceled.stdout = 'The operation was canceled by the user.';
+      return reply(canceled);
     }
     return reply(null, 'stub-output');
   };
@@ -122,6 +119,23 @@ describe('POST /api/system/process/kill con UAC cancelado', () => {
 
     expect(text).toContain(TRANSLATIONS.fr.hostElevationCanceled);
     expect(text).not.toContain('canceled by the user');
+  });
+});
+
+describe('POST /api/system/process/kill con un aviso de permisos ya abierto', () => {
+  it('no lanza otro aviso y devuelve la clave del aviso abierto', async () => {
+    control.promptOpen = true;
+    control.launched = 0;
+    try {
+      const res = await kill();
+      const body = await res.json();
+
+      expect(res.status).toBe(500);
+      expect(body.messageParams.message).toEqual({ key: 'hostElevationPromptBusy' });
+      expect(control.launched).toBe(0);
+    } finally {
+      control.promptOpen = false;
+    }
   });
 });
 

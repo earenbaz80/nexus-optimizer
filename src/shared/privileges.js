@@ -23,7 +23,6 @@ const ELEVATED_SIDS = ['S-1-16-12288', 'S-1-16-16384'];
 
 const CANCELED_KEY = 'hostElevationCanceled';
 const PROMPT_BUSY_KEY = 'hostElevationPromptBusy';
-const PROMPT_CLOSED_KEY = 'hostElevationPromptClosed';
 const EXIT_CODE_KEY = 'hostElevationExitCode';
 const NO_RESULT_KEY = 'hostElevationNoResult';
 const DENIED_KEY = 'hostElevationDenied';
@@ -102,44 +101,6 @@ export async function permissionDetail(error, { platform = process.platform } = 
   }
   return errorDetail(error);
 }
-
-/**
- * Says which text a 1223 deserves, using only what was observed: a prompt still
- * open means Windows refused a second request, a prompt that never appeared
- * means Windows closed the request by itself, and the rest is a real cancel.
- * @param {{ promptOpen: boolean, promptSeen: boolean }} input
- * @returns {string}
- */
-export function classifyElevationCancel({ promptOpen, promptSeen }) {
-  if (promptOpen) return PROMPT_BUSY_KEY;
-  if (!promptSeen) return PROMPT_CLOSED_KEY;
-  return CANCELED_KEY;
-}
-
-/**
- * Watches the screen for the consent window while a launch is in flight, so a
- * refusal can tell whether Windows ever showed the prompt.
- * @returns {() => Promise<boolean>} Stops the watch and reports what it saw.
- */
-function watchConsentPrompt() {
-  let seen = false;
-  let stopped = false;
-  const loop = (async () => {
-    while (!stopped) {
-      if (!seen && (await consentPromptOpen())) seen = true;
-      if (stopped) break;
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    }
-  })();
-  return async () => {
-    stopped = true;
-    await loop;
-    return seen;
-  };
-}
-
-/** Elevation requests run one after the other; see runPrivileged. */
-let elevationChain = Promise.resolve();
 
 /**
  * @param {unknown} value
@@ -224,27 +185,6 @@ async function consentPromptOpen() {
   }
 }
 
-/**
- * Waits while a consent prompt is open, so the launch happens only when there
- * is a prompt to answer. Sleep and clock are injectable for the tests.
- * @param {{ isOpen?: () => Promise<boolean>, timeoutMs?: number, pollMs?: number, sleep?: (ms: number) => Promise<void>, now?: () => number }} [options]
- * @returns {Promise<void>}
- */
-export async function waitForConsentPrompt({
-  isOpen = consentPromptOpen,
-  timeoutMs = 120000,
-  pollMs = 2000,
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  now = Date.now,
-} = {}) {
-  const started = now();
-  while (await isOpen()) {
-    // A prompt that never closes ends the wait: the launch itself reports it.
-    if (now() - started >= timeoutMs) return;
-    await sleep(pollMs);
-  }
-}
-
 let cachedAdmin = null;
 
 /**
@@ -303,7 +243,6 @@ async function runElevated(file, args, options = {}) {
     // The wait must cover the user's decision at the Windows prompt, which is
     // longer than the command timeout and does not depend on it.
     const waitMs = Math.max((options.timeout || 120000) + 30000, 180000);
-    const stopWatch = watchConsentPrompt();
     try {
       await execFileAsync(launch.file, launch.args, {
         timeout: waitMs,
@@ -311,27 +250,20 @@ async function runElevated(file, args, options = {}) {
         maxBuffer: 1024 * 1024,
       });
     } catch (err) {
-      const promptSeen = await stopWatch();
       if (err?.killed || err?.signal === 'SIGTERM') {
         const timedOut = new Error('Windows did not answer the administrator prompt.');
         timedOut.messageKey = TIMEOUT_KEY;
         throw timedOut;
       }
       if (isElevationCanceled(err)) {
-        // Windows answers 1223 when another prompt is already open, so say only
-        // what the screen showed instead of blaming the user.
-        const key = classifyElevationCancel({
-          promptOpen: await consentPromptOpen(),
-          promptSeen,
-        });
-        const canceled = new Error(key);
-        canceled.code = key;
-        canceled.messageKey = key;
+        // The prompt was on screen: nobody else could have closed it.
+        const canceled = new Error(CANCELED_KEY);
+        canceled.code = CANCELED_KEY;
+        canceled.messageKey = CANCELED_KEY;
         throw canceled;
       }
       throw err;
     }
-    await stopWatch();
 
     // A missing result file means the elevated run never finished. Waiting
     // briefly covers the case where Start-Process returns before the file is
@@ -400,14 +332,17 @@ export async function runPrivileged(file, args, options = {}) {
       throw platform === 'win32' ? withPermissionKey(err) : err;
     }
 
-    // One prompt at a time: Windows refuses a new elevation request while one
-    // is open, which looked like the user canceling the action instantly.
-    const elevated = elevationChain.then(async () => {
-      await waitForConsentPrompt();
-      return runElevated(file, args, execOptions);
-    });
-    elevationChain = elevated.catch(() => {});
-    return elevated;
+    // Windows refuses a new elevation request at once while another prompt is
+    // open, and that refusal arrives as 1223 ("canceled by the user"). Do not
+    // launch in that case: say what is on screen instead of blaming the user.
+    if (await consentPromptOpen()) {
+      const busy = new Error(PROMPT_BUSY_KEY);
+      busy.code = PROMPT_BUSY_KEY;
+      busy.messageKey = PROMPT_BUSY_KEY;
+      throw busy;
+    }
+
+    return runElevated(file, args, execOptions);
   }
 }
 
