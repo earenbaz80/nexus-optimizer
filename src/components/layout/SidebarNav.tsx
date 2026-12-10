@@ -158,7 +158,7 @@ export const SidebarNav: React.FC = () => {
       return `9. ${t('fn9')}`;
     }
     if (item.id === 'turbo') {
-      return `10. ${t('fn10')} (${boostProfile === 'gaming' ? 'GAME' : 'STD'})`;
+      return `10. ${t(boostProfile === 'gaming' ? 'fn10' : 'prof_balanced_title')}`;
     }
     return t(item.labelKey);
   };
