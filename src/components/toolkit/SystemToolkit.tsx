@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
-import { voiceSynthesizer } from '../../utils/voiceSynthesizer';
+import { apiFetch } from '../../utils/realSystemEngine';
+import { outcomeText } from '../../shared/hostMessages';
 import { NativeScriptGenerator } from './NativeScriptGenerator';
 import { PowerBatteryModal } from '../power/PowerBatteryModal';
 import { PWAInstallButton } from '../common/PWAInstallButton';
@@ -30,8 +31,28 @@ export const SystemToolkit: React.FC = () => {
 
   // restore point state removed (no fake restore points)
   const [isBatteryModalOpen, setIsBatteryModalOpen] = useState(false);
+  const [gameApplying, setGameApplying] = useState(false);
   const [logFilter, setLogFilter] = useState<string>('all');
   const [logSearch, setLogSearch] = useState('');
+
+  // Applies the real tweak: it disables the Xbox Game Bar overlay.
+  const applyGameTweak = async () => {
+    setGameApplying(true);
+    try {
+      const res = await apiFetch('/api/system/tweaks/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tweakId: 'gamebar-disable', action: 'apply' }),
+      });
+      const data = await res.json();
+      if (data.success) showToast(outcomeText(data, t) ?? t('tkGameTurboToast'), true);
+      else showToast(outcomeText(data, t) ?? t('tweaksErrApply'), true);
+    } catch {
+      showToast(t('tweaksErrApply'));
+    } finally {
+      setGameApplying(false);
+    }
+  };
 
   const filteredLogs = auditLogs.filter((log) => {
     const matchesCategory = logFilter === 'all' || log.category === logFilter;
@@ -113,11 +134,9 @@ export const SystemToolkit: React.FC = () => {
             </div>
 
             <button
-              onClick={() => {
-                voiceSynthesizer.speak(t('tkGameTurboToast'));
-                showToast(t('tkGameTurboToast'));
-              }}
-              className="w-full py-1.5 bg-yellow-500/20 border border-yellow-400/30 text-yellow-300 hover:bg-yellow-500/30 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+              onClick={applyGameTweak}
+              disabled={gameApplying}
+              className="w-full py-1.5 bg-yellow-500/20 border border-yellow-400/30 text-yellow-300 hover:bg-yellow-500/30 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>{t('game_turbo_btn')}</span>
