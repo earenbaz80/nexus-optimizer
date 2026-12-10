@@ -274,6 +274,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: ACCELERATION
   },
   {
+    // The dashboard shows the accumulated space the app freed, not the free
+    // space left on the disk.
+    key: /^spaceFreed$/,
+    label: 'free space instead of freed space',
+    pattern: /espacio libre|espaço livre|free space|freier platz|空き領域/i
+  },
+  {
     // The profiles apply a host power plan; they add no acceleration.
     key: /^rtmProfilesTitle$/,
     label: 'acceleration profiles',
