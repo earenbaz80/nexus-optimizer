@@ -194,12 +194,9 @@ export const RealTimeMonitor: React.FC = () => {
       time: timeLabel,
       cpu: cpuVal,
       ram: telemetry.history.ram[idx] ?? telemetry.ramPercentage,
-      disk: telemetry.history.disk[idx] ?? 0,
-      net: telemetry.history.net[idx] ?? 0,
-      diskRead: telemetry.diskReadMbps ?? 0,
-      diskWrite: telemetry.diskWriteMbps ?? 0,
-      netDown: telemetry.netDownMbps,
-      netUp: telemetry.netUpMbps
+      // Missing points stay empty instead of drawing a measured zero.
+      disk: telemetry.history.disk[idx] ?? null,
+      net: telemetry.history.net[idx] ?? null
     };
   });
 
@@ -804,32 +801,47 @@ export const RealTimeMonitor: React.FC = () => {
             <span className="text-yellow-300 flex items-center gap-1">
               <Flame className="w-3.5 h-3.5" /> {t('rtmGpuShort')}
             </span>
-            <span className="text-yellow-300">{telemetry.gpuTemp != null && telemetry.gpuTemp > 0 ? `${telemetry.gpuTemp}°C` : 'N/A'}</span>
+            <span className="text-yellow-300">
+              {telemetry.gpuTemp != null && telemetry.gpuTemp > 0
+                ? `${telemetry.gpuTemp}°C`
+                : t('measurementUnavailable')}
+            </span>
           </div>
 
           <div className="space-y-0.5">
             <MarqueeText text={hostInfo?.gpuDetails?.name || realReport?.hardware.gpuRenderer || t('rtmHostGpuAdapter')} className="text-[11px] text-white font-bold" />
             <div className="flex justify-between text-[10px] text-slate-300">
-              <span>{hostInfo?.gpuDetails?.vendor || realReport?.hardware.gpuVendor || 'GPU'}</span>
-              <span className="text-cyan-300 font-bold">{hostInfo?.gpuDetails?.refreshRateHz != null ? `${hostInfo.gpuDetails.refreshRateHz} Hz` : '—'}</span>
+              <span>
+                {hostInfo?.gpuDetails?.vendor || realReport?.hardware.gpuVendor || t('measurementUnavailable')}
+              </span>
+              <span className="text-cyan-300 font-bold">
+                {hostInfo?.gpuDetails?.refreshRateHz != null
+                  ? `${hostInfo.gpuDetails.refreshRateHz} Hz`
+                  : t('measurementUnavailable')}
+              </span>
             </div>
           </div>
 
-          <DosProgressBar
-            value={telemetry.gpuUsage}
-            totalBlocks={14}
-            color="yellow"
-            size="md"
-          />
+          {/* No GPU usage counter is read on the host: say so instead of a bar. */}
+          <div className="flex justify-between text-[10px] text-slate-300">
+            <span>{t('rtmGpuUsage')}</span>
+            <span className="text-slate-400">{t('measurementUnavailable')}</span>
+          </div>
 
           <div className="text-[10px] text-slate-300 space-y-0.5 pt-1">
             <div className="flex justify-between">
               <span>{t('rtmVram')}</span>
-              <span className="text-cyan-300 font-bold">{telemetry.gpuMemoryTotalGb} GB ({hostInfo?.gpuDetails?.vramMb != null ? `${hostInfo.gpuDetails.vramMb} MB` : '—'})</span>
+              <span className="text-cyan-300 font-bold">
+                {hostInfo?.gpuDetails?.vramMb != null
+                  ? `${hostInfo.gpuDetails.vramMb} MB`
+                  : t('measurementUnavailable')}
+              </span>
             </div>
             <div className="flex justify-between">
               <span>{t('rtmDriverLabel')}</span>
-              <span className="text-yellow-300 font-bold font-mono">{hostInfo?.gpuDetails?.driverVersion || '—'}</span>
+              <span className="text-yellow-300 font-bold font-mono">
+                {hostInfo?.gpuDetails?.driverVersion || t('measurementUnavailable')}
+              </span>
             </div>
           </div>
         </LiquidGlassCard>
@@ -840,7 +852,6 @@ export const RealTimeMonitor: React.FC = () => {
             <span className="text-emerald-300 flex items-center gap-1">
               <HardDrive className="w-3.5 h-3.5" /> {t('rtmDriveC')}
             </span>
-            <span className="text-emerald-300">{t('rtmIoThroughput').replace('{value}', String(telemetry.diskReadMbps))}</span>
           </div>
 
           <div className="space-y-0.5">
@@ -851,12 +862,7 @@ export const RealTimeMonitor: React.FC = () => {
             </div>
           </div>
 
-          <DosProgressBar
-            value={Math.min(100, Math.round((telemetry.diskReadMbps + telemetry.diskWriteMbps) * 5))}
-            totalBlocks={14}
-            color="emerald"
-            size="md"
-          />
+          {/* Throughput has no known maximum, so no bar: the MB/s above are the reading. */}
 
           <div className="flex justify-between text-xs font-bold pt-1 border-t border-cyan-500/30">
             <span className="text-cyan-300 flex items-center gap-1">

@@ -176,13 +176,7 @@ export const SmartCareDashboard: React.FC = () => {
                     <span className="text-3xl sm:text-4xl font-black text-rose-400 font-orbitron tracking-wider">{totalSelectedFoundCount}</span>
                   </div>
 
-                  <DosProgressBar
-                    value={65}
-                    totalBlocks={35}
-                    color="yellow"
-                    size="lg"
-                    showPercentage={false}
-                  />
+                  {/* The count above is the result; a bar here had a fixed 65. */}
 
                   <div className="flex items-center gap-1.5 flex-wrap justify-center">
                     <button
