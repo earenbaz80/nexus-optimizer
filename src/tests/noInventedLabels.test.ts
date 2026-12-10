@@ -301,10 +301,11 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /sin retraso|no delay|no noticeable delay|keine spürbare|aucun décalage|nessun ritardo|sem atraso|遅延なし/i
   },
   {
-    // The scope runs when the test runs; it does not stream live samples.
-    key: /^netScopeTitle$/,
+    // The test runs once and the scan only asks Windows to re-detect hardware;
+    // neither streams live samples.
+    key: /^(netScopeTitle|networkQualityTitle|manualScanScanning)$/,
     label: 'live monitoring claim',
-    pattern: /en vivo|\blive\b|en direct|in diretta|ao vivo|ライブ/i
+    pattern: /en vivo|live|en direct|in diretta|ao vivo|ライブ|tiempo real|real time|echtzeit|temps réel|tempo reale|リアルタイム/i
   },
   {
     // The battery API reports level and charging state; it reports no battery
