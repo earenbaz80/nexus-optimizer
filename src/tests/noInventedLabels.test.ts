@@ -124,6 +124,9 @@ const OPTIMIZATION =
 const ACCELERATION =
   /aceler|acceler|beschleunig|accélér|acceleraz|aceleraç|高速化|アクセラレーション|acceleration/i;
 
+/** Words that name a health figure or state, which the app measures nowhere. */
+const HEALTH = /salud|health|gesundheit|zustand|santé|salute|saúde|soh|ヘルス|健康|状態/i;
+
 /** Words that claim a deep clean, which only clears temp files and app caches. */
 const DEEP_CLEAN = /profund|profond|deep|gründlich|tiefen|approfond|詳細/i;
 
@@ -306,9 +309,9 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   {
     // The battery API reports level and charging state; it reports no battery
     // health or wear, so no title can offer a health figure.
-    key: /^(batteryModalTitle|title_battery_btn)$/,
+    key: /^(batteryModalTitle|title_battery_btn|hdrAriaBattery)$/,
     label: 'battery health claim',
-    pattern: /salud|health|gesundheit|zustand|santé|salute|saúde|soh|ヘルス|健康|状態/i
+    pattern: HEALTH
   },
   {
     // The banner says the scan ended, not that every driver is current.
@@ -352,18 +355,22 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /\bcheck\b|contrôle|controle|チェック|\bhoy\b|today|heute|aujourd|oggi|hoje|今日|real ?time|tiempo real|echtzeit|temps réel|tempo reale|リアルタイム/i
   },
   {
+    // The score subtracts for unfixed registry values, enabled startup entries
+    // and CPU heat. The panel names an index, not PC health, and a high score is
+    // high, not optimal.
+    key: /^(healthLevel|tooltip_health_title|health_badge_label|pc_status_label|state_optimal|state_review)$/,
+    label: 'system health or optimal state claim',
+    pattern: new RegExp(
+      `${HEALTH.source}|estado del pc|pc status|pc-status|état du pc|stato del pc|status do pc|óptim|optim|optimal|ottimo|ótimo|最適`,
+      'i'
+    )
+  },
+  {
     // The banner shows after any cleanup, failed or not; the app cleaned no
     // whole system.
     key: /^scanClean$/,
     label: 'whole system clean claim',
     pattern: /sistema limpio|system clean|system sauber|système propre|sistema pulito|sistema limpo|システムは正常/i
-  },
-  {
-    // The score subtracts for unfixed registry values, enabled startup entries
-    // and CPU heat. It measures no general system health.
-    key: /^(healthLevel|tooltip_health_title)$/,
-    label: 'system health claim',
-    pattern: /salud|health|gesundheit|zustand|santé|salute|saúde|ヘルス|健康|状態/i
   },
   {
     // The dashboard shows the accumulated space the app freed, not the free
