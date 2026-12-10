@@ -14,7 +14,7 @@ interface Tweak {
 }
 
 export const TweaksPanel: React.FC = () => {
-  const { showToast, soundBeepEnabled, t } = useSystem();
+  const { showToast, t } = useSystem();
   const [tweaks, setTweaks] = useState<Tweak[]>([]);
   const [applying, setApplying] = useState<string | null>(null);
   const [applied, setApplied] = useState<Set<string>>(new Set());
@@ -32,9 +32,6 @@ export const TweaksPanel: React.FC = () => {
 
   const handleApply = async (tweakId: string, action: 'apply' | 'undo') => {
     setApplying(tweakId);
-    if (soundBeepEnabled) {
-      // placeholder
-    }
     try {
       const res = await apiFetch('/api/system/tweaks/apply', {
         method: 'POST',
