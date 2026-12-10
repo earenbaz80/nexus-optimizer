@@ -92,7 +92,8 @@ export const WindowsToolsPanel: React.FC = () => {
       });
       const data = await res.json();
       showToast(responseText(data, t, t('hostAppxRemoved')), true);
-      setAppxList((prev) => prev.filter((a) => a.PackageFullName !== pkg));
+      // Keep the row when the host refused: the package is still installed.
+      if (data.success) setAppxList((prev) => prev.filter((a) => a.PackageFullName !== pkg));
     } catch {
       showToast(t('wintoolsErrAppx'));
     }
