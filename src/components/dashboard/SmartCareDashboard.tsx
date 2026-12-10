@@ -331,7 +331,7 @@ export const SmartCareDashboard: React.FC = () => {
                   <HelpTooltip title={t('tooltip_ram_title')} text={t('tooltip_ram_text')} />
                 </div>
                 <span className="text-cyan-300 font-extrabold text-sm sm:text-base font-orbitron crt-glow-cyan block mt-0.5">
-                  {telemetry.ramPercentage}%
+                  {telemetry.ramPercentage === null ? t('measurementUnavailable') : `${telemetry.ramPercentage}%`}
                 </span>
               </div>
             </div>

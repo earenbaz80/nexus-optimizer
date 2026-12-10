@@ -196,7 +196,8 @@ export interface TelemetryPoint {
   label: string;
   cpu: number;
   ram: number;
-  disk: number;
+  /** null when the host did not report disk throughput for that sample. */
+  disk: number | null;
   net: number | null;
   diskRead?: number;
   diskWrite?: number;
@@ -266,10 +267,12 @@ export interface TelemetryData {
   cpuTemp: number | null;
   ramUsedGb: number;
   ramTotalGb: number;
-  ramPercentage: number;
-  diskReadMbps: number;
-  diskWriteMbps: number;
-  diskPercentage: number;
+  /** null until a probe reports memory use: 0 would be a reading, not a gap. */
+  ramPercentage: number | null;
+  /** null until the host reports disk throughput. */
+  diskReadMbps: number | null;
+  diskWriteMbps: number | null;
+  diskPercentage: number | null;
   gpuUsage: number;
   gpuTemp: number | null;
   gpuMemoryUsedGb: number;

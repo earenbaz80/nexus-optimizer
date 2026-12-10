@@ -28,7 +28,8 @@ export type AuditTextRecord =
       categories: OptimizationCategoryLike[];
       afterHost: HostReading | null;
       beforeRamUsedGb: number;
-      beforeRamPct: number;
+      /** null when the host did not report a percentage before the run. */
+      beforeRamPct: number | null;
     }
   | {
       kind: 'ramPurge';
@@ -74,10 +75,10 @@ function optimizationTexts(
     summary.afterRamUsedGb === null
       ? t('auditRamBeforeUnread')
           .replace('{before}', String(record.beforeRamUsedGb))
-          .replace('{pct}', String(record.beforeRamPct))
+          .replace('{pct}', String(record.beforeRamPct ?? '?'))
       : t('auditRamLine')
           .replace('{before}', String(record.beforeRamUsedGb))
-          .replace('{beforePct}', String(record.beforeRamPct))
+          .replace('{beforePct}', String(record.beforeRamPct ?? '?'))
           .replace('{after}', String(summary.afterRamUsedGb))
           .replace('{afterPct}', String(summary.afterRamPct));
 

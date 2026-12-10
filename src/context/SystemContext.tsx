@@ -660,10 +660,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     cpuTemp: null,
     ramUsedGb: 0,
     ramTotalGb: detectedDeviceMemGb,
-    ramPercentage: 0,
-    diskReadMbps: 0,
-    diskWriteMbps: 0,
-    diskPercentage: 0,
+    ramPercentage: null,
+    diskReadMbps: null,
+    diskWriteMbps: null,
+    diskPercentage: null,
     gpuUsage: 0,
     gpuTemp: null,
     gpuMemoryUsedGb: 0,
@@ -851,9 +851,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const detectedDeviceMemoryGb = report.hardware.deviceMemoryGb;
         const ramTotalGb = host ? Math.round(host.totalMemMb / 1024) : (typeof detectedDeviceMemoryGb === 'number' ? detectedDeviceMemoryGb : 0);
         const ramUsedGb = host ? Number((host.usedMemMb / 1024).toFixed(1)) : 0;
-        const ramPct = host
-          ? host.memPercentage
-          : (ramTotalGb > 0 ? Math.round((ramUsedGb / ramTotalGb) * 100) : 0);
+        // Only a percentage the host reports is a reading; the deviceMemory hint
+        // is rounded by the browser and does not give a real use figure.
+        const ramPct = typeof host?.memPercentage === 'number' ? host.memPercentage : prev.ramPercentage;
 
         // No reading means no claim: carry the last measurement, never a default.
         const cpuLoad = typeof host?.cpuUsagePercent === 'number'
@@ -944,7 +944,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
         setTelemetry((prev) => {
           let cpuLoad: number | null;
-          let ramPct: number;
+          let ramPct: number | null;
           let ramUsed: number;
           let ramTotal = host ? Math.round(host.totalMemMb / 1024) : prev.ramTotalGb;
 
@@ -955,7 +955,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ? Math.min(100, Math.max(0, host.cpuUsagePercent))
               : prev.cpuTotal;
 
-            ramPct = host.memPercentage;
+            ramPct = typeof host.memPercentage === 'number' ? host.memPercentage : prev.ramPercentage;
             ramUsed = Number((host.usedMemMb / 1024).toFixed(1));
           } else {
             // Client browser / PWA fallback
@@ -993,19 +993,22 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
           const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
           const realGpuMemGb = host?.gpuDetails?.vramGb ?? (host?.gpuDetails?.vramMb ? Number((host.gpuDetails.vramMb / 1024).toFixed(1)) : prev.gpuMemoryTotalGb);
-          const diskTotalMbps = Number((realDiskRead + realDiskWrite).toFixed(1));
+          const diskTotalMbps =
+            realDiskRead !== null && realDiskWrite !== null
+              ? Number((realDiskRead + realDiskWrite).toFixed(1))
+              : null;
 
           const nextTimeSeries = appendTelemetryPoint(prev.historyTimeSeries, {
             // A gap in the series is not a 0% CPU reading, but the chart needs a
             // number to keep its time axis; the textual value stays "no disponible".
             cpu: cpuLoad ?? 0,
-            ram: ramPct,
-            disk: Math.round(diskTotalMbps),
+            ram: ramPct ?? 0,
+            disk: diskTotalMbps === null ? null : Math.round(diskTotalMbps),
             net: pingRes?.latencyMs ?? null
           });
 
           // Check for telemetry overload alert
-          if (telemetryAlertsEnabled && (ramPct >= telemetryAlertThreshold || (cpuLoad !== null && cpuLoad >= telemetryAlertThreshold))) {
+          if (telemetryAlertsEnabled && ((ramPct !== null && ramPct >= telemetryAlertThreshold) || (cpuLoad !== null && cpuLoad >= telemetryAlertThreshold))) {
             const now = Date.now();
             if (now - lastAlertTimeRef.current > 40000) {
               lastAlertTimeRef.current = now;
@@ -1027,8 +1030,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           }
 
           const nextCpuHistory = cpuLoad === null ? prev.history.cpu : appendHistoryValue(prev.history.cpu, cpuLoad);
-          const nextRamHistory = appendHistoryValue(prev.history.ram, ramPct);
-          const nextDiskHistory = appendHistoryValue(prev.history.disk, Math.round(diskTotalMbps));
+          const nextRamHistory = ramPct === null ? prev.history.ram : appendHistoryValue(prev.history.ram, ramPct);
+          const nextDiskHistory =
+            diskTotalMbps === null ? prev.history.disk : appendHistoryValue(prev.history.disk, Math.round(diskTotalMbps));
           const nextNetHistory = appendHistoryValue(prev.history.net, pingRes?.latencyMs ?? null);
 
           return {
@@ -1266,10 +1270,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       summary.afterRamUsedGb === null
         ? t('auditRamBeforeUnread')
             .replace('{before}', String(beforeRamUsedGb))
-            .replace('{pct}', String(beforeRamPct))
+            .replace('{pct}', String(beforeRamPct ?? '?'))
         : t('auditRamLine')
             .replace('{before}', String(beforeRamUsedGb))
-            .replace('{beforePct}', String(beforeRamPct))
+            .replace('{beforePct}', String(beforeRamPct ?? '?'))
             .replace('{after}', String(summary.afterRamUsedGb))
             .replace('{afterPct}', String(summary.afterRamPct));
 

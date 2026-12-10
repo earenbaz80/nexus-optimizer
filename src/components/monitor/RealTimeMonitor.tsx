@@ -106,7 +106,7 @@ export const RealTimeMonitor: React.FC = () => {
   const totalRamMb = hostInfo?.totalMemMb || ramDetails?.totalMb || (typeof detectedDeviceMemoryGb === 'number' ? detectedDeviceMemoryGb * 1024 : 0);
   const usedRamMb = hostInfo?.usedMemMb || Math.round(telemetry.ramUsedGb * 1024);
   const freeRamMb = hostInfo?.freeMemMb || Math.max(0, totalRamMb - usedRamMb);
-  const usedRamPct = hostInfo?.memPercentage || telemetry.ramPercentage;
+  const usedRamPct = hostInfo?.memPercentage ?? telemetry.ramPercentage;
 
   const resolvedRam = {
     ramType: ramDetails?.ramType ?? null,
@@ -345,7 +345,9 @@ export const RealTimeMonitor: React.FC = () => {
                         {resolvedRam.totalMb > 0 ? `${resolvedRam.totalMb} MB (${resolvedRam.totalGb} GB)` : t('measurementUnavailable')}
                       </span>
                       <span className="text-[10px] bg-[var(--chrome)] text-yellow-300 px-1.5 py-0.5 border border-yellow-400 font-bold">
-                        {t('rtmRamUsedPct').replace('{pct}', String(resolvedRam.usedPercentage))}
+                        {resolvedRam.usedPercentage === null
+                          ? t('measurementUnavailable')
+                          : t('rtmRamUsedPct').replace('{pct}', String(resolvedRam.usedPercentage))}
                       </span>
                     </div>
                   </div>
@@ -356,12 +358,14 @@ export const RealTimeMonitor: React.FC = () => {
                       <span className="text-slate-300 text-[10px]">{t('rtmMemoryType')}</span>
                       <span className="text-yellow-300 font-bold">{resolvedRam.ramType}</span>
                     </div>
-                    <DosProgressBar
-                      value={resolvedRam.usedPercentage}
-                      totalBlocks={18}
-                      color={resolvedRam.usedPercentage > 85 ? 'yellow' : 'cyan'}
-                      size="sm"
-                    />
+                    {resolvedRam.usedPercentage !== null && (
+                      <DosProgressBar
+                        value={resolvedRam.usedPercentage}
+                        totalBlocks={18}
+                        color={resolvedRam.usedPercentage > 85 ? 'yellow' : 'cyan'}
+                        size="sm"
+                      />
+                    )}
                     <div className="text-[10px] text-slate-300 flex justify-between border-t border-cyan-500/20 pt-1">
                       <span>{t('rtmUsedLabel')} <strong className="text-yellow-300">{resolvedRam.usedMb} MB</strong></span>
                       <span>{t('rtmFreeLabel')} <strong className="text-emerald-300">{resolvedRam.freeMb} MB</strong></span>
@@ -624,7 +628,9 @@ export const RealTimeMonitor: React.FC = () => {
               <span className="text-cyan-300 font-bold crt-glow-cyan">
                 ■ CPU ({telemetry.cpuTotal === null ? t('measurementUnavailable') : `${telemetry.cpuTotal}%`})
               </span>
-              <span className="text-yellow-300 font-bold crt-glow-yellow">■ RAM ({telemetry.ramPercentage}%)</span>
+              <span className="text-yellow-300 font-bold crt-glow-yellow">
+                ■ RAM ({telemetry.ramPercentage === null ? t('measurementUnavailable') : `${telemetry.ramPercentage}%`})
+              </span>
             </div>
           </div>
 
@@ -779,12 +785,14 @@ export const RealTimeMonitor: React.FC = () => {
             </div>
           </div>
 
-          <DosProgressBar
-            value={resolvedRam.usedPercentage}
-            totalBlocks={14}
-            color={resolvedRam.usedPercentage > 80 ? 'yellow' : 'cyan'}
-            size="md"
-          />
+          {resolvedRam.usedPercentage !== null && (
+            <DosProgressBar
+              value={resolvedRam.usedPercentage}
+              totalBlocks={14}
+              color={resolvedRam.usedPercentage > 80 ? 'yellow' : 'cyan'}
+              size="md"
+            />
+          )}
 
           <button
             onClick={purgeRamNow}
@@ -857,8 +865,12 @@ export const RealTimeMonitor: React.FC = () => {
           <div className="space-y-0.5">
             <div className="text-[11px] text-white font-bold">{t('rtmSystemDrive')}</div>
             <div className="flex justify-between text-[10px] text-slate-300">
-              <span>{t('rtmReadLabel')} <strong className="text-emerald-300">{telemetry.diskReadMbps} MB/s</strong></span>
-              <span>{t('rtmWriteLabel')} <strong className="text-yellow-300">{telemetry.diskWriteMbps} MB/s</strong></span>
+              <span>{t('rtmReadLabel')} <strong className="text-emerald-300">{
+                telemetry.diskReadMbps === null ? t('measurementUnavailable') : `${telemetry.diskReadMbps} MB/s`
+              }</strong></span>
+              <span>{t('rtmWriteLabel')} <strong className="text-yellow-300">{
+                telemetry.diskWriteMbps === null ? t('measurementUnavailable') : `${telemetry.diskWriteMbps} MB/s`
+              }</strong></span>
             </div>
           </div>
 

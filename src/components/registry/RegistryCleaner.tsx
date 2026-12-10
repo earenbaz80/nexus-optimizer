@@ -169,7 +169,7 @@ export const RegistryCleaner: React.FC = () => {
                 <div className="shrink-0 self-end sm:self-center">
                   {item.isFixed ? (
                     <span className="text-xs text-emerald-300 font-bold flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> {t('up_to_date_badge')}
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {t('registry_status_repaired')}
                     </span>
                   ) : (
                     <span className="text-xs text-rose-300 font-bold">
