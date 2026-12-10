@@ -37,7 +37,6 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="font-bold truncate">{t('pwaInstalledPwa')}</span>
           </div>
-          <span className="text-[10px] bg-emerald-500 text-black px-1 font-bold">100% OFFLINE</span>
         </div>
       );
     }

@@ -194,17 +194,18 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
     }
   };
 
-  const purgeStorage = () => {
+  // Waits for every cache delete before it reports a result.
+  const purgeStorage = async () => {
     try {
       sessionStorage.clear();
       if ('caches' in window) {
-        caches.keys().then((names) => {
-          names.forEach((name) => {
-            if (!name.includes('vite') && !name.includes('applet')) {
-              caches.delete(name);
-            }
-          });
-        });
+        const names = await caches.keys();
+        const targets = names.filter((name) => !name.includes('vite') && !name.includes('applet'));
+        const deleted = await Promise.all(targets.map((name) => caches.delete(name)));
+        if (!deleted.every(Boolean)) {
+          showToast(t('privToastStorageFailed'));
+          return;
+        }
       }
       setStoragePurged(true);
       if (soundBeepEnabled) soundEffects.actionSuccess();
@@ -212,6 +213,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({ isOp
       setTimeout(() => setStoragePurged(false), 3000);
     } catch (err) {
       console.error(err);
+      showToast(t('privToastStorageFailed'));
     }
   };
 
