@@ -108,9 +108,12 @@ export const WindowsToolsPanel: React.FC = () => {
       });
       const data = await res.json();
       showToast(responseText(data, t, t('wintoolsFeatureUpdated')), true);
-      setFeatures((prev) =>
-        prev.map((f) => (f.FeatureName === name ? { ...f, State: enable ? 'Enabled' : 'Disabled' } : f))
-      );
+      // Keep the old state when the host refused: the feature did not change.
+      if (data.success) {
+        setFeatures((prev) =>
+          prev.map((f) => (f.FeatureName === name ? { ...f, State: enable ? 'Enabled' : 'Disabled' } : f))
+        );
+      }
     } catch {
       showToast(t('wintoolsErrFeature'));
     }
