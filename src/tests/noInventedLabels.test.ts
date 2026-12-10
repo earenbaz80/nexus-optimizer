@@ -594,6 +594,21 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'memory generation claim',
     pattern: /DDR|GDDR|SDRAM/i
   },
+  {
+    // The benchmark times a JavaScript float loop and a buffer copy; it does
+    // not measure CPU compute capacity, RAM speed or memory bandwidth.
+    key: /^(hwBenchIdleDesc|hwBenchStageRam)$/,
+    label: 'compute capacity, RAM speed or bandwidth claim',
+    pattern: /capacidad de cálculo|compute capacity|rechenleistung|capacité de calcul|capacità di calcolo|capacidade de cálculo|計算能力|velocidad de la (memoria|ram)|ram speed|ram-geschwindigkeit|vitesse de la mémoire|velocità della memoria|velocidade da memória|メモリ速度|ancho de banda|bandwidth|bandbreite|largeur de bande|larghezza di banda|largura de banda|帯域/i
+  },
+  {
+    // The CPU stage times a JavaScript loop, the RAM stage copies a buffer
+    // and the total adds those results; none of them measures IPC, RAM module
+    // speed or the hardware as a whole.
+    key: /^(hwBenchStageCpu|hwBenchCpuLabel|hwBenchRamLabel|hwBenchGlobalScore)$/,
+    label: 'IPC, RAM speed or global hardware score claim',
+    pattern: /\bIPC\b|instructions per cycle|velocidad (de la )?(memoria|ram)|ram speed|ram-geschwindigkeit|vitesse (de la )?m[ée]moire|velocità della memoria|velocidade da memória|メモリ速度|puntuación global|global (hardware )?score|globale hardware|score global|punteggio globale/i
+  },
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */
