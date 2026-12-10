@@ -19,13 +19,16 @@ const control = vi.hoisted(() => ({
   /** `Get-NetIPInterface` answer: Enabled means DNS comes from DHCP. */
   dhcp: 'Enabled',
   /** Start type the service reports after the change. */
-  startType: 'Manual'
+  startType: 'Manual',
+  /** Every command the route ran, as `file args...`. */
+  calls: [] as string[]
 }));
 
 vi.mock('child_process', () => {
   const run = (file: string, args: string[], _options: unknown, callback: (...values: unknown[]) => void) => {
     const command = String(file);
     const list = Array.isArray(args) ? args : [];
+    control.calls.push([command, ...list].join(' '));
     const commandAt = list.indexOf('-Command');
     const script = commandAt !== -1 ? String(list[commandAt + 1] ?? '') : '';
 
@@ -83,6 +86,7 @@ beforeEach(() => {
   control.dns = '1.1.1.1';
   control.dhcp = 'Enabled';
   control.startType = 'Manual';
+  control.calls.length = 0;
   resetAdminCache();
 });
 
@@ -141,6 +145,18 @@ describe('Tipo de inicio de servicio: la respuesta sigue el valor releído', () 
 
     expect(status).toBe(200);
     expect(body).toMatchObject({ success: true, messageKey: 'hostServiceUpdated' });
+  });
+
+  it('manda a sc.exe el valor que acepta, no el nombre de la interfaz', async () => {
+    control.startType = 'Manual';
+    await post('/api/system/win-services/set', { name: 'Spooler', startupType: 'Manual' });
+
+    control.startType = 'Automatic';
+    await post('/api/system/win-services/set', { name: 'Spooler', startupType: 'Automatic' });
+
+    // `sc config` rejects "manual" and "automatic"; it takes demand and auto.
+    expect(control.calls.some((call) => call.includes('config Spooler start=demand'))).toBe(true);
+    expect(control.calls.some((call) => call.includes('config Spooler start=auto'))).toBe(true);
   });
 
   it('responde 200 cuando el servicio quedó como AutomaticDelayedStart', async () => {

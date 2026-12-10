@@ -90,6 +90,22 @@ const REG_KIND_TO_TYPE: Record<string, string> = {
 const registryOriginals = new Map<string, RegistryOriginal | null>();
 const serviceOriginals = new Map<string, string | null>();
 
+/**
+ * Key of one saved original. Both /tweaks/apply and /presets/apply build it
+ * here, so a change in the parts cannot leave undo reading another slot.
+ * The path is the tweak's own (`HKLM:` form), not the expanded registry path.
+ */
+const originalKeyOf = (tweakId: string, ...parts: string[]) => [tweakId, ...parts].join('\u0000');
+
+/** Captures the previous value once; a later apply of the same tweak keeps it. */
+async function rememberRegistryOriginal(key: string, regPath: string, name: string): Promise<void> {
+  if (!registryOriginals.has(key)) registryOriginals.set(key, await readRegistryOriginal(regPath, name));
+}
+
+async function rememberServiceOriginal(key: string, name: string): Promise<void> {
+  if (!serviceOriginals.has(key)) serviceOriginals.set(key, await readServiceStartType(name));
+}
+
 /** Reads one value through .NET: the answer does not depend on the OS language. */
 async function readRegistryOriginal(regPath: string, name: string): Promise<RegistryOriginal | null> {
   const key = regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER');
@@ -175,6 +191,17 @@ function listErrorKey(error: string): string {
 /** PowerShell single-quoted literal: it expands nothing inside. */
 function psLiteral(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
+}
+
+/**
+ * UI start type -> the word `sc config` accepts. It rejects "manual" and
+ * "automatic": those must go as demand and auto, or the call fails with
+ * `ERROR: Invalid start= field`.
+ */
+function scStartArg(startupType: string): string {
+  const words: Record<string, string> = { automatic: 'auto', manual: 'demand', disabled: 'disabled' };
+  const key = startupType.trim().toLowerCase();
+  return words[key] ?? key;
 }
 
 /**
@@ -804,13 +831,11 @@ export async function createApp() {
           const regPath = entry.path;
           const regName = entry.name;
           const target = regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER');
-          const originalKey = `${tweak.id}\u0000${regPath}\u0000${regName}`;
+          const originalKey = originalKeyOf(tweak.id, regPath, regName);
           const step: HostMessage = { key: 'hostRegistrySet', params: { name: regName } };
 
           if (!isUndo) {
-            if (!registryOriginals.has(originalKey)) {
-              registryOriginals.set(originalKey, await readRegistryOriginal(regPath, regName));
-            }
+            await rememberRegistryOriginal(originalKey, regPath, regName);
             await attempt(step, () =>
               execAdmin(
                 'reg.exe',
@@ -847,15 +872,13 @@ export async function createApp() {
       // Services: the same rule, the previous start type is read before the change.
       if (tweak.services) {
         for (const svc of tweak.services) {
-          const originalKey = `${tweak.id}\u0000${svc.name}`;
+          const originalKey = originalKeyOf(tweak.id, svc.name);
           const step: HostMessage = { key: 'hostServiceStep', params: { name: svc.name } };
 
           if (!isUndo) {
-            if (!serviceOriginals.has(originalKey)) {
-              serviceOriginals.set(originalKey, await readServiceStartType(svc.name));
-            }
+            await rememberServiceOriginal(originalKey, svc.name);
             await attempt(step, () =>
-              execAdmin('sc.exe', ['config', svc.name, `start=${svc.startupType.toLowerCase()}`], {
+              execAdmin('sc.exe', ['config', svc.name, `start=${scStartArg(svc.startupType)}`], {
                 timeout: 10000,
                 windowsHide: true
               })
@@ -869,7 +892,7 @@ export async function createApp() {
             continue;
           }
           await attempt(step, () =>
-            execAdmin('sc.exe', ['config', svc.name, `start=${original.toLowerCase()}`], {
+            execAdmin('sc.exe', ['config', svc.name, `start=${scStartArg(original)}`], {
               timeout: 10000,
               windowsHide: true
             })
@@ -1310,18 +1333,19 @@ export async function createApp() {
       if (tweak.entries) {
         for (const entry of tweak.entries) {
           const regPath = entry.path.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER');
-          if (entry.value === '<RemoveEntry>') {
-            // "Remove if present": a missing value is the desired end state.
-            try { await execAdmin('reg.exe', ['delete', regPath, '/v', entry.name, '/f'], { timeout: 10000, windowsHide: true }); } catch {}
-          } else {
-            await attempt({ text: entry.name }, () => execAdmin('reg.exe', ['add', regPath, '/v', entry.name, '/t', normalizeRegistryType(entry.type), '/d', entry.value, '/f'], { timeout: 10000, windowsHide: true }));
-          }
+          // Same key and same memory as /tweaks/apply, so undo finds the values
+          // this route changed and puts back the previous ones.
+          const originalKey = originalKeyOf(tweak.id, entry.path, entry.name);
+          await rememberRegistryOriginal(originalKey, entry.path, entry.name);
+          await attempt({ text: entry.name }, () => execAdmin('reg.exe', ['add', regPath, '/v', entry.name, '/t', normalizeRegistryType(entry.type), '/d', entry.value, '/f'], { timeout: 10000, windowsHide: true }));
         }
       }
 
       if (tweak.services) {
         for (const svc of tweak.services) {
-          await attempt({ key: 'hostServiceStep', params: { name: svc.name } }, () => execAdmin('sc.exe', ['config', svc.name, `start=${svc.startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true }));
+          const originalKey = originalKeyOf(tweak.id, svc.name);
+          await rememberServiceOriginal(originalKey, svc.name);
+          await attempt({ key: 'hostServiceStep', params: { name: svc.name } }, () => execAdmin('sc.exe', ['config', svc.name, `start=${scStartArg(svc.startupType)}`], { timeout: 10000, windowsHide: true }));
         }
       }
 
@@ -1464,7 +1488,7 @@ export async function createApp() {
       });
     }
     try {
-      await execAdmin('sc.exe', ['config', name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true });
+      await execAdmin('sc.exe', ['config', name, `start=${scStartArg(startupType)}`], { timeout: 10000, windowsHide: true });
       // sc.exe exits 0 even on a refused change: ask Windows for the start type
       // it kept, and report an error when it is not the one requested.
       const { stdout: appliedType } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Service -Name ${psLiteral(name)}).StartType`], { timeout: 10000, windowsHide: true });
