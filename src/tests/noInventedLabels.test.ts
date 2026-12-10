@@ -217,15 +217,29 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   },
   {
     // Only the renderer's JS buffers are measured; the host purge is not run.
-    key: /^(auditRamPurgeDone|auditRamPurgeIncomplete|toastRamPurge)$/,
+    key: /^(auditRamPurgeDone|auditRamPurgeIncomplete|toastRamPurge|runRamSubject)$/,
     label: 'host RAM purge',
     pattern: /\bRAM\b(?!\})|memoria RAM|memory|Speicher|mémoire|memória|メモリ/i
+  },
+  {
+    // A clean category, the count of applied fixes and the end-of-run log
+    // promise no speed gain and no deep clean.
+    key: /^(clean_and_optimized|btn_optimized_label|auditCleanDone|auditCleanErrors)$/,
+    label: 'optimization or deep-clean promise',
+    pattern: /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc|potenci|boost|profund|profond|deep|gründlich|tiefen|approfond|詳細/i
   },
   {
     // The button acts on the selected categories, not on everything.
     key: /^fixAll$/,
     label: 'everything cleaned',
     pattern: /\btodo\b|\ball\b|alles|tout|tutto|tudo|すべて/i
+  },
+  {
+    // The network dialog measures ping, jitter and bufferbloat. It runs no
+    // throughput test, so the button cannot promise network speed.
+    key: /^title_network_btn$/,
+    label: 'network speed test',
+    pattern: /velocidad|speed|Geschwindigkeit|vitesse|velocità|velocidade|速度|throughput|Mbps/i
   },
   {
     // The benchmark draws on a canvas, loops the CPU and copies a buffer.
@@ -333,7 +347,7 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   {
     // The scan runs `pnputil /scan-devices`: it asks Windows to re-detect the
     // hardware. It reads no driver list and scans no driver files.
-    key: /^(hostScanFailed|hostScanDone)$/,
+    key: /^(hostScanFailed|hostScanDone|hostScanIpcError)$/,
     label: 'driver scan',
     pattern: /driver|controlador|treiber|pilote|ドライバー/i
   },
