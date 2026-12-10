@@ -334,15 +334,14 @@ ipcMain.handle('system:scan-drivers', async () => {
 });
 
 ipcMain.handle('system:open-system-restore', async () => {
-  try {
-    if (process.platform === 'win32') {
-      execFile('rstrui.exe', [], { windowsHide: false });
-      return { success: true };
-    }
-    return { success: false, errorKey: 'hostWindowsOnly' };
-  } catch (err) {
-    return { success: false, error: err.message };
-  }
+  if (process.platform !== 'win32') return { success: false, errorKey: 'hostWindowsOnly' };
+  // rstrui.exe stays open until the person closes it, so wait for the launch
+  // only: 'spawn' means it started, 'error' means Windows did not run it.
+  return await new Promise((resolve) => {
+    const child = execFile('rstrui.exe', [], { windowsHide: false });
+    child.once('spawn', () => resolve({ success: true }));
+    child.once('error', (err) => resolve({ success: false, error: err.message }));
+  });
 });
 
 ipcMain.handle('system:open-external', async (event, url) => {
