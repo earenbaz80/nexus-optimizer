@@ -281,6 +281,38 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /espacio libre|espaço livre|free space|freier platz|空き領域/i
   },
   {
+    // The header button purges the JS buffers; the host decides what RAM, if
+    // any, it gives back.
+    key: /^hdrAriaPurgeRam$/,
+    label: 'RAM freed claim',
+    pattern: /liberar|liber|free|freigeb|libér|RAM を解放/i
+  },
+  {
+    // Grade A means low added latency under load, not no delay at all.
+    key: /^bufferbloatGradeA$/,
+    label: 'no delay claim',
+    pattern: /sin retraso|no delay|no noticeable delay|keine spürbare|aucun décalage|nessun ritardo|sem atraso|遅延なし/i
+  },
+  {
+    // The scope runs when the test runs; it does not stream live samples.
+    key: /^netScopeTitle$/,
+    label: 'live monitoring claim',
+    pattern: /en vivo|live|en direct|in diretta|ao vivo|ライブ/i
+  },
+  {
+    // The battery API reports level and charging state; it reports no battery
+    // health or wear, so no title can offer a health figure.
+    key: /^(batteryModalTitle|title_battery_btn)$/,
+    label: 'battery health claim',
+    pattern: /salud|health|gesundheit|zustand|santé|salute|saúde|soh|ヘルス|健康|状態/i
+  },
+  {
+    // The banner says the scan ended, not that every driver is current.
+    key: /^manualScanCompleted$/,
+    label: 'scan success claim',
+    pattern: /éxito|success|erfolgreich|succès|sucesso|正常に|成功/i
+  },
+  {
     // The profiles apply a host power plan; they add no acceleration.
     key: /^rtmProfilesTitle$/,
     label: 'acceleration profiles',
