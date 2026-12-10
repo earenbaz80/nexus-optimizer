@@ -335,6 +335,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /profund|deep|tiefen|profond|approfond|詳細|rendimiento|performance|leistung|prestazioni|desempenho|パフォーマンス/i
   },
   {
+    // sysinfo prints what the host and the browser answered; many readings
+    // can be missing, so it cannot promise a complete summary.
+    key: /^cliTermHelpText$/,
+    label: 'complete summary claim',
+    pattern: /complet|vollständig|vollstaendig|\bfull\b|entire|intégral|integrale|完全|すべて|全て|全部/i
+  },
+  {
     // The button opens CPU, RAM, disk and network telemetry, not processes or
     // threads.
     key: /^quick_launch_monitor_desc$/,
