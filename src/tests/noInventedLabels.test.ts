@@ -567,6 +567,33 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'registry keys or problems in the applied steps label',
     pattern: /clave|key|schlüssel|clé|chiav|chave|キー|problema|issue|fehler|erreur|errore|erro|問題/i
   },
+  {
+    // The monitor and the boot screen read what the browser and the host
+    // answer; no probe inspects physical hardware.
+    key: /^(hw_inspect_title|hw_specs_title|rescan_hw_btn|appMobileOpenFromPc)$/,
+    label: 'physical inspection claim',
+    pattern: /físic|fisic|physical|physisch|physique|real hardware|hardware real/i
+  },
+  {
+    // The boot lines read the processor and the renderer; they verify no
+    // physical core count and no graphics accelerator.
+    key: /^(appPostCpu|appPostGpu)$/,
+    label: 'verification or accelerator claim',
+    pattern: /físic|physical|physisch|verific|verif|accelerat|acelerador|beschleunig|accélér/i
+  },
+  {
+    // The benchmark renders particles, runs a float loop and copies a buffer
+    // for a few seconds; it is not a stress test and shows no live samples.
+    key: /^hwBenchIdleTitle$/,
+    label: 'stress or real-time claim',
+    pattern: /estrés|estresse|stress|real ?time|tiempo real|echtzeit|temps réel|tempo reale|リアルタイム/i
+  },
+  {
+    // The host reports how much RAM is used, not the memory generation.
+    key: /^rtmRamCard$/,
+    label: 'memory generation claim',
+    pattern: /DDR|GDDR|SDRAM/i
+  },
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */
