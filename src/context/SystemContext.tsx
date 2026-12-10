@@ -107,7 +107,8 @@ interface SystemContextType {
   healthScore: number;
   /** When the last run happened, or null before the first one. */
   lastOptimizationDate: string | null;
-  totalSpaceFreedMb: number;
+  totalPurgeFreedMb: number;
+  totalCleanFreedMb: number;
   totalIssuesRepaired: number;
 
   // Real Hardware Inspection & Environment Validation
@@ -160,7 +161,7 @@ interface SystemContextType {
   /** Probes that failed in the last scan; empty when all answered. */
   scanFailedProbes: string[];
   /** Steps the last cleanup failed, with the count that completed. */
-  optimizationOutcome: { applied: number; failed: string[] } | null;
+  optimizationOutcome: { applied: number; failed: string[]; purgeFreedMb: number | null; cleanFreedMb: number | null } | null;
   toggleScanCategory: (id: string) => void;
   startSystemScan: () => void;
   executeOptimization: () => void;
@@ -452,7 +453,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           dateStyle: 'short',
           timeStyle: 'short'
         });
-  const [totalSpaceFreedMb, setTotalSpaceFreedMb] = useState<number>(0);
+  const [totalPurgeFreedMb, setTotalPurgeFreedMb] = useState<number>(0);
+  const [totalCleanFreedMb, setTotalCleanFreedMb] = useState<number>(0);
   const [totalIssuesRepaired, setTotalIssuesRepaired] = useState<number>(0);
 
   // Scan state
@@ -461,7 +463,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [currentScanningCategory, setCurrentScanningCategory] = useState<string>('');
   const [scanCategories, setScanCategories] = useState<ScanCategory[]>([]);
   const [scanFailedProbes, setScanFailedProbes] = useState<string[]>([]);
-  const [optimizationOutcome, setOptimizationOutcome] = useState<{ applied: number; failed: string[] } | null>(null);
+  const [optimizationOutcome, setOptimizationOutcome] = useState<{ applied: number; failed: string[]; purgeFreedMb: number | null; cleanFreedMb: number | null } | null>(null);
   // The readings the categories were built from: a language change rebuilds
   // their texts instead of freezing the scan language.
   const scanReadingsRef = useRef<ScanReadings | null>(null);
@@ -1268,9 +1270,20 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setScanProgress(100);
     setCurrentScanningCategory('');
     // The panel repeats the failed steps the toast names, until a new scan.
-    setOptimizationOutcome({ applied: summary.applied.length, failed: summary.failed });
+    setOptimizationOutcome({
+      applied: summary.applied.length,
+      failed: summary.failed,
+      // With no applied step nothing was measured, so the result says so.
+      purgeFreedMb: summary.purgeFreedMb,
+      cleanFreedMb: summary.cleanFreedMb
+    });
 
-    setTotalSpaceFreedMb((prev) => Number((prev + summary.freedMb).toFixed(1)));
+    if (summary.purgeFreedMb !== null) {
+      setTotalPurgeFreedMb((prev) => Number((prev + summary.purgeFreedMb!).toFixed(1)));
+    }
+    if (summary.cleanFreedMb !== null) {
+      setTotalCleanFreedMb((prev) => Number((prev + summary.cleanFreedMb!).toFixed(1)));
+    }
     if (summary.applied.length > 0) {
       setTotalIssuesRepaired((prev) => prev + summary.applied.length);
     }
@@ -1291,7 +1304,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const history = JSON.parse(localStorage.getItem('nexus_optimization_history') || '[]');
       history.unshift({
         date: new Date().toISOString(),
-        freedMb: summary.freedMb,
+        purgeFreedMb: summary.purgeFreedMb,
+        cleanFreedMb: summary.cleanFreedMb,
         actionsCompleted: summary.applied.length,
         beforeRamUsedGb,
         afterRamUsedGb: summary.afterRamUsedGb,
@@ -1334,7 +1348,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (soundBeepEnabled) soundEffects.actionSuccess();
       showToast(
         t('toastOptDone')
-          .replace('{free}', String(summary.freedMb))
+          .replace('{memory}', String(summary.purgeFreedMb ?? 0))
+          .replace('{files}', String(summary.cleanFreedMb ?? 0))
           .replace(
             '{actions}',
             describeActions(summary.applied.length, { one: t('actionsOne'), many: t('actionsMany') })
@@ -1903,7 +1918,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         healthScore,
         lastOptimizationDate,
         isAdmin,
-        totalSpaceFreedMb,
+        totalPurgeFreedMb,
+        totalCleanFreedMb,
         totalIssuesRepaired,
         realReport,
         hostInfo,

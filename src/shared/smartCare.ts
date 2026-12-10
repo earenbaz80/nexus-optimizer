@@ -190,6 +190,7 @@ export function buildScanCategories(readings: ScanReadings, texts: ScanTexts): S
       name: texts.junkName,
       description: texts.junkDesc,
       count: cacheCount,
+      measured: audit !== null,
       sizeMb: cacheMb,
       status: 'idle',
       selected: true,
@@ -212,6 +213,7 @@ export function buildScanCategories(readings: ScanReadings, texts: ScanTexts): S
       description: texts.kernelDesc,
       // No se sondea ningún "problema" del kernel: informar 2 de fábrica era inventarlo.
       count: 0,
+      measured: false,
       sizeMb: 0,
       status: 'idle',
       selected: true,
@@ -228,6 +230,7 @@ export function buildScanCategories(readings: ScanReadings, texts: ScanTexts): S
       description: texts.networkDesc,
       // Solo es un hallazgo si se midió la latencia y supera el umbral.
       count: pingMs !== null && pingMs > 100 ? 1 : 0,
+      measured: pingMs !== null,
       sizeMb: 0,
       status: 'idle',
       selected: true,
@@ -288,7 +291,10 @@ export interface OptimizationCategoryLike {
 
 export interface OptimizationSummary {
   success: boolean;
-  freedMb: number;
+  /** Bytes the app buffers released; null when the purge did not measure. */
+  purgeFreedMb: number | null;
+  /** Bytes the temp cleanup deleted; null when it did not confirm. */
+  cleanFreedMb: number | null;
   /** Steps that actually completed, with their measured result. */
   applied: string[];
   failed: string[];
@@ -319,12 +325,13 @@ export function summarizeOptimization(params: {
   const applied: string[] = [];
   const failed: string[] = [];
   const details: HostMessage[] = [];
-  let freedMb = 0;
+  let purgeFreedMb: number | null = null;
+  let cleanFreedMb: number | null = null;
 
   const purgeFreed = finiteOrNull(purge?.freedMb);
   if (purgeFreed !== null) {
     applied.push(fill(texts.purgeApplied, { mb: round1(purgeFreed) }));
-    freedMb += purgeFreed;
+    purgeFreedMb = round1(purgeFreed);
     if (purge?.details?.length) details.push(...purge.details);
   } else {
     failed.push(purge ? texts.purgeNoMb : texts.purgeNoResult);
@@ -333,7 +340,7 @@ export function summarizeOptimization(params: {
   if (clean?.success === true) {
     const cleanFreed = finiteOrNull(clean.freedMb) ?? 0;
     applied.push(fill(texts.cleanApplied, { mb: round1(cleanFreed) }));
-    freedMb += cleanFreed;
+    cleanFreedMb = round1(cleanFreed);
     if (clean.details?.length) details.push(...clean.details.map((text) => ({ text })));
   } else {
     failed.push(clean?.details?.find((line) => Boolean(line)) || texts.cleanUnconfirmed);
@@ -352,7 +359,8 @@ export function summarizeOptimization(params: {
 
   return {
     success: failed.length === 0 && applied.length > 0,
-    freedMb: round1(freedMb),
+    purgeFreedMb,
+    cleanFreedMb,
     applied,
     failed,
     details,

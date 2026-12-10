@@ -227,11 +227,23 @@ export const SystemToolkit: React.FC = () => {
                     </span>
                     <h5 className="font-bold text-white">{log.action}</h5>
                   </div>
-                  {log.freedSpaceMb && (
-                    <span className="font-mono text-[11px] text-emerald-400 font-semibold">
-                      +{(log.freedSpaceMb / 1024).toFixed(1)} GB
-                    </span>
-                  )}
+                  <span className="flex items-center gap-2">
+                    {log.purgeFreedMb != null && (
+                      <span className="font-mono text-[11px] text-emerald-400 font-semibold" title={t('purgeFreedLabel')}>
+                        +{(log.purgeFreedMb / 1024).toFixed(2)} GB
+                      </span>
+                    )}
+                    {log.cleanFreedMb != null && (
+                      <span className="font-mono text-[11px] text-cyan-300 font-semibold" title={t('cleanFreedLabel')}>
+                        +{(log.cleanFreedMb / 1024).toFixed(2)} GB
+                      </span>
+                    )}
+                    {log.freedSpaceMb != null && (
+                      <span className="font-mono text-[11px] text-emerald-400 font-semibold">
+                        +{(log.freedSpaceMb / 1024).toFixed(2)} GB
+                      </span>
+                    )}
+                  </span>
                 </div>
                 <p className="text-[11px] text-slate-300 font-sans pl-16">
                   {log.details}

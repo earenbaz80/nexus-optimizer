@@ -21,7 +21,8 @@ const { systemMock } = vi.hoisted(() => {
     systemMock: {
       healthScore: 92,
       lastOptimizationDate: 'Hoy',
-      totalSpaceFreedMb: 0,
+    totalPurgeFreedMb: 0,
+    totalCleanFreedMb: 0,
       totalIssuesRepaired: 0,
       scanState: 'idle',
       scanProgress: 0,

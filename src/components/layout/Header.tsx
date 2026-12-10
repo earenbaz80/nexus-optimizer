@@ -60,7 +60,8 @@ export const Header: React.FC<HeaderProps> = () => {
     healthScore,
     registryItems,
     startupItems,
-    totalSpaceFreedMb,
+    totalPurgeFreedMb,
+    totalCleanFreedMb,
     totalIssuesRepaired,
     lastOptimizationDate
   } = useSystem();
@@ -298,7 +299,7 @@ export const Header: React.FC<HeaderProps> = () => {
               onClick={() => downloadAsciiReport({
                 healthScore,
                 healthSampleCount: registryItems.length + startupItems.length,
-                totalSpaceFreedMb,
+        totalSpaceFreedMb: totalPurgeFreedMb + totalCleanFreedMb,
                 totalIssuesRepaired,
                 lastOptimizationDate: lastOptimizationDate ?? t('lastOptInitial'),
                 report: realReport,

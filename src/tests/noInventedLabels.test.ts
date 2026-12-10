@@ -375,9 +375,16 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   {
     // The dashboard shows the accumulated space the app freed, not the free
     // space left on the disk.
-    key: /^spaceFreed$/,
+    key: /^(spaceFreed|runResultFreed)$/,
     label: 'free space instead of freed space',
     pattern: /espacio libre|espaço livre|free space|freier platz|空き領域/i
+  },
+  {
+    // The run result names freed bytes and applied steps; it names no health
+    // score and no fixed registry keys.
+    key: /^runResultFreed$/,
+    label: 'health score or keys in the run result',
+    pattern: new RegExp(`${HEALTH.source}|claves|keys|problemas|issues|score|índice`, 'i')
   },
   {
     // The profiles apply a host power plan; they add no acceleration.
@@ -499,6 +506,32 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     key: /^helpTopicSmartcareContent1$/,
     label: 'browser data cleanup',
     pattern: /navegador|browser|navigateur|navegatore|ブラウザ/i
+  },
+  {
+    // A probe that did not run is unknown; the grid cannot call it zero issues
+    // or a clean category.
+    key: /^scan_category_not_measured$/,
+    label: 'zero or clean claim for an unmeasured probe',
+    pattern: /\b0\b|cero|zero|limpio|clean|sauber|propre|pulito|limpo|正常/i
+  },
+  {
+    // The count leaves out the probes that did not run, so its note cannot
+    // call the total complete.
+    key: /^scanFoundPartial$/,
+    label: 'complete total for a partial count',
+    pattern: /\btotal\b|complet|vollständig|completo|completa|完全|すべて/i
+  },
+  {
+    // One number per kind: the memory label names no files or disk space.
+    key: /^purgeFreedLabel$/,
+    label: 'files or disk in the memory label',
+    pattern: /archivo|file|datei|fichier|arquivo|disco|disk|espacio|space|platz|espace|spazio|容量/i
+  },
+  {
+    // And the deleted-files label names no memory.
+    key: /^cleanFreedLabel$/,
+    label: 'memory in the files label',
+    pattern: /memoria|memory|speicher|mémoire|memória|メモリ|\bRAM\b/i
   },
 ];
 
@@ -675,6 +708,16 @@ describe('promesas en translations.ts', () => {
 });
 
 describe('etiquetas inventadas', () => {
+
+  it('la grilla no muestra cero cuando la sonda no corrió', () => {
+    const source = readFileSync(join(process.cwd(), 'src/components/dashboard/SmartCareDashboard.tsx'), 'utf8');
+    const ready = source.split(/\r?\n/).find((line) => line.includes("t('items_ready_label')"));
+
+    expect(ready).toContain('measured');
+    expect(ready).toContain("t('scan_category_not_measured')");
+    expect(source).toContain('unmeasuredSelectedCount');
+    expect(source).toContain("t('scanFoundPartial')");
+  });
   it('no hay literales prohibidos en la interfaz', () => {
     const found: string[] = [];
 

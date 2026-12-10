@@ -47,6 +47,8 @@ export type AuditTextRecord =
 export interface RunAuditTexts {
   action: string;
   details: string;
+  purgeFreedMb?: number | null;
+  cleanFreedMb?: number | null;
   freedSpaceMb?: number;
   itemsRepaired?: number;
 }
@@ -92,7 +94,8 @@ function optimizationTexts(
         : t('auditNoAction'),
       ...failureLine(summary.failed, t)
     ].join(' '),
-    freedSpaceMb: summary.freedMb,
+    purgeFreedMb: summary.purgeFreedMb,
+    cleanFreedMb: summary.cleanFreedMb,
     itemsRepaired: summary.applied.length
   };
 }

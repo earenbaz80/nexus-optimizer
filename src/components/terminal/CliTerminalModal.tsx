@@ -27,7 +27,8 @@ export const CliTerminalModal: React.FC<CliTerminalModalProps> = ({ isOpen, onCl
     healthScore,
     registryItems,
     startupItems,
-    totalSpaceFreedMb,
+    totalPurgeFreedMb,
+    totalCleanFreedMb,
     totalIssuesRepaired,
     lastOptimizationDate,
     purgeRamNow,
@@ -141,7 +142,7 @@ ${buildSysInfoText({
       downloadAsciiReport({
         healthScore,
         healthSampleCount: registryItems.length + startupItems.length,
-        totalSpaceFreedMb,
+        totalSpaceFreedMb: totalPurgeFreedMb + totalCleanFreedMb,
         totalIssuesRepaired,
         lastOptimizationDate: lastOptimizationDate ?? t('lastOptInitial'),
         report: realReport,

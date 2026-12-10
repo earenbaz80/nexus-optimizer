@@ -169,7 +169,8 @@ describe('summarizeOptimization', () => {
     });
 
     expect(summary.success).toBe(true);
-    expect(summary.freedMb).toBe(128.9);
+    expect(summary.purgeFreedMb).toBe(8.4);
+    expect(summary.cleanFreedMb).toBe(120.5);
     expect(summary.applied).toHaveLength(2);
     expect(summary.failed).toEqual([]);
     expect(summary.afterRamUsedGb).toBe(8);
@@ -189,7 +190,7 @@ describe('summarizeOptimization', () => {
     expect(summary.afterRamUsedGb).toBeNull();
     expect(summary.afterRamPct).toBeNull();
     // 950 MB borrados no son 950 MB menos de RAM usada: no hay número inventado.
-    expect(summary.freedMb).toBe(950);
+    expect(summary.cleanFreedMb).toBe(900);
   });
 
   it('does not count a failed cleanup as repaired or as freed space', () => {
@@ -202,7 +203,7 @@ describe('summarizeOptimization', () => {
     });
 
     expect(summary.success).toBe(false);
-    expect(summary.freedMb).toBe(4);
+    expect(summary.purgeFreedMb).toBe(4);
     expect(summary.applied).toEqual(['purga de caché y búferes (4 MB)']);
     expect(summary.cleanedCategoryIds).toEqual([]);
     expect(summary.failed.join(' ')).toContain('acceso denegado');
@@ -233,7 +234,7 @@ describe('summarizeOptimization', () => {
     });
 
     expect(summary.success).toBe(false);
-    expect(summary.freedMb).toBe(0);
+    expect(summary.purgeFreedMb).toBeNull();
     expect(summary.failed.join(' ')).toMatch(/no reportó megabytes medidos/);
   });
 });

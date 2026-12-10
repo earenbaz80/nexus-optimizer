@@ -63,6 +63,7 @@ export interface ScanCategory {
   description: string;
   count: number;
   sizeMb: number;
+  measured: boolean;
   status: 'idle' | 'scanning' | 'found' | 'fixing' | 'clean';
   selected: boolean;
   severity: 'low' | 'medium' | 'high' | 'critical';
@@ -185,6 +186,8 @@ export interface AuditLog {
   category: 'Optimization' | 'Driver' | 'Registry' | 'Uninstaller' | 'Startup' | 'Security';
   action: string;
   details: string;
+  purgeFreedMb?: number | null;
+  cleanFreedMb?: number | null;
   freedSpaceMb?: number;
   itemsRepaired?: number;
   /** What the texts were built from, so a language change can rebuild them. */

@@ -29,13 +29,14 @@ import { formatHealthCoverage, readHealthScore } from '../../shared/healthReadin
 import { formatMeasurement, isAvailable } from '../../shared/measurement';
 import { readTotalRam } from '../../shared/ramReading';
 import { readCpuIdentity } from '../../shared/cpuReading';
-import { incompleteRunMessage } from '../../shared/actions';
+import { describeActions, incompleteRunMessage } from '../../shared/actions';
 
 export const SmartCareDashboard: React.FC = () => {
   const {
     healthScore,
     lastOptimizationDate,
-    totalSpaceFreedMb,
+    totalPurgeFreedMb,
+    totalCleanFreedMb,
     totalIssuesRepaired,
     scanState,
     scanProgress,
@@ -66,6 +67,15 @@ export const SmartCareDashboard: React.FC = () => {
     healthSampleCount: registryItems.length + startupItems.length
   });
   const healthValue = isAvailable(healthReading) ? healthReading.value.score : 0;
+
+  // The run reports what it freed; with no measurement it says so, never 0.
+  // Memory freed and disk bytes deleted are different readings; each says its own.
+  const formatFreed = (mb: number | null | undefined) =>
+    mb === null || mb === undefined
+      ? t('measurementUnavailable')
+      : mb >= 1024
+        ? `${(mb / 1024).toFixed(2)} GB`
+        : `${mb.toFixed(1)} MB`;
   const ramReading = readTotalRam({ hostInfo, deviceMemoryGb: realReport?.hardware.deviceMemoryGb });
   // A core count or architecture without its detected flag is a default, not a reading.
   const cpuIdentity = readCpuIdentity(realReport?.hardware);
@@ -97,6 +107,10 @@ export const SmartCareDashboard: React.FC = () => {
     .filter((c) => c.selected)
     .reduce((acc, curr) => acc + curr.sizeMb, 0);
 
+  // A selected category whose probe did not run has no count; the total is partial.
+  const measuredSelectedCount = scanCategories.filter((c) => c.selected && c.measured).length;
+  const unmeasuredSelectedCount = scanCategories.filter((c) => c.selected && !c.measured).length;
+
   return (
     <div className="space-y-2.5 font-mono">
       {/* Top Banner / Hero Commander Panel */}
@@ -105,38 +119,30 @@ export const SmartCareDashboard: React.FC = () => {
           {/* Left Core DOS Meter */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center p-1">
             <div className="relative w-full flex flex-col items-center">
+            {/* The score keeps its own card; the state block reports the run. */}
+            <div className="w-full border border-cyan-500/50 bg-[var(--panel-deep)] p-2 space-y-1 text-center">
+              <div className="flex items-center justify-center gap-1">
+                <span className="text-xs text-yellow-300 font-bold font-chakra">{t('healthLevel')}</span>
+                <HelpTooltip title={t('tooltip_health_title')} text={t('tooltip_health_text')} />
+              </div>
+              <span className="text-2xl font-black text-cyan-300 font-orbitron tracking-wider crt-glow-cyan">
+                <MeasuredValue reading={healthReading} format={(health) => `${health.score}%`} fallback={t('measurementUnavailable')} />
+              </span>
+              <span className="block text-[10px] text-slate-300 font-mono">
+                {formatMeasurement(
+                  healthReading,
+                  (health) => formatHealthCoverage(health.sampleCount, {
+                    one: t('healthCoverageOne'),
+                    many: t('healthCoverageMany')
+                  }),
+                  t('healthNoCoverage')
+                )}
+              </span>
+              <DosProgressBar value={healthValue} totalBlocks={18} color={healthValue > 80 ? 'emerald' : 'yellow'} size="md" showPercentage={false} />
+            </div>
+
               {scanState === 'idle' && (
                 <div className="flex flex-col items-center w-full space-y-2">
-                  <div className="text-center space-y-0.5">
-                    <div className="flex items-center justify-center gap-1">
-                      <span className="text-xs text-yellow-300 font-bold block crt-glow-yellow font-chakra">{t('healthLevel')}</span>
-                      <HelpTooltip
-                        title={t('tooltip_health_title')}
-                        text={t('tooltip_health_text')}
-                      />
-                    </div>
-                    <span className="text-3xl sm:text-4xl font-black text-cyan-300 font-orbitron tracking-wider crt-glow-cyan">
-                      <MeasuredValue reading={healthReading} format={(health) => `${health.score}%`} fallback={t('measurementUnavailable')} />
-                    </span>
-                    <span className="block text-[10px] text-slate-300 font-mono">
-                      {formatMeasurement(
-                        healthReading,
-                        (health) => formatHealthCoverage(health.sampleCount, {
-                          one: t('healthCoverageOne'),
-                          many: t('healthCoverageMany')
-                        }),
-                        t('healthNoCoverage')
-                      )}
-                    </span>
-                  </div>
-
-                  <DosProgressBar
-                    value={healthValue}
-                    totalBlocks={18}
-                    color={healthValue > 80 ? 'emerald' : 'yellow'}
-                    size="md"
-                    showPercentage={false}
-                  />
 
                   <button
                     onClick={startSystemScan}
@@ -176,8 +182,18 @@ export const SmartCareDashboard: React.FC = () => {
                 <div className="flex flex-col items-center w-full space-y-2">
                   <div className="text-center space-y-0.5">
                     <span className="text-xs text-yellow-300 font-bold block crt-glow-yellow font-chakra">{t('scanFound')}</span>
-                    <span className="text-3xl sm:text-4xl font-black text-rose-400 font-orbitron tracking-wider">{totalSelectedFoundCount}</span>
+                    {measuredSelectedCount === 0 ? (
+                      <span className="text-sm font-bold text-yellow-300 block crt-glow-yellow">{t('scan_category_not_measured')}</span>
+                    ) : (
+                      <span className="text-3xl sm:text-4xl font-black text-rose-400 font-orbitron tracking-wider">{totalSelectedFoundCount}</span>
+                    )}
                   </div>
+
+                  {unmeasuredSelectedCount > 0 && (
+                    <span className="text-[10px] text-yellow-300 font-mono text-center">
+                      {t('scanFoundPartial').replace('{count}', String(unmeasuredSelectedCount))}
+                    </span>
+                  )}
 
                   {/* The count above is the result; a bar here had a fixed 65. */}
 
@@ -225,18 +241,24 @@ export const SmartCareDashboard: React.FC = () => {
                 <div className="flex flex-col items-center w-full space-y-3">
                   <div className="text-center space-y-1">
                     <span className="text-xs text-emerald-300 font-bold block crt-glow-emerald font-chakra">{t('scanClean')}</span>
-                    <span className="text-4xl font-black text-emerald-300 font-orbitron tracking-wider crt-glow-emerald">
-                      <MeasuredValue reading={healthReading} format={(health) => `${health.score}%`} fallback={t('measurementUnavailable')} />
-                    </span>
-                    <span className="block text-[10px] text-slate-300 font-mono">
-                      {formatMeasurement(
-                        healthReading,
-                        (health) => formatHealthCoverage(health.sampleCount, {
-                          one: t('healthCoverageOne'),
-                          many: t('healthCoverageMany')
-                        }),
-                        t('healthNoCoverage')
-                      )}
+                    <div className="grid grid-cols-2 gap-2 w-full text-center">
+                      <div>
+                        <span className="block text-[10px] text-slate-300 font-mono">{t('purgeFreedLabel')}</span>
+                        <span className="text-xl font-black text-emerald-300 font-orbitron tracking-wider">
+                          {formatFreed(optimizationOutcome?.purgeFreedMb)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] text-slate-300 font-mono">{t('cleanFreedLabel')}</span>
+                        <span className="text-xl font-black text-cyan-300 font-orbitron tracking-wider">
+                          {formatFreed(optimizationOutcome?.cleanFreedMb)}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="block text-xs text-emerald-300 font-bold">
+                      {!optimizationOutcome
+                        ? t('measurementUnavailable')
+                        : describeActions(optimizationOutcome.applied, { one: t('actionsOne'), many: t('actionsMany') })}
                     </span>
                   </div>
 
@@ -255,13 +277,6 @@ export const SmartCareDashboard: React.FC = () => {
                     </span>
                   )}
 
-                  <DosProgressBar
-                    value={healthValue}
-                    totalBlocks={18}
-                    color="emerald"
-                    size="md"
-                    showPercentage={false}
-                  />
 
                   <button
                     onClick={resetScan}
@@ -314,14 +329,20 @@ export const SmartCareDashboard: React.FC = () => {
             )}
 
             {/* Metrics grid with tooltips */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border-2 border-cyan-400 bg-[var(--panel-btn)] p-2.5 text-xs sm:text-[13px]">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 border-2 border-cyan-400 bg-[var(--panel-btn)] p-2.5 text-xs sm:text-[13px]">
               <div>
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-200 text-xs font-bold">{t('spaceFreed')}</span>
-                  <HelpTooltip title={t('rptLabelRecovered')} text={t('tooltip_space_text')} />
+                  <span className="text-slate-200 text-xs font-bold">{t('purgeFreedLabel')}</span>
+                  <HelpTooltip title={t('purgeFreedLabel')} text={t('tooltip_space_text')} />
                 </div>
                 <span className="text-yellow-300 font-extrabold text-sm sm:text-base font-orbitron crt-glow-yellow block mt-0.5">
-                  {totalSpaceFreedMb >= 1024 ? `${(totalSpaceFreedMb / 1024).toFixed(2)} GB` : `${totalSpaceFreedMb.toFixed(1)} MB`}
+                  {formatFreed(totalPurgeFreedMb)}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-200 text-xs font-bold block">{t('cleanFreedLabel')}</span>
+                <span className="text-cyan-300 font-extrabold text-sm sm:text-base font-orbitron crt-glow-cyan block mt-0.5">
+                  {formatFreed(totalCleanFreedMb)}
                 </span>
               </div>
               <div>
@@ -365,8 +386,15 @@ export const SmartCareDashboard: React.FC = () => {
                 <div>
                   <span className="font-bold block text-yellow-300 flex items-center gap-1.5 text-xs sm:text-sm">
                     <AlertTriangle className="w-4 h-4 text-yellow-300 shrink-0" />
-                    {totalSelectedFoundCount} {t('items_to_optimize')} (~{(totalSelectedFoundSize / 1024).toFixed(2)} GB {t('recoverable_space')})
+                    {measuredSelectedCount === 0
+                      ? t('scan_category_not_measured')
+                      : <>{totalSelectedFoundCount} {t('items_to_optimize')} (~{(totalSelectedFoundSize / 1024).toFixed(2)} GB {t('recoverable_space')})</>}
                   </span>
+                  {unmeasuredSelectedCount > 0 && (
+                    <span className="text-[10px] text-yellow-300 block">
+                      {t('scanFoundPartial').replace('{count}', String(unmeasuredSelectedCount))}
+                    </span>
+                  )}
                   <span className="text-xs text-slate-300 mt-0.5 block">
                     {t('repair_recommendation')}
                   </span>
@@ -471,7 +499,7 @@ export const SmartCareDashboard: React.FC = () => {
                       </span>
                     ) : (
                       <span className="text-cyan-300 text-xs font-semibold">
-                        {cat.count} {t('items_ready_label')}
+                        {cat.measured ? `${cat.count} ${t('items_ready_label')}` : t('scan_category_not_measured')}
                       </span>
                     )}
                   </div>

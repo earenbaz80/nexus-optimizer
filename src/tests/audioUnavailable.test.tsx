@@ -87,7 +87,7 @@ const fullReport: FullSystemReport = {
 const baseData: AuditReportData = {
   healthScore: 92,
   healthSampleCount: 8,
-  totalSpaceFreedMb: 4096,
+    totalSpaceFreedMb: 4096,
   totalIssuesRepaired: 3,
   lastOptimizationDate: 'Hoy',
   report: fullReport,
