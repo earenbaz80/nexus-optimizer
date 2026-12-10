@@ -172,6 +172,11 @@ function listErrorKey(error: string): string {
   return isPermissionError(error) ? 'hostPermissionDenied' : 'hostListUnreadable';
 }
 
+/** PowerShell single-quoted literal: it expands nothing inside. */
+function psLiteral(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
 /**
  * Per-process session token. Every /api/* call must present it as a cookie.
  * The cookie is handed out only when this server itself serves the app HTML
@@ -1038,8 +1043,17 @@ export async function createApp() {
         });
       }
       if (!primary) {
-        // Reset to DHCP
+        // Reset to DHCP, then read the interface flag back: netsh exits 0 even
+        // when Windows refuses the change.
         await execAdmin('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'source=dhcp'], { timeout: 10000, windowsHide: true });
+        const { stdout: dhcp } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-NetIPInterface -InterfaceAlias ${psLiteral(ifaceName)} -AddressFamily IPv4).Dhcp`], { timeout: 10000, windowsHide: true });
+        if (dhcp.trim() !== 'Enabled') {
+          return res.status(500).json({
+            success: false,
+            messageKey: 'hostDnsNotApplied',
+            messageParams: { iface: ifaceName }
+          });
+        }
         return res.json({
           success: true,
           messageKey: 'dnsResetDone',
@@ -1049,6 +1063,18 @@ export async function createApp() {
       await execAdmin('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'static', primary], { timeout: 10000, windowsHide: true });
       if (secondary) {
         await execAdmin('netsh', ['interface', 'ip', 'add', 'dns', `name=${ifaceName}`, secondary, 'index=2'], { timeout: 10000, windowsHide: true });
+      }
+      // Read the servers the interface now uses; only a match counts as done.
+      const expected = [primary, secondary].filter(Boolean) as string[];
+      const { stdout: applied } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-DnsClientServerAddress -InterfaceAlias ${psLiteral(ifaceName)} -AddressFamily IPv4).ServerAddresses -join ','`], { timeout: 10000, windowsHide: true });
+      const actual = applied.trim() ? applied.trim().split(',').map((ip) => ip.trim()).filter(Boolean) : [];
+      const same = expected.length === actual.length && expected.every((ip, index) => actual[index] === ip);
+      if (!same) {
+        return res.status(500).json({
+          success: false,
+          messageKey: 'hostDnsNotApplied',
+          messageParams: { iface: ifaceName }
+        });
       }
       return res.json({
         success: true,
@@ -1439,6 +1465,16 @@ export async function createApp() {
     }
     try {
       await execAdmin('sc.exe', ['config', name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true });
+      // sc.exe exits 0 even on a refused change: ask Windows for the start type
+      // it kept, and report an error when it is not the one requested.
+      const { stdout: appliedType } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Service -Name ${psLiteral(name)}).StartType`], { timeout: 10000, windowsHide: true });
+      if (appliedType.trim().toLowerCase() !== startupType.toLowerCase()) {
+        return res.status(500).json({
+          success: false,
+          messageKey: 'hostServiceStartNotApplied',
+          messageParams: { name }
+        });
+      }
       res.json({
         success: true,
         messageKey: 'hostServiceUpdated',

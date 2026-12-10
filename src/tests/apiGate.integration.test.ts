@@ -62,7 +62,13 @@ vi.mock('child_process', () => {
             ? 'Disabled'
             : script.includes('Get-NetTCPSetting')
               ? 'Normal'
-              : 'stub-output';
+              : script.includes('Get-DnsClientServerAddress')
+                ? '1.1.1.1'
+                : script.includes('Get-NetIPInterface')
+                  ? 'Enabled'
+                  : script.includes('Get-Service')
+                    ? 'Manual'
+                    : 'stub-output';
     const callback = args[args.length - 1];
     if (typeof callback === 'function') {
       (callback as (error: Error | null, result: unknown) => void)(null, {
