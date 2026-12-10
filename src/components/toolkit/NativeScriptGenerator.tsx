@@ -259,7 +259,8 @@ fi`
 Write-Host ">>> Iniciando Optimización Personalizada Nexus Optimizer..." -ForegroundColor Green
 `;
       const snippets = activeTweaks.map(t => t.powershellSnippet).join('\n\n');
-      const footer = `\n\nWrite-Host ">>> ¡Optimizaciones aplicadas exitosamente por Nexus Optimizer!" -ForegroundColor Green
+      // No fixed success line: each step reports its own result above.
+      const footer = `\n\nWrite-Host ">>> Fin del script. Revisá cada paso arriba: PowerShell muestra en rojo lo que falló." -ForegroundColor Cyan
 Pause
 `;
       return header + (snippets || '# No se seleccionaron módulos de optimización.') + footer;
@@ -281,7 +282,7 @@ echo.
 `;
       const snippets = activeTweaks.map(t => t.batchSnippet).join('\n\n');
       const footer = `\n\necho.
-echo [*] Todas las tareas seleccionadas han finalizado correctamente.
+echo [*] Fin del script. Los pasos con ERROR no se aplicaron.
 pause
 `;
       return header + (snippets || ':: No se seleccionaron módulos de optimización.') + footer;
@@ -298,7 +299,7 @@ pause
 echo ">>> Iniciando Optimización Personalizada Nexus Optimizer..."
 `;
     const snippets = activeTweaks.map(t => t.bashSnippet).join('\n\n');
-    const footer = `\n\necho ">>> Tareas de kernel finalizadas con éxito."
+    const footer = `\n\necho ">>> Fin del script. Revisá la salida anterior de cada paso."
 `;
     return header + (snippets || '# No se seleccionaron módulos de optimización.') + footer;
   }, [selectedTweaks, customFormat, tweakOptions]);
@@ -395,7 +396,7 @@ elif command -v pacman &> /dev/null; then
   pacman -Sc --noconfirm
 fi
 
-echo ">>> Sistema optimizado con éxito."
+echo ">>> Fin del script. Revisá la salida anterior de cada paso."
 `
     }
   };
