@@ -7,20 +7,7 @@ import {
   RotateCcw, 
   StopCircle, 
   CheckCircle2, 
-  AlertTriangle, 
-  Sliders, 
   Search, 
-  Cpu, 
-  Wifi, 
-  Volume2, 
-  HardDrive, 
-  Layers, 
-  Usb, 
-  Package, 
-  Sparkles,
-  Terminal,
-  ShieldCheck,
-  Zap
 } from 'lucide-react';
 
 export const ManualDriverScanner: React.FC = () => {
@@ -38,44 +25,14 @@ export const ManualDriverScanner: React.FC = () => {
     t
   } = useSystem();
 
-  const [scanMode, setScanMode] = useState<'quick' | 'deep' | 'custom' | 'hwid'>('quick');
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([
-    'GPU', 'Network', 'Audio', 'Storage', 'Chipset', 'Peripheral', 'Software'
-  ]);
-  const [hwIdSearch, setHwIdSearch] = useState('');
-  const [scanLogs, setScanLogs] = useState<string[]>([]);
 
-  const handleToggleCategory = (cat: string) => {
-    setSelectedCategories((prev) =>
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
-    );
-  };
+  const [hwIdSearch, setHwIdSearch] = useState('');
 
   const handleStartScan = async () => {
-    const timestamp = new Date().toLocaleTimeString('es-ES');
-    setScanLogs([
-      `[${timestamp}] Inicializando motor de escaneo manual (${scanMode.toUpperCase()}) en plataforma ${driverPlatform.toUpperCase()}...`,
-      `[${timestamp}] Consultando subsistemas de telemetría y tabla ACPI/PCI...`
-    ]);
 
-    if (scanMode === 'custom') {
-      await startManualDriverScan('custom', selectedCategories);
-    } else if (scanMode === 'deep') {
-      await startManualDriverScan('deep');
-    } else {
-      await startManualDriverScan('quick');
-    }
+    await startManualDriverScan();
   };
 
-  const categoriesList = [
-    { id: 'GPU', label: t('manualScanCatGPU'), icon: Cpu },
-    { id: 'Network', label: t('manualScanCatNetwork'), icon: Wifi },
-    { id: 'Audio', label: t('manualScanCatAudio'), icon: Volume2 },
-    { id: 'Storage', label: t('manualScanCatStorage'), icon: HardDrive },
-    { id: 'Chipset', label: t('manualScanCatChipset'), icon: Layers },
-    { id: 'Peripheral', label: t('manualScanCatPeripheral'), icon: Usb },
-    { id: 'Software', label: t('manualScanCatSoftware'), icon: Package }
-  ];
 
   return (
     <LiquidGlassCard variant="elevated" className="border-cyan-400">
@@ -122,114 +79,7 @@ export const ManualDriverScanner: React.FC = () => {
         </div>
       </div>
 
-      {/* Mode Selector Tabs */}
-      <div className="pt-2">
-        <div className="flex flex-wrap items-center gap-1 text-xs">
-          <span className="text-[11px] text-cyan-300 font-bold uppercase mr-1">{t('manualScanModeLabel')}</span>
-          
-          <button
-            onClick={() => setScanMode('quick')}
-            disabled={isScanningDrivers}
-            className={`px-2.5 py-1 text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1 ${
-              scanMode === 'quick'
-                ? 'bg-cyan-400 text-black border-white shadow-[0_0_8px_rgba(6,182,212,0.5)]'
-                : 'bg-[var(--panel-btn)] text-slate-300 border-cyan-800 hover:border-cyan-400'
-            }`}
-          >
-            <Zap className="w-3.5 h-3.5 inline" />
-            <span>{t('manualScanModeQuick')}</span>
-          </button>
-
-          <button
-            onClick={() => setScanMode('deep')}
-            disabled={isScanningDrivers}
-            className={`px-2.5 py-1 text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1 ${
-              scanMode === 'deep'
-                ? 'bg-cyan-400 text-black border-white shadow-[0_0_8px_rgba(6,182,212,0.5)]'
-                : 'bg-[var(--panel-btn)] text-slate-300 border-cyan-800 hover:border-cyan-400'
-            }`}
-          >
-            <Search className="w-3.5 h-3.5 inline" />
-            <span>{t('manualScanModeDeep')}</span>
-          </button>
-
-          <button
-            onClick={() => setScanMode('custom')}
-            disabled={isScanningDrivers}
-            className={`px-2.5 py-1 text-xs font-bold border transition-colors cursor-pointer ${
-              scanMode === 'custom'
-                ? 'bg-cyan-400 text-black border-white shadow-[0_0_8px_rgba(6,182,212,0.5)]'
-                : 'bg-[var(--panel-btn)] text-slate-300 border-cyan-800 hover:border-cyan-400'
-            }`}
-          >
-            <Sliders className="w-3 h-3 inline mr-1" />
-            {t('manualScanModeCustom')}
-          </button>
-
-          <button
-            onClick={() => setScanMode('hwid')}
-            disabled={isScanningDrivers}
-            className={`px-2.5 py-1 text-xs font-bold border transition-colors cursor-pointer ${
-              scanMode === 'hwid'
-                ? 'bg-cyan-400 text-black border-white shadow-[0_0_8px_rgba(6,182,212,0.5)]'
-                : 'bg-[var(--panel-btn)] text-slate-300 border-cyan-800 hover:border-cyan-400'
-            }`}
-          >
-            <Search className="w-3 h-3 inline mr-1" />
-            {t('manualScanModeHwid')}
-          </button>
-        </div>
-      </div>
-
-      {/* Mode Sub-Panels */}
-      {scanMode === 'custom' && (
-        <div className="mt-2.5 p-2 bg-[var(--panel-sunken)] border border-cyan-800 text-xs space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-cyan-300 font-bold">{t('manualScanSelectCategories')}</span>
-            <div className="flex gap-2 text-[10px]">
-              <button 
-                onClick={() => setSelectedCategories(categoriesList.map(c => c.id))}
-                className="text-yellow-300 hover:underline cursor-pointer"
-              >
-                {t('manualScanMarkAll')}
-              </button>
-              <button 
-                onClick={() => setSelectedCategories([])}
-                className="text-slate-400 hover:underline cursor-pointer"
-              >
-                {t('manualScanUnmark')}
-              </button>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
-            {categoriesList.map((cat) => {
-              const Icon = cat.icon;
-              const isChecked = selectedCategories.includes(cat.id);
-              return (
-                <label
-                  key={cat.id}
-                  className={`flex items-center gap-1.5 p-1.5 border text-xs cursor-pointer select-none transition-colors ${
-                    isChecked
-                      ? 'bg-[var(--panel-btn-hover)] border-cyan-400 text-white font-bold'
-                      : 'bg-[var(--panel-soft)] border-slate-700 text-slate-400 hover:border-cyan-700'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    onChange={() => handleToggleCategory(cat.id)}
-                    className="accent-cyan-400"
-                  />
-                  <Icon className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                  <span className="truncate">{cat.label}</span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {scanMode === 'hwid' && (
+      {/* Hardware ID search over the drivers already read. */}
         <div className="mt-2.5 p-2.5 bg-[var(--panel-sunken)] border border-cyan-800 text-xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-cyan-300 font-bold">{t('manualScanHwidTitle')}</span>
@@ -283,7 +133,6 @@ export const ManualDriverScanner: React.FC = () => {
             </div>
           )}
         </div>
-      )}
 
       {/* In-Progress Live Visualizer */}
       {isScanningDrivers && (

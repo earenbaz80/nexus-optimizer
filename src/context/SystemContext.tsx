@@ -186,7 +186,7 @@ interface SystemContextType {
     softwareCount: number;
     lastScanTime: string;
   } | null;
-  startManualDriverScan: (mode?: 'quick' | 'deep' | 'custom', customCategories?: string[]) => Promise<void>;
+  startManualDriverScan: () => Promise<void>;
   cancelDriverScan: () => void;
   verifySingleDriver: (id: string) => Promise<void>;
   verifySingleSoftware: (id: string) => Promise<void>;
@@ -1403,10 +1403,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [soundBeepEnabled, showToast, t]);
 
   // Real Driver & Software Scanner Engine
-  const startManualDriverScan = useCallback(async (
-    mode: 'quick' | 'deep' | 'custom' = 'quick',
-    customCategories?: string[]
-  ) => {
+  const startManualDriverScan = useCallback(async () => {
     setIsScanningDrivers(true);
     setDriverScanProgress(0);
     setDriverScanResults(null);
