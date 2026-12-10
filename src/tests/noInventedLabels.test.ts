@@ -182,8 +182,9 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /^(Bloquea|Blocks|Blockiert|Bloque la|Blocca|Bloqueia)\b|^テレメトリをブロック$|^(?!.*(descarg|download|télécharg|lädt|scarica|baixa|ダウンロード)).*$/i
   },
   {
-    // The clipboard call writes empty text: it clears text, not images or files.
-    key: /^privToastClipboardWiped$/,
+    // The clipboard call writes empty text: it clears text, not images or files,
+    // and the subtitle has to say so too.
+    key: /^(privToastClipboardWiped|privClipboardSubtitle)$/,
     label: 'whole clipboard wiped',
     pattern: /por completo|completely|vollständig|entièrement|completamente|totalmente|完全に|^(?!.*(texto|text|texte|testo|テキスト)).*$/i
   },
@@ -194,8 +195,9 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /acelerad|accelerat|beschleunig|accélér|アクセラレータ/i
   },
   {
-    // The button writes one TCP autotuning value and reads it back.
-    key: /^(tcp_tune_btn|hostTcpDone)$/,
+    // The button writes one TCP autotuning value and reads it back, so no text
+    // in this path can name an optimization or a speed gain.
+    key: /^(tcp_tune_btn|hostTcpDone|hostTcpWindowsDone|hostTcpLinuxDone|hostTcpFailed|hostTcpFlushError|hostTcpIpcError|hostTcpUnsupported)$/,
     label: 'tcp optimization',
     pattern: /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc/i
   },
@@ -212,10 +214,11 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /acelerac|aceleraç|accelerat|acceleraz|beschleunig|accélér|高速化|boost|turbo|potenci/i
   },
   {
-    // The tweak writes CPMINCORES; it promises no gaming gain.
+    // The tweak writes CPMINCORES; it promises no gaming gain and no maximum
+    // performance, in any of the seven languages.
     key: /^tweakUnparkCpu$/,
-    label: 'gaming gain',
-    pattern: /gaming|gioco|ゲーム/i
+    label: 'gaming or peak performance gain',
+    pattern: /gaming|gioco|ゲーム|jeux|jogos|maximal|máxim|最高|potenci/i
   },
   {
     // The button switches to the power saver plan.
@@ -243,6 +246,55 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     key: /^(registry_status_unrepaired|registry_entry_count)$/,
     label: 'driver or file word in the registry list',
     pattern: /desactualiz|outdated|veraltet|obsol|desatualiz|古い|archivos|files?|dateien|fichiers|arquivos|ファイル/i
+  },
+  {
+    // RegistryCleaner marks a repaired entry, so the badge says repaired; it
+    // is not a driver that became current.
+    key: /^registry_status_repaired$/,
+    label: 'driver status in the registry list',
+    pattern: /al día|actualiz|up to date|aktuell|à jour|aggiornato|em dia|最新/i
+  },
+  {
+    // The notice sits over scripts that run powercfg, registry writes and
+    // sysctl: they apply settings at user level, not kernel level.
+    key: /^runAsAdminNotice$/,
+    label: 'kernel level change',
+    pattern: /kernel|noyau|カーネル/i
+  },
+  {
+    // The benchmark report's verdict comes from canvas FPS, a CPU loop and a
+    // buffer copy; it rates no game and no rendering workload.
+    key: /^(rptBmGreat|rptBmAdvice)$/,
+    label: 'hardware verdict for games or rendering',
+    pattern: /excepcional|excellent|ausgezeichnet|ottime|excelente|十分な|renderiz|\brender\b|gaming|juegos|jeux|giochi|spiele|jogos|ゲーム|fluidez|smoothness|Flüssigkeit|maximis|maximiz|maximier|purg/i
+  },
+  {
+    // The inspector reads a hash, the PE machine field and the .inf lines; it
+    // verifies no signature and checks no integrity.
+    key: /^driverInspectorDesc$/,
+    label: 'signature or integrity check',
+    pattern: /integr|intégrit|integrità|整合性|verif|prüf|vérifi|firma|signature|署名/i
+  },
+  {
+    // The tree root is the machine, not the C: drive: the host lists every
+    // partition it reports.
+    key: /^treemap_back_root$/,
+    label: 'root fixed to C:',
+    pattern: /C:|ドライブ|drive|disco|disk/i
+  },
+  {
+    // `powercfg /setactive` activates an existing scheme and changes no
+    // setting inside a plan.
+    key: /^hostPowerChangeError$/,
+    label: 'power plan settings changed',
+    pattern: /cambiar|change|ändern|changer|modific|変更|alter|modificar/i
+  },
+  {
+    // Smart Care deletes temporary files and the thumbnail cache; it reads no
+    // recent file list and no browsing history.
+    key: /^helpTopicSmartcareContent2$/,
+    label: 'privacy cleanup of browsing data',
+    pattern: /privac|privacy|Datenschutz|vie privée|privacidade|プライバシー|recent|récents|recenti|recientes|navegaci|navigation|Surfspuren|traces|rastros|閲覧/i
   }
 ];
 
@@ -252,7 +304,6 @@ const LEFTOVER_PATH = /AppData|ProgramData/i;
 
 /** Words that turn a claim into a true statement, e.g. "no borra restos en AppData". */
 const NEGATIONS = [
-  'no ',
   'not ',
   'nunca',
   'never',
@@ -273,12 +324,26 @@ const NEGATIONS = [
   'ありません'
 ];
 
-/** True when a negation word sits within 50 characters of the claim. */
+/**
+ * Lowercase "no" denies a claim in Spanish and English, but in Portuguese it
+ * is the preposition "em + o": "TCP Fast Open otimizado no kernel". It only
+ * counts before the claim, where a Portuguese text puts "não" instead.
+ */
+const NO_BEFORE = 'no ';
+
+/** A capitalised "No" opens a denial after a full stop: "… del programa. No borra". */
+const NO_ANYWHERE = 'No ';
+
+/** True when a denial covers the claim. */
 function isNegated(value: string, index: number, length: number): boolean {
-  const window = value
-    .slice(Math.max(0, index - 50), index + length + 50)
-    .toLowerCase();
-  return NEGATIONS.some((word) => window.includes(word));
+  const before = value.slice(Math.max(0, index - 50), index).toLowerCase();
+  const around = value.slice(Math.max(0, index - 50), index + length + 50);
+  const lower = around.toLowerCase();
+  return (
+    NEGATIONS.some((word) => lower.includes(word)) ||
+    before.includes(NO_BEFORE) ||
+    around.includes(NO_ANYWHERE)
+  );
 }
 
 function walk(entry: string, out: string[] = []): string[] {
