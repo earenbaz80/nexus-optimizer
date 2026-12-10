@@ -890,12 +890,19 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       sampling = true;
 
       try {
-        const [host, pingRes] = await Promise.all([
+        // The process table is part of the 5 s reading: without it the memory
+        // panel kept the rows from the last full inspection until the user
+        // refreshed them by hand or reopened the view.
+        const [host, pingRes, procRows] = await Promise.all([
           fetchRealHostInfo(),
-          measureRealPing()
+          measureRealPing(),
+          fetchRealHostProcesses()
         ]);
 
         if (isCancelled) return;
+
+        // A failed read returns no rows: keep the list instead of blanking it.
+        if (procRows.length > 0) setProcesses(toProcessItems(procRows));
 
         if (host) {
           setHostInfo(host);
