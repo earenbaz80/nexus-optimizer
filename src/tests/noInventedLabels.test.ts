@@ -1,0 +1,264 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Guard against values and labels nobody measured, and against user-facing
+ * text that skipped the i18n keys. Each of these came back once already:
+ * "100% OFFLINE", "Android Mobile HAL", the WHQL publisher name and the x64
+ * default architecture.
+ */
+
+const ROOTS = ['src/components', 'src/App.tsx'];
+
+/** Literals that state a fact the app cannot prove. */
+const FORBIDDEN = [
+  '100% OFFLINE',
+  '100 % OFFLINE',
+  'Android Mobile HAL',
+  'x64 (64-bit)',
+  'Microsoft Windows Hardware Compatibility Publisher',
+  'Game Turbo Core'
+];
+
+/** Directories that may hold a forbidden literal as data for a test. */
+const SKIPPED = ['src/tests/'];
+
+/**
+ * Labels that still render as literal JSX text. They are already on screen, so
+ * the guard accepts them for now; the list only shrinks, and any new text that
+ * is not here fails the test.
+ */
+const KNOWN_HARDCODED = [
+  'NEXUS',
+  'NEXUS BIOS / POST TELEMETRY',
+  'OPTIMIZER DESKTOP SYSTEM',
+  'TERMINAL COMMAND.COM [NEXUS CLI]',
+  '[ KILL ]',
+  'BOGOMIPS',
+  'Heap JS V8:',
+  'Arquitectura:',
+  'PID',
+  'SYS',
+  'CPU',
+  'CPU:',
+  'CPU %',
+  'RAM',
+  'RAM:',
+  'RAM MB',
+  'PWA',
+  'WHQL',
+  'winget',
+  'Linux Bash',
+  'Windows PC',
+  'GNU/Linux PC',
+  'Web Crypto SHA-256',
+  'GPU WebGL Active Viewport',
+  'Throughput',
+  // Generics that the plain-text scan reads as text: TypeScript, not markup.
+  'new Promise',
+  'Promise'
+];
+
+/**
+ * Promises in the translation table that no measurement backs. They shipped in
+ * seven languages and came back once already: "100% Real Hardware", "100%
+ * Offline", "Zero Simulation" and "Native performance".
+ */
+const PROMISE_PATTERNS: Array<{ label: string; pattern: RegExp }> = [
+  { label: '100% real', pattern: /100\s?%.{0,40}(real|echt|réel|reale|matériel|実)/i },
+  { label: '100% offline', pattern: /100\s?%.{0,20}(offline|hors ligne|オフライン|sin conexión)/i },
+  {
+    label: 'zero simulation',
+    pattern: /(z[eé]ro|cero|keine|sin|aucune|nessuna|sem)\s*(simulaci|simulation|simulazione|simulação)/i
+  },
+  {
+    // The same promise written as a policy: "ningún tipo de simulación",
+    // "keine Art von Simulation", "シミュレーション…許可されません".
+    label: 'no simulation policy',
+    pattern: /(ningún|ningun|aucune|nessuna|keine|nenhum|sem|no)\s+(tipo de\s+)?(simulación|simulation|simulazione|simulação)/i
+  },
+  { label: 'no simulation policy (ja)', pattern: /シミュレーション.{0,20}許可されません/ },
+  // The benchmark tiers name score ranges, not hardware classes nobody tested.
+  { label: 'invented tier', pattern: /tier\s*1|ultra\s+tier/i },
+  // The gaming profile only switches the Windows plan; it does not boost anything.
+  { label: 'invented turbo profile', pattern: /turbo gaming|gaming pro/i }
+];
+
+/** Marketing phrases that claim native speed. */
+const NATIVE_PROMISES = [
+  'rendimiento nativo',
+  'native performance',
+  'performance native',
+  'prestazioni native',
+  'desempenho nativo',
+  'ネイティブのパフォーマンス'
+];
+
+/** Copy for the install button. The app loads without a network, but its data needs the host. */
+const PWA_OFFLINE =
+  /(offline|sin conexión|hors ligne|オフライン|sem conexão|senza connessione|keine Verbindung)/i;
+
+/** The optimize step purges caches; it applies no patches. */
+const PATCH_CLAIM = /\b(parche|parches|patch|patches|correctif|correctifs)\b|パッチ/gi;
+
+/** The network panel reads no MTU from the system. */
+const MTU_CLAIM = /MTU.{0,40}(detect|encontr|found|erkannt|détect|rilevat|検出)/i;
+
+/** Jitter is measured after a test, so no text can promise zero jitter. */
+const JITTER_PROMISE =
+  /(cero|zero|sin|without|ohne|sans|senza|sem|ゼロ)\s*[- ]?(jitter|gigue|ジッター)|(jitter|gigue|ジッター)\s*なし/i;
+
+/** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */
+const LEFTOVER_WORD = /(restos?|leftover|leftovers|reste|restes|résidu|residu|sobras?|resíduos?|残存|残留)/i;
+const LEFTOVER_PATH = /AppData|ProgramData/i;
+
+/** Words that turn a claim into a true statement, e.g. "no borra restos en AppData". */
+const NEGATIONS = [
+  'no ',
+  'not ',
+  'nunca',
+  'never',
+  'nicht',
+  'keine',
+  'kein',
+  'ohne',
+  'aucun',
+  'sans ',
+  'pas ',
+  'nessun',
+  'senza',
+  'não',
+  'nem ',
+  'sem ',
+  'しません',
+  'ありません'
+];
+
+/** True when a negation word sits within 50 characters of the claim. */
+function isNegated(value: string, index: number, length: number): boolean {
+  const window = value
+    .slice(Math.max(0, index - 50), index + length + 50)
+    .toLowerCase();
+  return NEGATIONS.some((word) => window.includes(word));
+}
+
+function walk(entry: string, out: string[] = []): string[] {
+  let entries;
+  try {
+    entries = readdirSync(join(process.cwd(), entry), { withFileTypes: true });
+  } catch {
+    if (entry.endsWith('.tsx') || entry.endsWith('.ts')) out.push(entry);
+    return out;
+  }
+
+  for (const item of entries) {
+    walk(join(entry, item.name), out);
+  }
+  return out;
+}
+
+const FILES = ROOTS.flatMap((root) => walk(root)).filter(
+  (file) => !SKIPPED.some((prefix) => file.startsWith(prefix))
+);
+
+/**
+ * Text that sits between `>` and `<` with no braces or tag in between is a
+ * literal JSX text node: it renders as is, with no i18n key. Code comparisons
+ * such as `a > b && c < d` are dropped because they carry operators.
+ */
+function jsxTextWithoutKey(source: string): string[] {
+  const hits: string[] = [];
+  const pattern = />([^<>{}]*)</g;
+
+  for (const match of source.matchAll(pattern)) {
+    const text = match[1].replace(/\s+/g, ' ').trim();
+    if (text.length === 0) continue;
+    if ((text.match(/[A-Za-zÀ-ÿ]/g) ?? []).length < 3) continue;
+    if (/[()=;?|&!]/.test(text)) continue;
+    hits.push(text);
+  }
+
+  return hits;
+}
+
+describe('promesas en translations.ts', () => {
+  const source = readFileSync(join(process.cwd(), 'src/i18n/translations.ts'), 'utf8');
+  const lines = source.split(/\r?\n/);
+
+  it('no hay textos que prometan de más', () => {
+    const found: string[] = [];
+
+    lines.forEach((line, index) => {
+      const entry = line.match(/^\s+(\w+): "(.*)",?$/);
+      if (!entry) return;
+      const key = entry[1];
+      const value = entry[2];
+      const where = `line ${index + 1} ${key}`;
+
+      for (const { label, pattern } of PROMISE_PATTERNS) {
+        if (pattern.test(value)) found.push(`${where}: ${label}`);
+      }
+      for (const phrase of NATIVE_PROMISES) {
+        if (value.toLowerCase().includes(phrase)) found.push(`${where}: ${phrase}`);
+      }
+
+      // The install button must not promise offline use.
+      if (key.startsWith('pwa') && PWA_OFFLINE.test(value)) {
+        found.push(`${where}: offline promise`);
+      }
+
+      // "Aplicando parches" and similar, unless the text says it does not.
+      for (const match of value.matchAll(PATCH_CLAIM)) {
+        if (!isNegated(value, match.index ?? 0, match[0].length)) {
+          found.push(`${where}: patch claim`);
+        }
+      }
+
+      // The MTU note must not claim a measurement, and no text promises jitter.
+      if (MTU_CLAIM.test(value)) found.push(`${where}: MTU detected`);
+      if (JITTER_PROMISE.test(value)) found.push(`${where}: jitter guarantee`);
+
+      // "Elimina restos en AppData" and similar, unless the text denies it.
+      const leftover = value.match(LEFTOVER_WORD);
+      const leftoverPath = value.match(LEFTOVER_PATH);
+      if (leftover && leftoverPath) {
+        const start = Math.min(leftover.index ?? 0, leftoverPath.index ?? 0);
+        const end = Math.max(
+          (leftover.index ?? 0) + leftover[0].length,
+          (leftoverPath.index ?? 0) + leftoverPath[0].length
+        );
+        if (!isNegated(value, start, end - start)) {
+          found.push(`${where}: leftover claim in AppData`);
+        }
+      }
+    });
+
+    expect(found).toEqual([]);
+  });
+});
+
+describe('etiquetas inventadas', () => {
+  it('no hay literales prohibidos en la interfaz', () => {
+    const found: string[] = [];
+
+    for (const file of FILES) {
+      const source = readFileSync(join(process.cwd(), file), 'utf8');
+      for (const literal of FORBIDDEN) {
+        if (source.includes(literal)) found.push(`${file}: ${literal}`);
+      }
+    }
+
+    expect(found).toEqual([]);
+  });
+
+  it('todo el texto visible pasa por una clave de i18n', () => {
+    const found = FILES.flatMap((file) =>
+      jsxTextWithoutKey(readFileSync(join(process.cwd(), file), 'utf8'))
+        .filter((text) => !KNOWN_HARDCODED.includes(text))
+        .map((text) => `${file}: ${text}`)
+    );
+
+    expect(found).toEqual([]);
+  });
+});
