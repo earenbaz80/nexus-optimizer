@@ -26,7 +26,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { MeasuredValue } from '../common/MeasuredValue';
 import { formatHealthCoverage, readHealthScore } from '../../shared/healthReading';
-import { formatMeasurement, isAvailable } from '../../shared/measurement';
+import { formatFreedAmount, formatMeasurement, isAvailable } from '../../shared/measurement';
 import { readTotalRam } from '../../shared/ramReading';
 import { readCpuIdentity } from '../../shared/cpuReading';
 import { describeActions, incompleteRunMessage } from '../../shared/actions';
@@ -71,11 +71,7 @@ export const SmartCareDashboard: React.FC = () => {
   // The run reports what it freed; with no measurement it says so, never 0.
   // Memory freed and disk bytes deleted are different readings; each says its own.
   const formatFreed = (mb: number | null | undefined) =>
-    mb === null || mb === undefined
-      ? t('measurementUnavailable')
-      : mb >= 1024
-        ? `${(mb / 1024).toFixed(2)} GB`
-        : `${mb.toFixed(1)} MB`;
+    mb === null || mb === undefined ? t('measurementUnavailable') : formatFreedAmount(mb);
   const ramReading = readTotalRam({ hostInfo, deviceMemoryGb: realReport?.hardware.deviceMemoryGb });
   // A core count or architecture without its detected flag is a default, not a reading.
   const cpuIdentity = readCpuIdentity(realReport?.hardware);

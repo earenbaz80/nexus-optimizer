@@ -29,6 +29,11 @@ export function mapMeasurement<T, U>(reading: Measurement<T>, map: (value: T) =>
   return isAvailable(reading) ? measured(map(reading.value)) : NO_READING;
 }
 
+/** Memory or bytes freed: MB under a gigabyte, so 8 MB never prints as 0.01 GB. */
+export function formatFreedAmount(mb: number): string {
+  return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
+}
+
 export function formatMeasurement<T>(
   reading: Measurement<T>,
   format: (value: T) => string,

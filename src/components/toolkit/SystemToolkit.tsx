@@ -4,6 +4,7 @@ import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
 import { replyText } from '../../shared/hostMessages';
+import { formatFreedAmount } from '../../shared/measurement';
 import { NativeScriptGenerator } from './NativeScriptGenerator';
 import { PowerBatteryModal } from '../power/PowerBatteryModal';
 import { PWAInstallButton } from '../common/PWAInstallButton';
@@ -230,17 +231,17 @@ export const SystemToolkit: React.FC = () => {
                   <span className="flex items-center gap-2">
                     {log.purgeFreedMb != null && (
                       <span className="font-mono text-[11px] text-emerald-400 font-semibold" title={t('purgeFreedLabel')}>
-                        +{(log.purgeFreedMb / 1024).toFixed(2)} GB
+                        +{formatFreedAmount(log.purgeFreedMb)}
                       </span>
                     )}
                     {log.cleanFreedMb != null && (
                       <span className="font-mono text-[11px] text-cyan-300 font-semibold" title={t('cleanFreedLabel')}>
-                        +{(log.cleanFreedMb / 1024).toFixed(2)} GB
+                        +{formatFreedAmount(log.cleanFreedMb)}
                       </span>
                     )}
                     {log.freedSpaceMb != null && (
                       <span className="font-mono text-[11px] text-emerald-400 font-semibold">
-                        +{(log.freedSpaceMb / 1024).toFixed(2)} GB
+                        +{formatFreedAmount(log.freedSpaceMb)}
                       </span>
                     )}
                   </span>
