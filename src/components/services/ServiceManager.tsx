@@ -43,6 +43,9 @@ export const ServiceManager: React.FC = () => {
       });
       const data = await res.json();
       showToast(responseText(data, t, t('svcUpdated')), true);
+      // Only a confirmed change moves the row: on an error the service keeps
+      // the type it really has.
+      if (!res.ok || data?.success !== true) return;
       setServices((prev) =>
         prev.map((s) => (s.Name === name ? { ...s, StartType: type } : s))
       );
