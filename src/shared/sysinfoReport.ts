@@ -81,6 +81,6 @@ export function buildSysInfoText(input: SysInfoInput): string {
     `MEMORIA RAM  : ${ramLine}`,
     `MONITOR      : ${monitorLine}`,
     `AUDIO        : ${audioLine}`,
-    `${labels.indexLabel.padEnd(13)}: ${healthLine}`
+    `${labels.indexLabel}: ${healthLine}`
   ].join('\n');
 }

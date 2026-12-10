@@ -349,14 +349,6 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /complet|vollständig|vollstaendig|完全|problema|issues|errores|falhas|problemi|problème|fehler|問題/i
   },
   {
-    // The score subtracts for unfixed registry values, enabled startup entries
-    // and CPU heat. The report and the CLI name that index, not the health of
-    // the PC, and claim no optimal state.
-    key: /^(rptLabelHealth|cliTermIndexLabel)$/,
-    label: 'health or optimal state in the index label',
-    pattern: new RegExp(`${HEALTH.source}|óptim|optim|optimal|ottimo|ótimo|最適|estado del pc|pc status`, 'i')
-  },
-  {
     // The panel dates the last optimization; it runs no check, and a missing
     // record cannot read as today or as real time.
     key: /^(lastCheck|lastOptInitial)$/,
@@ -365,9 +357,9 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   },
   {
     // The score subtracts for unfixed registry values, enabled startup entries
-    // and CPU heat. The panel names an index, not PC health, and a high score is
-    // high, not optimal.
-    key: /^(healthLevel|tooltip_health_title|health_badge_label|pc_status_label|state_optimal|state_review)$/,
+    // and CPU heat. The panel, the report and the CLI name an index, not PC
+    // health, and a high score is high, not optimal.
+    key: /^(healthLevel|tooltip_health_title|health_badge_label|pc_status_label|state_optimal|state_review|rptLabelHealth|cliTermIndexLabel)$/,
     label: 'system health or optimal state claim',
     pattern: new RegExp(
       `${HEALTH.source}|estado del pc|pc status|pc-status|état du pc|stato del pc|status do pc|óptim|optim|optimal|ottimo|ótimo|最適`,
