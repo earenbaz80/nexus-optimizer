@@ -1117,18 +1117,19 @@ export async function createApp() {
           message: 'No active network interface found.'
         });
       }
+      // netsh exits 0 even when Windows refuses the change, so both branches
+      // read the interface back and only a match counts as done.
+      const notApplied = () =>
+        res.status(500).json({
+          success: false,
+          messageKey: 'hostDnsNotApplied',
+          messageParams: { iface: ifaceName }
+        });
+
       if (!primary) {
-        // Reset to DHCP, then read the interface flag back: netsh exits 0 even
-        // when Windows refuses the change.
         await execAdmin('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'source=dhcp'], { timeout: 10000, windowsHide: true });
         const { stdout: dhcp } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-NetIPInterface -InterfaceAlias ${psLiteral(ifaceName)} -AddressFamily IPv4).Dhcp`], { timeout: 10000, windowsHide: true });
-        if (dhcp.trim() !== 'Enabled') {
-          return res.status(500).json({
-            success: false,
-            messageKey: 'hostDnsNotApplied',
-            messageParams: { iface: ifaceName }
-          });
-        }
+        if (dhcp.trim() !== 'Enabled') return notApplied();
         return res.json({
           success: true,
           messageKey: 'dnsResetDone',
@@ -1139,18 +1140,12 @@ export async function createApp() {
       if (secondary) {
         await execAdmin('netsh', ['interface', 'ip', 'add', 'dns', `name=${ifaceName}`, secondary, 'index=2'], { timeout: 10000, windowsHide: true });
       }
-      // Read the servers the interface now uses; only a match counts as done.
-      const expected = [primary, secondary].filter(Boolean) as string[];
-      const { stdout: applied } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-DnsClientServerAddress -InterfaceAlias ${psLiteral(ifaceName)} -AddressFamily IPv4).ServerAddresses -join ','`], { timeout: 10000, windowsHide: true });
-      const actual = applied.trim() ? applied.trim().split(',').map((ip) => ip.trim()).filter(Boolean) : [];
+      const { stdout: servers } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-DnsClientServerAddress -InterfaceAlias ${psLiteral(ifaceName)} -AddressFamily IPv4).ServerAddresses -join ','`], { timeout: 10000, windowsHide: true });
+      const reported = servers.trim();
+      const actual = reported ? reported.split(',').map((ip) => ip.trim()).filter(Boolean) : [];
+      const expected = [primary, secondary].filter((ip): ip is string => Boolean(ip));
       const same = expected.length === actual.length && expected.every((ip, index) => actual[index] === ip);
-      if (!same) {
-        return res.status(500).json({
-          success: false,
-          messageKey: 'hostDnsNotApplied',
-          messageParams: { iface: ifaceName }
-        });
-      }
+      if (!same) return notApplied();
       return res.json({
         success: true,
         messageKey: 'dnsSetDone',
@@ -1548,9 +1543,8 @@ export async function createApp() {
       const { stdout: appliedType } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Service -Name ${psLiteral(name)}).StartType`], { timeout: 10000, windowsHide: true });
       // A delayed automatic service is still automatic: Windows reports
       // AutomaticDelayedStart for the same start type the request asked for.
-      const applied = appliedType.trim().toLowerCase() === 'automaticdelayedstart'
-        ? 'automatic'
-        : appliedType.trim().toLowerCase();
+      const reported = appliedType.trim().toLowerCase();
+      const applied = reported === 'automaticdelayedstart' ? 'automatic' : reported;
       if (applied !== startupType.toLowerCase()) {
         return res.status(500).json({
           success: false,

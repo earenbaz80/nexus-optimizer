@@ -137,22 +137,16 @@ describe('DNS: la respuesta sigue el valor releído', () => {
 });
 
 describe('Tipo de inicio de servicio: la respuesta sigue el valor releído', () => {
-  it('responde 200 cuando el servicio quedó con el tipo pedido', async () => {
-    const { status, body } = await post('/api/system/win-services/set', {
-      name: 'Spooler',
-      startupType: 'Manual'
-    });
-
-    expect(status).toBe(200);
-    expect(body).toMatchObject({ success: true, messageKey: 'hostServiceUpdated' });
-  });
-
-  it('manda a sc.exe el valor que acepta, no el nombre de la interfaz', async () => {
+  it('manda a sc.exe el valor que acepta y responde 200 cuando coincide', async () => {
     control.startType = 'Manual';
-    await post('/api/system/win-services/set', { name: 'Spooler', startupType: 'Manual' });
+    const manual = await post('/api/system/win-services/set', { name: 'Spooler', startupType: 'Manual' });
 
     control.startType = 'Automatic';
-    await post('/api/system/win-services/set', { name: 'Spooler', startupType: 'Automatic' });
+    const automatic = await post('/api/system/win-services/set', { name: 'Spooler', startupType: 'Automatic' });
+
+    expect(manual.status).toBe(200);
+    expect(manual.body).toMatchObject({ success: true, messageKey: 'hostServiceUpdated' });
+    expect(automatic.status).toBe(200);
 
     // `sc config` rejects "manual" and "automatic"; it takes demand and auto.
     expect(control.calls.some((call) => call.includes('config Spooler start=demand'))).toBe(true);
