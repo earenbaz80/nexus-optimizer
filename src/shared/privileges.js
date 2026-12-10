@@ -181,7 +181,11 @@ export async function detectAdmin({ platform = process.platform } = {}) {
   }
 
   try {
-    const { stdout } = await execFileAsync('whoami.exe', ['/groups'], {
+    // The absolute path matters: with Git or MSYS in PATH, `whoami.exe`
+    // resolves to the GNU tool, which rejects /groups and made every session
+    // look non-elevated.
+    const whoami = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'whoami.exe');
+    const { stdout } = await execFileAsync(whoami, ['/groups'], {
       timeout: 8000,
       windowsHide: true,
       maxBuffer: 1024 * 1024,
