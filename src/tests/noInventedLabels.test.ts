@@ -349,6 +349,14 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /complet|vollständig|vollstaendig|完全|problema|issues|errores|falhas|problemi|problème|fehler|問題/i
   },
   {
+    // The score subtracts for unfixed registry values, enabled startup entries
+    // and CPU heat. The report and the CLI name that index, not the health of
+    // the PC, and claim no optimal state.
+    key: /^(rptLabelHealth|cliTermIndexLabel)$/,
+    label: 'health or optimal state in the index label',
+    pattern: new RegExp(`${HEALTH.source}|óptim|optim|optimal|ottimo|ótimo|最適|estado del pc|pc status`, 'i')
+  },
+  {
     // The panel dates the last optimization; it runs no check, and a missing
     // record cannot read as today or as real time.
     key: /^(lastCheck|lastOptInitial)$/,

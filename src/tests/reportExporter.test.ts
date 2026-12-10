@@ -158,7 +158,7 @@ describe('generateAsciiReport', () => {
   it('prints the readings it was given', () => {
     const text = generateAsciiReport(baseData);
 
-    expect(lineWith(text, 'Estado de Salud')).toContain('92% [ÓPTIMO]');
+    expect(lineWith(text, 'Índice de registro y arranque')).toContain('92%');
     expect(lineWith(text, '* Procesador (CPU)')).toContain('AMD Ryzen 9 7950X');
     expect(lineWith(text, '* Núcleos CPU')).toContain('16 núcleos');
     expect(lineWith(text, '* Arquitectura')).toContain('x86_64');
@@ -198,7 +198,7 @@ describe('generateAsciiReport', () => {
   it('does not print a health score when the host configuration was never read', () => {
     const text = generateAsciiReport({ ...baseData, healthScore: 85, report: fullReport, hostInfo: undefined });
 
-    expect(lineWith(text, 'Estado de Salud')).toContain('no disponible');
+    expect(lineWith(text, 'Índice de registro y arranque')).toContain('no disponible');
     expect(text).not.toContain('85%');
   });
 
@@ -211,7 +211,7 @@ describe('generateAsciiReport', () => {
       hostInfo: { cpuDetails: { modelName: 'AMD Ryzen 9 7950X' } }
     });
 
-    expect(lineWith(text, 'Estado de Salud')).toContain('no disponible');
+    expect(lineWith(text, 'Índice de registro y arranque')).toContain('no disponible');
     expect(text).not.toContain('100%');
     expect(text).not.toContain('ÓPTIMO');
   });
@@ -219,13 +219,13 @@ describe('generateAsciiReport', () => {
   it('prints the coverage the health score was computed from', () => {
     const text = generateAsciiReport(baseData);
 
-    expect(lineWith(text, 'Estado de Salud')).toContain('92% [ÓPTIMO] · 8 lecturas');
+    expect(lineWith(text, 'Índice de registro y arranque')).toContain('92% · 8 lecturas');
   });
 
   it('does not claim coverage when the host had no readings', () => {
     const text = generateAsciiReport({ ...baseData, healthSampleCount: 0 });
 
-    expect(lineWith(text, 'Estado de Salud')).toContain('no disponible');
+    expect(lineWith(text, 'Índice de registro y arranque')).toContain('no disponible');
     expect(text).not.toContain('lecturas');
   });
 

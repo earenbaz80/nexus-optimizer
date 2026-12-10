@@ -43,7 +43,7 @@ const unreadSysInfo = () =>
     software: null,
     ram: NO_READING,
     health: NO_READING,
-    labels: { detected: 'detectado', optimal: 'ÓPTIMO' }
+    labels: { detected: 'detectado', indexLabel: 'ÍNDICE' }
   });
 
 describe('unread values', () => {
@@ -85,12 +85,12 @@ describe('unread values', () => {
       software: { osName: 'Microsoft Windows 11 Pro', osVersion: '10.0.26100', is64Bit: true },
       ram: measured({ gb: 32, source: 'host' }),
       health: measured({ score: 90, sampleCount: 4 }),
-      labels: { detected: 'detectado', optimal: 'ÓPTIMO' }
+      labels: { detected: 'detectado', indexLabel: 'ÍNDICE' }
     } as Parameters<typeof buildSysInfoText>[0]);
 
     expect(sysinfo).toContain('12 Cores');
     expect(sysinfo).toContain('3440x1440 px @ 100 Hz');
     expect(sysinfo).toContain('32 GB detectado');
-    expect(sysinfo).toContain('90% [ÓPTIMO] · 4 lecturas');
+    expect(sysinfo).toContain('90% · 4 lecturas');
   });
 });

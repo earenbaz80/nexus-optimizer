@@ -72,8 +72,6 @@ export interface ReportText {
   available: string;
   notAvailable: string;
   disclaimer: string;
-  healthOptimal: string;
-  healthAttention: string;
   unitCoreOne: string;
   unitCoreMany: string;
   unitSpeakerOne: string;
@@ -166,8 +164,6 @@ export function reportTexts(t: (key: string) => string): ReportText {
     available: t('rptAvailable'),
     notAvailable: t('rptNotAvailable'),
     disclaimer: t('rptDisclaimer'),
-    healthOptimal: t('rptHealthOptimal'),
-    healthAttention: t('rptHealthAttention'),
     unitCoreOne: t('rptUnitCoreOne'),
     unitCoreMany: t('rptUnitCoreMany'),
     unitSpeakerOne: t('rptUnitSpeakerOne'),
@@ -272,7 +268,7 @@ function readHealth(data: AuditReportData, text: ReportText): string {
     one: text.coverageOne,
     many: text.coverageMany
   });
-  return `${score}% [${score > 80 ? text.healthOptimal : text.healthAttention}] · ${coverage}`;
+  return `${score}% · ${coverage}`;
 }
 
 function readRam(data: AuditReportData, text: ReportText): string {

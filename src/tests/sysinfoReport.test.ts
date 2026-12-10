@@ -3,7 +3,7 @@ import { buildSysInfoText } from '../shared/sysinfoReport';
 import { NO_READING, measured } from '../shared/measurement';
 import type { RealHardwareInfo, RealSoftwareInfo } from '../utils/hardwareDetector';
 
-const labels = { detected: 'detectado', optimal: 'ÓPTIMO' };
+const labels = { detected: 'detectado', indexLabel: 'ÍNDICE' };
 
 const baseHardware = {
   cpuCores: 16,
@@ -105,7 +105,7 @@ describe('buildSysInfoText', () => {
     expect(lineWith(text, 'TARJETA GPU')).toContain('NVIDIA GeForce RTX 4070');
     expect(lineWith(text, 'MONITOR')).toContain('2560x1440 px @ 165 Hz');
     expect(lineWith(text, 'MEMORIA RAM')).toContain('31.8 GB detectado');
-    expect(lineWith(text, 'ESTADO SALUD')).toContain('92% [ÓPTIMO] · 8 lecturas');
+    expect(lineWith(text, 'ÍNDICE')).toContain('92% · 8 lecturas');
     expect(lineWith(text, 'AUDIO')).toContain('48000 Hz · Latencia: 5 ms');
   });
 

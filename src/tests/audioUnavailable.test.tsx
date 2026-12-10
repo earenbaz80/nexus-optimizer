@@ -232,7 +232,7 @@ describe('sin lectura de audio (audioSampleRate y audioOutputLatencyMs en null)'
     expect(lineWith(text, '* Periféricos Audio')).toContain('Latencia: 5 ms');
     expect(lineWith(text, 'Audio       :')).toContain('navegador (AudioContext)');
 
-    const sysinfoLabels = { detected: 'detectado', optimal: 'ÓPTIMO' };
+    const sysinfoLabels = { detected: 'detectado', indexLabel: 'ÍNDICE' };
     const sysinfoBefore = buildSysInfoText({
       hardware: fullReport.hardware,
       software: fullReport.software,

@@ -102,7 +102,7 @@ ${buildSysInfoText({
           health,
           labels: {
             detected: t('cliTermDetected'),
-            optimal: t('cliTermOptimal'),
+            indexLabel: t('cliTermIndexLabel'),
             unavailable: t('measurementUnavailable'),
             coverageOne: t('healthCoverageOne'),
             coverageMany: t('healthCoverageMany'),

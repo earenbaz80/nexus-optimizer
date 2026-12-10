@@ -75,7 +75,7 @@ describe('textos de lecturas y cobertura', () => {
       health: measured({ score: 90, sampleCount: 4 }),
       labels: {
         detected: 'detected',
-        optimal: 'OPTIMAL',
+        indexLabel: 'REGISTRY INDEX',
         unavailable: text.unavailable,
         coverageOne: text.coverageOne,
         coverageMany: text.coverageMany,

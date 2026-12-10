@@ -14,7 +14,7 @@ export interface SysInfoInput {
   health: Measurement<HealthReading>;
   labels: {
     detected: string;
-    optimal: string;
+    indexLabel: string;
     /** Missing-reading text; Spanish when the caller does not localize. */
     unavailable?: string;
     coverageOne?: string;
@@ -63,7 +63,7 @@ export function buildSysInfoText(input: SysInfoInput): string {
 
   const healthLine = formatMeasurement(
     health,
-    (reading) => `${reading.score}% [${labels.optimal}] · ${formatHealthCoverage(reading.sampleCount, coverage)}`,
+    (reading) => `${reading.score}% · ${formatHealthCoverage(reading.sampleCount, coverage)}`,
     unavailable
   );
 
@@ -81,6 +81,6 @@ export function buildSysInfoText(input: SysInfoInput): string {
     `MEMORIA RAM  : ${ramLine}`,
     `MONITOR      : ${monitorLine}`,
     `AUDIO        : ${audioLine}`,
-    `ESTADO SALUD : ${healthLine}`
+    `${labels.indexLabel.padEnd(13)}: ${healthLine}`
   ].join('\n');
 }
