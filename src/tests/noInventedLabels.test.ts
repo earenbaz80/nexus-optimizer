@@ -116,6 +116,17 @@ const JITTER_PROMISE =
  * the driver quick link opens a read-only module; the scan measures no speed;
  * and the browser, not the app, can shield a fingerprint.
  */
+/** Words that promise a speed or optimization gain in the seven languages. */
+const OPTIMIZATION =
+  /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc|potenci|boost/i;
+
+/** Words that name GPU acceleration, which the app never reads. */
+const ACCELERATION =
+  /aceler|acceler|beschleunig|accélér|acceleraz|aceleraç|高速化|アクセラレーション|acceleration/i;
+
+/** Words that claim a deep clean, which only clears temp files and app caches. */
+const DEEP_CLEAN = /profund|profond|deep|gründlich|tiefen|approfond|詳細/i;
+
 const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   {
     key: /^(cat_registry_issues_desc|helpTopicRegistryContent0)$/,
@@ -154,12 +165,12 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /0\s*(MB|Mo)\b|direct ?ram|RAM directa|direkter RAM|直接 ?RAM/i
   },
   {
-    // The health score comes from the host lists: unfixed registry values,
-    // enabled startup entries and CPU temperature. Nothing measures disk
-    // fragmentation, so no text can name it as an input.
+    // The score starts at 100 and subtracts for registry values, startup entries
+    // and CPU temperature. It measures no general system health, no disk
+    // fragmentation and no recoverable space.
     key: /^helpTopicSmartcareContent3$/,
-    label: 'invented health inputs',
-    pattern: /fragment|frammenta|断片化|defrag|recoverable free space|espacio libre recuperable|rückgewinnbar|récupérable|recuperabile|recuperável|回復可能/i
+    label: 'invented health input or full-health claim',
+    pattern: /fragment|frammenta|断片化|defrag|recoverable free space|espacio libre recuperable|rückgewinnbar|récupérable|recuperabile|recuperável|回復可能|salud del sistema|system health|Systemgesundheit|santé du système|salute del sistema|saúde do sistema|システム ヘルス/i
   },
   {
     // The disk map stops at host partitions: no folder tree, no file types.
@@ -206,14 +217,14 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     // registry values. It measures no speed gain, so it cannot promise one.
     key: /^(scan_state_idle_heading|items_to_optimize)$/,
     label: 'optimization promise',
-    pattern: /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc|potenci|boost/i
+    pattern: OPTIMIZATION
   },
   {
     // The run clears app buffers, deletes temp files and repairs registry
     // values. It measures no speed gain, so the toast cannot promise one.
     key: /^toastOptDone$/,
     label: 'optimization promise',
-    pattern: /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc|potenci|boost/i
+    pattern: OPTIMIZATION
   },
   {
     // Only the renderer's JS buffers are measured; the host purge is not run.
@@ -226,7 +237,7 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     // promise no speed gain and no deep clean.
     key: /^(clean_and_optimized|btn_optimized_label|auditCleanDone|auditCleanErrors)$/,
     label: 'optimization or deep-clean promise',
-    pattern: /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc|potenci|boost|profund|profond|deep|gründlich|tiefen|approfond|詳細/i
+    pattern: new RegExp(`${OPTIMIZATION.source}|${DEEP_CLEAN.source}`, 'i')
   },
   {
     // The button acts on the selected categories, not on everything.
@@ -242,10 +253,25 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /velocidad|speed|Geschwindigkeit|vitesse|velocità|velocidade|速度|throughput|Mbps/i
   },
   {
-    // The benchmark draws on a canvas, loops the CPU and copies a buffer.
+    // Both values come from the browser's connection estimate, not from a
+    // measurement, so no label can present them as measured latency or RTT.
+    key: /^(rtmNetLatency|netRttBase)$/,
+    label: 'measured latency claim',
+    pattern: /(?:latencia|latency|latence|Latenz|latenza|latência|レイテンシ)(?!\})|RTT Base|Base RTT|Basis-RTT|RTT de base|RTT base|基準 RTT/i
+  },
+  {
+    // The benchmark renders WebGL particles, loops the CPU and copies a buffer.
+    // It is a short benchmark, not a sustained stress test.
     key: /^(title_benchmark_btn|hwBenchHeader)$/,
-    label: '3D hardware stress test',
-    pattern: /3D|benchmark|estrés|estres|stress|負荷|ハードウェア/i
+    label: 'stress test claim',
+    pattern: /estrés|estres|stress|負荷/i
+  },
+  {
+    // These labels sit over the GPU renderer name. The app reads no
+    // acceleration value, so they cannot name one.
+    key: /^(smartGpu|rtmGpuCard)$/,
+    label: 'GPU acceleration claim',
+    pattern: ACCELERATION
   },
   {
     // The profiles apply a host power plan; they add no acceleration.
@@ -327,7 +353,7 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     // setting inside a plan.
     key: /^hostPowerChangeError$/,
     label: 'power plan settings changed',
-    pattern: /cambiar|change|ändern|changer|modific|変更|alter|modificar/i
+    pattern: /cambiar|change|ändern|changer|modific|変更|alterar|modificar/i
   },
   {
     // These three messages come from the power-plan switch. The host rejects an
@@ -372,13 +398,6 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'browser data cleanup',
     pattern: /navegador|browser|navigateur|navegatore|ブラウザ/i
   },
-  {
-    // The score starts at 100 and subtracts for registry values, startup entries
-    // and CPU temperature. It measures no general system health.
-    key: /^helpTopicSmartcareContent3$/,
-    label: 'full system health measurement',
-    pattern: /salud del sistema|system health|Systemgesundheit|santé du système|salute del sistema|saúde do sistema|システム ヘルス/i
-  }
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */
