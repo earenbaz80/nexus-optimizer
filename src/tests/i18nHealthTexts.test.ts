@@ -53,7 +53,8 @@ describe('textos de lecturas y cobertura', () => {
       {
         healthScore: 90,
         healthSampleCount: 0,
-    totalSpaceFreedMb: 0,
+    totalPurgeFreedMb: 0,
+    totalCleanFreedMb: 0,
         totalIssuesRepaired: 0,
         lastOptimizationDate: 'today',
         report: null,

@@ -10,7 +10,7 @@
 
 import { FullSystemReport } from './hardwareDetector';
 import { formatHealthCoverage, readHealthScore } from '../shared/healthReading';
-import { isAvailable } from '../shared/measurement';
+import { formatFreedAmount, isAvailable } from '../shared/measurement';
 import { readTotalRam } from '../shared/ramReading';
 import { translateStored } from '../i18n/translations';
 
@@ -21,7 +21,8 @@ export interface AuditReportData {
    * from. With zero readings the score is 100 by default, not a measurement.
    */
   healthSampleCount?: number;
-  totalSpaceFreedMb: number;
+  totalPurgeFreedMb: number;
+  totalCleanFreedMb: number;
   totalIssuesRepaired: number;
   lastOptimizationDate: string;
   report: FullSystemReport | null;
@@ -39,7 +40,8 @@ export interface ReportText {
   dateLocale: string;
   labelDate: string;
   labelHealth: string;
-  labelRecovered: string;
+  labelPurgeFreed: string;
+  labelCleanFreed: string;
   labelFixed: string;
   labelLastCheck: string;
   sectionHardware: string;
@@ -132,7 +134,8 @@ export function reportTexts(t: (key: string) => string): ReportText {
     dateLocale: t('rptDateLocale'),
     labelDate: t('rptLabelDate'),
     labelHealth: t('rptLabelHealth'),
-    labelRecovered: t('rptLabelRecovered'),
+    labelPurgeFreed: t('rptLabelPurgeFreed'),
+    labelCleanFreed: t('rptLabelCleanFreed'),
     labelFixed: t('rptLabelFixed'),
     labelLastCheck: t('rptLabelLastCheck'),
     sectionHardware: t('rptSectionHardware'),
@@ -445,7 +448,8 @@ ${centered(text.titleAudit)}
 ${RULE}
 ${reading(text.labelDate, dateStr)}
 ${reading(text.labelHealth, readHealth(data, text))}
-${reading(text.labelRecovered, `${(data.totalSpaceFreedMb / 1024).toFixed(2)} GB`)}
+${reading(text.labelPurgeFreed, formatFreedAmount(data.totalPurgeFreedMb))}
+${reading(text.labelCleanFreed, formatFreedAmount(data.totalCleanFreedMb))}
 ${reading(text.labelFixed, String(data.totalIssuesRepaired))}
 ${reading(text.labelLastCheck, data.lastOptimizationDate)}
 

@@ -533,6 +533,25 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'memory in the files label',
     pattern: /memoria|memory|speicher|mémoire|memória|メモリ|\bRAM\b/i
   },
+  {
+    // The report prints one line per kind, so its memory label names no files.
+    key: /^rptLabelPurgeFreed$/,
+    label: 'files or disk in the report memory label',
+    pattern: /archivo|file|datei|fichier|arquivo|disco|disk|espacio|space|platz|espace|spazio|容量/i
+  },
+  {
+    // And its deleted-files label names no memory.
+    key: /^rptLabelCleanFreed$/,
+    label: 'memory in the report files label',
+    pattern: /memoria|memory|speicher|mémoire|memória|メモリ|\bRAM\b/i
+  },
+  {
+    // The report counts applied steps: a purge and a cleanup are not registry
+    // keys or repaired problems.
+    key: /^rptLabelFixed$/,
+    label: 'registry keys or problems in the applied steps label',
+    pattern: /clave|key|schlüssel|clé|chiav|chave|キー|problema|issue|fehler|erreur|errore|erro|問題/i
+  },
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */

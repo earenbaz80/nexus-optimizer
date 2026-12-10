@@ -142,7 +142,8 @@ ${buildSysInfoText({
       downloadAsciiReport({
         healthScore,
         healthSampleCount: registryItems.length + startupItems.length,
-        totalSpaceFreedMb: totalPurgeFreedMb + totalCleanFreedMb,
+                totalPurgeFreedMb,
+                totalCleanFreedMb,
         totalIssuesRepaired,
         lastOptimizationDate: lastOptimizationDate ?? t('lastOptInitial'),
         report: realReport,
