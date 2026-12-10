@@ -274,13 +274,6 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: ACCELERATION
   },
   {
-    // The dashboard shows the accumulated space the app freed, not the free
-    // space left on the disk.
-    key: /^spaceFreed$/,
-    label: 'free space instead of freed space',
-    pattern: /espacio libre|espaço livre|free space|freier platz|空き領域/i
-  },
-  {
     // The header button purges the JS buffers; the host decides what RAM, if
     // any, it gives back.
     key: /^hdrAriaPurgeRam$/,
@@ -313,11 +306,59 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /éxito|success|erfolgreich|succès|sucesso|正常に|成功/i
   },
   {
+    // The grid also holds drivers, registry, startup and network; only the junk
+    // category cleans files.
+    key: /^modulesTitle$/,
+    label: 'file cleaning or inspection claim',
+    pattern: /archivo|arquivo|file|fichier|bereinig|limpieza|cleaning|nettoyage|pulizia|limpeza|クリーンアップ/i
+  },
+  {
+    // The banner counts what the probes found; repair covers only temp files.
+    key: /^items_to_optimize$/,
+    label: 'clean or repair claim',
+    pattern: /limpi|clean|repar|bereinig|nettoy|répar|pulir|ripar|limpar|クリーン|修復/i
+  },
+  {
+    // The button purges caches and temp files. It repairs no driver, registry
+    // entry or startup item.
+    key: /^fixAll$/,
+    label: 'repair claim',
+    pattern: /repar|repair|répar|ripar|修復/i
+  },
+  {
+    // The scan runs three probes (client storage, host info, ping); it is not
+    // a deep scan.
+    key: /^runScan$/,
+    label: 'deep scan claim',
+    pattern: /profund|deep|tiefen|profond|approfond|詳細/i
+  },
+  {
+    // The button opens CPU, RAM, disk and network telemetry, not processes or
+    // threads.
+    key: /^quick_launch_monitor_desc$/,
+    label: 'process or thread claim',
+    pattern: /proceso|process|hilo|thread|proces|processus|processi|processos|プロセス|スレッド/i
+  },
+  {
+    // The heading shows when the scan ends, even if a probe failed or nothing
+    // was found; it cannot call the run complete or report issues.
+    key: /^scan_state_scanned_heading$/,
+    label: 'complete scan or issues claim',
+    pattern: /complet|vollständig|vollstaendig|完全|problema|issues|errores|falhas|problemi|problème|fehler|問題/i
+  },
+  {
     // The panel dates the last optimization; it runs no check, and a missing
     // record cannot read as today or as real time.
     key: /^(lastCheck|lastOptInitial)$/,
     label: 'check or real time claim',
     pattern: /check|contrôle|controle|チェック|hoy|today|heute|aujourd|oggi|hoje|今日|real ?time|tiempo real|echtzeit|temps réel|tempo reale|リアルタイム/i
+  },
+  {
+    // The dashboard shows the accumulated space the app freed, not the free
+    // space left on the disk.
+    key: /^spaceFreed$/,
+    label: 'free space instead of freed space',
+    pattern: /espacio libre|espaço livre|free space|freier platz|空き領域/i
   },
   {
     // The profiles apply a host power plan; they add no acceleration.
