@@ -6,7 +6,7 @@
 
 import { exec } from 'child_process';
 import { errorDetail } from '../src/shared/errorDetail.js';
-import { detectAdmin, isPermissionError } from '../src/shared/privileges.js';
+import { permissionDetail } from '../src/shared/privileges.js';
 import { promisify } from 'util';
 import os from 'os';
 import fs from 'fs';
@@ -184,17 +184,12 @@ export async function executeKillProcess(pid) {
     }
     return { success: true, messageKey: 'hostKillDone', messageParams: { pid } };
   } catch (err) {
-    let detail = errorDetail(err);
-    if (isPermissionError(err)) {
-      // This path does not elevate, so a denial usually means missing admin
-      // rights. "Even with administrator rights" only fits an elevated run.
-      const elevated = isWindows && (await detectAdmin());
-      detail = { key: elevated ? 'hostElevationDenied' : 'hostPermissionDenied' };
-    }
+    // This path does not elevate, so a denial usually means missing admin
+    // rights. "Even with administrator rights" only fits an elevated run.
     return {
       success: false,
       messageKey: 'hostKillFailedDetail',
-      messageParams: { pid, message: detail }
+      messageParams: { pid, message: await permissionDetail(err) }
     };
   }
 }
@@ -212,7 +207,7 @@ export async function executeFlushDns() {
     await execAsync('sudo dscacheutil -flushcache; sudo killall -m DNSResponder');
     return { success: true, messageKey: 'hostDnsMacDone' };
   } catch (err) {
-    return { success: false, messageKey: 'hostDnsFlushError', messageParams: { message: errorDetail(err) } };
+    return { success: false, messageKey: 'hostDnsFlushError', messageParams: { message: await permissionDetail(err) } };
   }
 }
 
@@ -228,7 +223,7 @@ export async function executeTuneTcp() {
     }
     return { success: false, messageKey: 'hostTcpUnsupported' };
   } catch (err) {
-    return { success: false, messageKey: 'hostTcpFlushError', messageParams: { message: errorDetail(err) } };
+    return { success: false, messageKey: 'hostTcpFlushError', messageParams: { message: await permissionDetail(err) } };
   }
 }
 

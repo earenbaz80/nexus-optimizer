@@ -11,7 +11,13 @@ import { TRANSLATIONS } from '../i18n/translations';
  */
 
 /** What the stubbed taskkill and whoami do. Set per test. */
-const control = vi.hoisted(() => ({ denied: true, admin: false }));
+const control = vi.hoisted(() => ({
+  denied: true,
+  admin: false,
+  dnsDenied: false,
+  tcpDenied: false,
+  regDenied: false,
+}));
 
 vi.mock('child_process', () => {
   const run = (...args: unknown[]) => {
@@ -29,19 +35,26 @@ vi.mock('child_process', () => {
       return reply(null, control.admin ? 'S-1-16-12288' : 'S-1-16-8192');
     }
 
-    if (command.includes('taskkill')) {
+    // German Windows: the text is not English, but the code is 5.
+    const deniedCommand =
+      (control.denied && command.includes('taskkill')) ||
+      (control.dnsDenied && command.includes('ipconfig')) ||
+      (control.tcpDenied && command.includes('netsh')) ||
+      (control.regDenied && command.includes('reg.exe'));
+
+    if (deniedCommand) {
       const failed = new Error(`Command failed: ${command}`) as Error & {
         stderr?: string;
         code?: number;
       };
-      if (control.denied) {
-        // German Windows: the text is not English, but the code is 5.
-        failed.stderr = 'Zugriff verweigert.';
-        failed.code = 5;
-      } else {
-        failed.message = 'taskkill: process not found';
-        failed.code = 1;
-      }
+      failed.stderr = 'Zugriff verweigert.';
+      failed.code = 5;
+      return reply(failed);
+    }
+
+    if (command.includes('taskkill')) {
+      const failed = new Error('taskkill: process not found') as Error & { code?: number };
+      failed.code = 1;
       return reply(failed);
     }
     return reply(null, 'ok');
@@ -97,5 +110,71 @@ describe('executeKillProcess en la app empaquetada', () => {
 
     expect(result.success).toBe(false);
     expect(result.messageParams.message).toBe('taskkill: process not found');
+  });
+});
+
+/** The same criterion for the other host actions: no raw Windows text. */
+describe('denegación en DNS, TCP y registro', () => {
+  it('manda la clave de permisos cuando el sistema niega purgar el DNS', async () => {
+    control.dnsDenied = true;
+    control.admin = false;
+    resetAdminCache();
+    try {
+      const { executeFlushDns } = await import('../../electron/systemEngine.js');
+
+      const result = await executeFlushDns();
+
+      expect(result.success).toBe(false);
+      expect(result.messageParams!.message).toEqual({ key: 'hostPermissionDenied' });
+      expect(hostText(result.messageParams!.message as { key: string }, spanish)).toBe(
+        TRANSLATIONS.es.hostPermissionDenied
+      );
+      expect(JSON.stringify(result)).not.toContain('Zugriff');
+    } finally {
+      control.dnsDenied = false;
+      resetAdminCache();
+    }
+  });
+
+  it('manda la clave de elevación cuando niega la sintonía TCP y ya es administrador', async () => {
+    control.tcpDenied = true;
+    control.admin = true;
+    resetAdminCache();
+    try {
+      const { executeTuneTcp } = await import('../../electron/systemEngine.js');
+
+      const result = await executeTuneTcp();
+
+      expect(result.success).toBe(false);
+      expect(result.messageParams!.message).toEqual({ key: 'hostElevationDenied' });
+      expect(JSON.stringify(result)).not.toContain('Zugriff');
+    } finally {
+      control.tcpDenied = false;
+      control.admin = false;
+      resetAdminCache();
+    }
+  });
+
+  it('manda la clave de elevación cuando el registro niega el borrado', async () => {
+    control.regDenied = true;
+    control.admin = true;
+    resetAdminCache();
+    try {
+      const { executeFixRegistryItem } = await import('../../src/shared/systemScanner.js');
+
+      const result = await executeFixRegistryItem({
+        key: 'HKLM\\Software\\NexusTest',
+        valueName: 'TestValue',
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.messageKey).toBe('hostRegistryFixError');
+      expect(result.messageParams!.message).toEqual({ key: 'hostElevationDenied' });
+      expect(JSON.stringify(result)).not.toContain('Zugriff');
+    } finally {
+      control.regDenied = false;
+      control.admin = false;
+      resetAdminCache();
+    }
   });
 });

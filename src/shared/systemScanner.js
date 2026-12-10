@@ -3,7 +3,7 @@
  * Performs 100% real Windows (PowerShell/WMI/Registry) & Linux system inspection and repairs.
  */
 import { exec, execFile } from 'child_process';
-import { runPrivileged } from './privileges.js';
+import { permissionDetail, runPrivileged } from './privileges.js';
 import { errorDetail } from './errorDetail.js';
 import { runPowerShellSlot } from './powerShellGate.js';
 import { classifyDriverSignature } from './driverSignature.js';
@@ -747,7 +747,7 @@ export async function executeFixRegistryItem(data) {
         };
     }
     catch (err) {
-        return { success: false, messageKey: 'hostRegistryFixError', messageParams: { message: errorDetail(err) }, message: `Error changing the registry: ${err.message}` };
+        return { success: false, messageKey: 'hostRegistryFixError', messageParams: { message: await permissionDetail(err) }, message: `Error changing the registry: ${err.message}` };
     }
 }
 /**
@@ -775,7 +775,7 @@ export async function executeToggleStartupItem(data) {
         return { success: true, messageKey: 'hostStartupDisabled', messageParams: { name: data.valueName }, message: `Startup entry ${data.valueName} disabled in the registry.` };
     }
     catch (err) {
-        return { success: false, messageKey: 'hostStartupError', messageParams: { message: errorDetail(err) }, message: `Startup error: ${err.message}` };
+        return { success: false, messageKey: 'hostStartupError', messageParams: { message: await permissionDetail(err) }, message: `Startup error: ${err.message}` };
     }
 }
 /**

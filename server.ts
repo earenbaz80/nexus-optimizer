@@ -30,7 +30,7 @@ import { readNetworkThroughput } from './src/shared/networkStats.js';
 import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw } from './src/shared/hardwareEngine.js';
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 import { normalizeRegistryType } from './src/shared/registryType.js';
-import { runPrivileged, detectAdmin } from './src/shared/privileges.js';
+import { runPrivileged, detectAdmin, permissionDetail } from './src/shared/privileges.js';
 import { wrapPowerShellScript } from './src/shared/powerShellScript.js';
 import {
   POWER_PROFILE_IDS,
@@ -125,6 +125,19 @@ function actionError(err: unknown): { errorKey?: string; errorParams?: Record<st
   const value = err as { messageKey?: string; messageParams?: Record<string, string | number>; message?: string };
   if (value?.messageKey) return { errorKey: value.messageKey, errorParams: value.messageParams };
   return { error: value?.message || String(err) };
+}
+
+/**
+ * Same as `actionError`, but a Windows permission denial sends a key instead of
+ * the OS text, which comes in the language of the machine.
+ */
+async function actionFailure(err: unknown): Promise<{
+  errorKey?: string;
+  errorParams?: Record<string, string | number>;
+  error?: string;
+}> {
+  const detail = await permissionDetail(err);
+  return typeof detail === 'string' ? { error: detail } : { errorKey: detail.key, errorParams: detail.params };
 }
 
 export async function createApp() {
@@ -465,7 +478,7 @@ export async function createApp() {
     } catch (err: any) {
       res
         .status(500)
-        .json({ success: false, messageKey: 'hostDnsError', messageParams: { message: errorDetail(err) } });
+        .json({ success: false, messageKey: 'hostDnsError', messageParams: { message: await permissionDetail(err) } });
     }
   });
 
@@ -486,7 +499,7 @@ export async function createApp() {
     } catch (err: any) {
       res
         .status(500)
-        .json({ success: false, messageKey: 'hostTcpError', messageParams: { message: errorDetail(err) } });
+        .json({ success: false, messageKey: 'hostTcpError', messageParams: { message: await permissionDetail(err) } });
     }
   });
 
@@ -1267,7 +1280,7 @@ Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Jso
         messageParams: { name, startupType }
       });
     } catch (err) {
-      res.status(500).json({ success: false, ...actionError(err) });
+      res.status(500).json({ success: false, ...(await actionFailure(err)) });
     }
   });
 

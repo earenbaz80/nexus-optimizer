@@ -7,6 +7,7 @@ import {
   buildElevationLaunch,
   psQuote,
   withPermissionKey,
+  permissionDetail,
 } from '../shared/privileges.js';
 
 describe('parseElevationFromWhoami', () => {
@@ -68,6 +69,34 @@ describe('withPermissionKey', () => {
     expect(withPermissionKey(new Error('The system cannot find the path specified.')).messageKey).toBeUndefined();
     const canceled = Object.assign(new Error('canceled'), { messageKey: 'hostElevationCanceled' });
     expect(withPermissionKey(canceled).messageKey).toBe('hostElevationCanceled');
+  });
+});
+
+describe('permissionDetail', () => {
+  it('manda una clave en Windows cuando el fallo es de permisos', async () => {
+    const detail = await permissionDetail(
+      Object.assign(new Error('Zugriff verweigert.'), { code: 5 }),
+      { platform: 'win32' }
+    );
+    expect(detail).toHaveProperty('key');
+    expect(['hostPermissionDenied', 'hostElevationDenied']).toContain((detail as { key: string }).key);
+  });
+
+  it('deja el texto del sistema fuera de Windows', async () => {
+    expect(await permissionDetail(new Error('Access is denied.'), { platform: 'linux' })).toBe(
+      'Access is denied.'
+    );
+  });
+
+  it('no cambia un fallo que no es de permisos', async () => {
+    expect(
+      await permissionDetail(new Error('The system cannot find the path specified.'), { platform: 'win32' })
+    ).toBe('The system cannot find the path specified.');
+  });
+
+  it('conserva la clave que ya traía el error', async () => {
+    const canceled = Object.assign(new Error('hostElevationCanceled'), { messageKey: 'hostElevationCanceled' });
+    expect(await permissionDetail(canceled, { platform: 'linux' })).toEqual({ key: 'hostElevationCanceled' });
   });
 });
 

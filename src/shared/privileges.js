@@ -14,6 +14,7 @@ import { promisify } from 'util';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { errorDetail } from './errorDetail.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -72,6 +73,25 @@ export function withPermissionKey(error) {
     error.messageKey = DENIED_KEY;
   }
   return error;
+}
+
+/**
+ * Detail for a sentence that carries the reason of a failure.
+ *
+ * A permission error on Windows sends a key: the OS text comes in its own
+ * language, and the sentence depends on whether the app already runs elevated.
+ * Every other error sends its own text, which is data, not app copy.
+ *
+ * @param {unknown} error
+ * @param {{ platform?: string }} [options]
+ * @returns {Promise<string | { key: string, params?: Record<string, string | number> }>}
+ */
+export async function permissionDetail(error, { platform = process.platform } = {}) {
+  if (platform === 'win32' && isPermissionError(error)) {
+    const key = (await detectAdmin({ platform })) ? DENIED_KEY : 'hostPermissionDenied';
+    return { key };
+  }
+  return errorDetail(error);
 }
 
 /**
