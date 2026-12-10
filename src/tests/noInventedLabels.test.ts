@@ -313,6 +313,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /éxito|success|erfolgreich|succès|sucesso|正常に|成功/i
   },
   {
+    // The panel dates the last optimization; it runs no check, and a missing
+    // record cannot read as today or as real time.
+    key: /^(lastCheck|lastOptInitial)$/,
+    label: 'check or real time claim',
+    pattern: /check|contrôle|controle|チェック|hoy|today|heute|aujourd|oggi|hoje|今日|real ?time|tiempo real|echtzeit|temps réel|tempo reale|リアルタイム/i
+  },
+  {
     // The profiles apply a host power plan; they add no acceleration.
     key: /^rtmProfilesTitle$/,
     label: 'acceleration profiles',

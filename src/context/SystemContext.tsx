@@ -429,7 +429,15 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // The moment of the last run, not its text: the label is resolved per render,
   // so it follows the active language.
   const [lastOptimizationAt, setLastOptimizationAt] = useState<number | null>(null);
-  const lastOptimizationDate = lastOptimizationAt === null ? null : t('lastOptNow');
+  // The panel shows the real clock time of the run, not a phrase that reads the
+  // same minutes or hours later.
+  const lastOptimizationDate =
+    lastOptimizationAt === null
+      ? null
+      : new Date(lastOptimizationAt).toLocaleString(t('rptDateLocale'), {
+          dateStyle: 'short',
+          timeStyle: 'short'
+        });
   const [totalSpaceFreedMb, setTotalSpaceFreedMb] = useState<number>(0);
   const [totalIssuesRepaired, setTotalIssuesRepaired] = useState<number>(0);
 
