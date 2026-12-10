@@ -329,10 +329,10 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   },
   {
     // The scan runs three probes (client storage, host info, ping); it is not
-    // a deep scan.
-    key: /^runScan$/,
+    // deep and measures no performance. The CLI runs the same scan.
+    key: /^(runScan|cliTermHelpText|cliTermScan)$/,
     label: 'deep scan claim',
-    pattern: /profund|deep|tiefen|profond|approfond|詳細/i
+    pattern: /profund|deep|tiefen|profond|approfond|詳細|rendimiento|performance|leistung|prestazioni|desempenho|パフォーマンス/i
   },
   {
     // The button opens CPU, RAM, disk and network telemetry, not processes or
