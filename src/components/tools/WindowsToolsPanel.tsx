@@ -52,7 +52,10 @@ export const WindowsToolsPanel: React.FC = () => {
     setAppxLoading(true);
     apiFetch('/api/system/appx')
       .then((r) => r.json())
-      .then((d) => setAppxList(d.apps || []))
+      .then((d) => {
+        if (d.errorKey) showToast(responseText(d, t, t('wintoolsErrLoadAppx')));
+        setAppxList(d.apps || []);
+      })
       .catch(() => showToast(t('wintoolsErrLoadAppx')))
       .finally(() => setAppxLoading(false));
   };
@@ -61,7 +64,10 @@ export const WindowsToolsPanel: React.FC = () => {
     setFeaturesLoading(true);
     apiFetch('/api/system/features')
       .then((r) => r.json())
-      .then((d) => setFeatures(d.features || []))
+      .then((d) => {
+        if (d.errorKey) showToast(responseText(d, t, t('wintoolsErrLoadFeatures')));
+        setFeatures(d.features || []);
+      })
       .catch(() => showToast(t('wintoolsErrLoadFeatures')))
       .finally(() => setFeaturesLoading(false));
   };

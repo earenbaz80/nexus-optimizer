@@ -34,8 +34,8 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
   const [idlePingMs, setIdlePingMs] = useState<number | null>(null);
   const [loadedPingMs, setLoadedPingMs] = useState<number | null>(null);
   const [jitterMs, setJitterMs] = useState<number | null>(null);
-  const [bufferbloatGrade, setBufferbloatGrade] = useState<'A+' | 'A' | 'B' | 'C' | 'D'>('A');
-  const [packetLossPct, setPacketLossPct] = useState<number>(0);
+  const [bufferbloatGrade, setBufferbloatGrade] = useState<'A+' | 'A' | 'B' | 'C' | 'D' | null>(null);
+  const [packetLossPct, setPacketLossPct] = useState<number | null>(null);
   const [latencyHistory, setLatencyHistory] = useState<number[]>([]);
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -83,10 +83,11 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
       ctx.strokeStyle = '#00ffcc';
       ctx.lineWidth = 2;
 
-      const points = latencyHistory.length > 0 ? latencyHistory : [18, 22, 19, 24, 21, 28, 20, 22, 25, 23];
+      // Only measured samples: an empty history draws no trace.
+      const points = latencyHistory;
       const sliceWidth = canvas.width / (points.length - 1 || 1);
 
-      points.forEach((val, idx) => {
+      if (points.length > 1) points.forEach((val, idx) => {
         const x = idx * sliceWidth;
         const baseline = (val / 120) * canvas.height;
         const normalizedY = canvas.height - Math.max(8, Math.min(canvas.height - 8, baseline + Math.sin(step + idx) * 3));
@@ -95,8 +96,8 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
         } else {
           ctx.lineTo(x, normalizedY);
         }
-      });
-      ctx.stroke();
+              });
+      if (points.length > 1) ctx.stroke();
 
       // Sweep glow
       step += 0.08;
@@ -120,78 +121,96 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
       'https://www.cloudflare.com/cdn-cgi/trace'
     ];
 
-    // Phase 1: Measure Idle Ping (5 samples across fast DNS/CDN)
+    // Phase 1: measure idle ping with the samples that really answered.
     const idlePings: number[] = [];
+    let attempts = 0;
     let lostPackets = 0;
 
     for (let i = 1; i <= 6; i++) {
       const url = `${endpoints[i % endpoints.length]}?_t=${Date.now()}_${i}`;
       const start = performance.now();
+      attempts += 1;
       try {
         await fetch(url, { mode: 'no-cors', cache: 'no-store' });
         const latency = Math.round(performance.now() - start);
-        idlePings.push(Math.max(8, Math.min(250, latency)));
+        idlePings.push(Math.max(0, Math.min(250, latency)));
       } catch {
-        lostPackets++;
+        lostPackets += 1;
+        // The host ping is a real fallback. If it also fails, the sample is lost:
+        // no opening latency is invented.
         const fallback = await measureRealPing();
-        idlePings.push(fallback.latencyMs || 15);
+        if (fallback.latencyMs !== null) idlePings.push(fallback.latencyMs);
       }
       setLatencyHistory([...idlePings]);
       setProgress(i * 8);
       await new Promise(r => setTimeout(r, 120));
     }
 
-    const avgIdle = Math.round(idlePings.reduce((a, b) => a + b, 0) / (idlePings.length || 1));
-    const calculatedJitter = Math.round(Math.abs(Math.max(...idlePings) - Math.min(...idlePings)) / 2);
+    const avgIdle =
+      idlePings.length > 0
+        ? Math.round(idlePings.reduce((a, b) => a + b, 0) / idlePings.length)
+        : null;
+    const calculatedJitter =
+      idlePings.length > 0 ? Math.round(Math.abs(Math.max(...idlePings) - Math.min(...idlePings)) / 2) : null;
     setIdlePingMs(avgIdle);
     setJitterMs(calculatedJitter);
 
-    // Phase 2: Measure Loaded Ping & Bufferbloat Under Traffic Burst
+    // Phase 2: measure loaded ping while one CDN request runs in parallel. A
+    // single fetch is not a saturated link, so the grade is read as a hint.
     setStage('loadBurst');
     const loadedPings: number[] = [];
 
-    // Trigger concurrent payload fetch to create simulated buffer pressure
-    const downloadPromise = fetch('https://www.cloudflare.com/cdn-cgi/trace', { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+    const backgroundFetch = fetch('https://www.cloudflare.com/cdn-cgi/trace', { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
 
     for (let i = 1; i <= 6; i++) {
       const start = performance.now();
+      attempts += 1;
       try {
         await fetch(`https://dns.google/resolve?name=test${i}.org&_t=${Date.now()}_${i}`, { mode: 'no-cors', cache: 'no-store' });
         const latency = Math.round(performance.now() - start);
-        loadedPings.push(Math.max(avgIdle, Math.min(300, latency + Math.round(calculatedJitter * 0.8))));
+        loadedPings.push(Math.max(0, Math.min(300, latency)));
       } catch {
+        lostPackets += 1;
         const fallback = await measureRealPing();
-        loadedPings.push(Math.max(avgIdle, fallback.latencyMs ?? 0));
+        if (fallback.latencyMs !== null) loadedPings.push(fallback.latencyMs);
       }
       setLatencyHistory([...idlePings, ...loadedPings]);
       setProgress(50 + i * 8);
       await new Promise(r => setTimeout(r, 140));
     }
 
-    await downloadPromise;
+    await backgroundFetch;
 
-    const avgLoaded = Math.round(loadedPings.reduce((a, b) => a + b, 0) / loadedPings.length);
+    const avgLoaded =
+      loadedPings.length > 0
+        ? Math.round(loadedPings.reduce((a, b) => a + b, 0) / loadedPings.length)
+        : null;
     setLoadedPingMs(avgLoaded);
 
-    // Phase 3: Bufferbloat delta grading
-    const delta = Math.max(0, avgLoaded - avgIdle);
-    let grade: 'A+' | 'A' | 'B' | 'C' | 'D' = 'A';
-    if (delta <= 5) grade = 'A+';
-    else if (delta <= 18) grade = 'A';
-    else if (delta <= 40) grade = 'B';
-    else if (delta <= 75) grade = 'C';
-    else grade = 'D';
+    // Phase 3: grade only when both averages exist.
+    const delta =
+      avgLoaded !== null && avgIdle !== null ? Math.max(0, avgLoaded - avgIdle) : null;
+    let grade: 'A+' | 'A' | 'B' | 'C' | 'D' | null = null;
+    if (delta !== null) {
+      if (delta <= 5) grade = 'A+';
+      else if (delta <= 18) grade = 'A';
+      else if (delta <= 40) grade = 'B';
+      else if (delta <= 75) grade = 'C';
+      else grade = 'D';
+    }
 
     setBufferbloatGrade(grade);
-    setPacketLossPct(Math.round((lostPackets / 12) * 100));
+    setPacketLossPct(attempts > 0 ? Math.round((lostPackets / attempts) * 100) : null);
 
     setProgress(100);
     setStage('completed');
     setTesting(false);
     if (soundBeepEnabled) soundEffects.actionSuccess();
-    voiceSynthesizer.speak(
-      t('netTestDoneSpeech').replace('{grade}', grade).replace('{ms}', String(avgIdle))
-    );
+    if (grade !== null && avgIdle !== null) {
+      voiceSynthesizer.speak(
+        t('netTestDoneSpeech').replace('{grade}', grade).replace('{ms}', String(avgIdle))
+      );
+    }
   };
 
   if (!isOpen) return null;
@@ -284,15 +303,18 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
 
             <div className="flex items-center gap-2">
               <span className={`text-2xl font-black px-3 py-1 border ${
-                bufferbloatGrade === 'A+' || bufferbloatGrade === 'A'
+                bufferbloatGrade === null
+                  ? 'bg-slate-900 text-slate-300 border-slate-500'
+                  : bufferbloatGrade === 'A+' || bufferbloatGrade === 'A'
                   ? 'bg-emerald-950 text-emerald-300 border-emerald-400'
                   : bufferbloatGrade === 'B'
                   ? 'bg-cyan-950 text-cyan-300 border-cyan-400'
                   : 'bg-rose-950 text-rose-300 border-rose-400'
               }`}>
-                {bufferbloatGrade}
+                {bufferbloatGrade ?? '----'}
               </span>
               <span className="text-[10px] text-slate-200">
+                {bufferbloatGrade === null && t('netNotTested')}
                 {bufferbloatGrade === 'A+' && t('bufferbloatGradeA')}
                 {bufferbloatGrade === 'A' && t('bufferbloatGradeA')}
                 {bufferbloatGrade === 'B' && t('bufferbloatGradeB')}
@@ -321,7 +343,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
               </span>
               <span className="text-[9px] text-emerald-300">
                 {loadedPingMs !== null
-                  ? t('netLoadedDelta').replace('{value}', String(Math.max(0, loadedPingMs - (idlePingMs || 0))))
+                  ? t('netLoadedDelta').replace('{value}', String(Math.max(0, loadedPingMs - (idlePingMs ?? 0))))
                   : t('netNotTested')}
               </span>
             </div>
@@ -339,10 +361,14 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
             <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('packetLoss')}</span>
               <span className="text-xl font-bold text-white block">
-                {packetLossPct}%
+                {packetLossPct !== null ? `${packetLossPct}%` : '----'}
               </span>
               <span className="text-[9px] text-cyan-300">
-                {packetLossPct === 0 ? t('netNoLoss') : t('netTcpRetries')}
+                {packetLossPct === null
+                  ? t('netNotTested')
+                  : packetLossPct === 0
+                  ? t('netNoLoss')
+                  : t('netTcpRetries')}
               </span>
             </div>
           </div>

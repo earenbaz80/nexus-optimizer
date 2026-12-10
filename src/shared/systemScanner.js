@@ -60,7 +60,7 @@ Get-ItemProperty "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall
         publisher = if ($_.Publisher) { [string]$_.Publisher } else { "" }
         version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
         uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
-        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
+        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "" }
         installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
         sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { $null }
         isUwp = $false
@@ -76,7 +76,7 @@ Get-ItemProperty "HKLM:\\Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersi
         publisher = if ($_.Publisher) { [string]$_.Publisher } else { "" }
         version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
         uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
-        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
+        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "" }
         installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
         sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { $null }
         isUwp = $false
@@ -92,7 +92,7 @@ Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall
         publisher = if ($_.Publisher) { [string]$_.Publisher } else { "" }
         version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
         uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
-        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "Desconocida" }
+        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "" }
         installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
         sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { $null }
         isUwp = $false
@@ -109,7 +109,7 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.NonRemova
         publisher = if ($_.PublisherId) { "Microsoft Store (" + $_.PublisherId + ")" } else { "" }
         version = [string]$_.Version
         uninstallString = "Remove-AppxPackage -Package " + $_.PackageFullName
-        installDate = "UWP System"
+        installDate = ""
         installLocation = [string]$_.InstallLocation
         sizeMb = $null
         isUwp = $true
@@ -139,7 +139,7 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                         publisher: typeof app.publisher === 'string' ? app.publisher.trim() : '',
                         version: typeof app.version === 'string' ? app.version.trim() : '',
                         uninstallString: app.uninstallString || '',
-                        installDate: app.installDate || 'Desconocida',
+                        installDate: typeof app.installDate === 'string' ? app.installDate : '',
                         // Sin EstimatedSize no hay tamaño leído: null, no un valor fijo.
                         sizeMb: typeof app.sizeMb === 'number' ? app.sizeMb : null,
                         isUwp: !!app.isUwp,
@@ -175,7 +175,7 @@ $apps | ConvertTo-Json -Depth 2 -Compress
                     publisher: '',
                     version: ver,
                     uninstallString: `sudo apt-get remove -y ${pkg}  (ejecutar manualmente en terminal)`,
-                    installDate: 'Sistema Linux',
+                    installDate: '',
                     sizeMb: Number.isFinite(sizeKb) ? Number((sizeKb / 1024).toFixed(1)) : null,
                     isUwp: false,
                     packageName: pkg,
@@ -291,12 +291,12 @@ $drvs | ConvertTo-Json -Depth 2 -Compress
                         id: drv.id || `drv-${idx}`,
                         name: drv.name,
                         deviceCategory: cat,
-                        hardwareId: drv.hardwareId || 'PnP Device',
+                        hardwareId: typeof drv.hardwareId === 'string' ? drv.hardwareId.trim() : '',
                         // Solo lo leído: versión y fecha instaladas, y la firma
                         // del catálogo. El host no informa versión disponible.
                         currentVersion: typeof drv.currentVersion === 'string' ? drv.currentVersion.trim() : '',
-                        releaseDate: typeof drv.releaseDate === 'string' && drv.releaseDate.trim() ? drv.releaseDate : 'Activo',
-                        publisher: drv.publisher || 'Microsoft / Fabricante',
+                        releaseDate: typeof drv.releaseDate === 'string' ? drv.releaseDate.trim() : '',
+                        publisher: typeof drv.publisher === 'string' ? drv.publisher.trim() : '',
                         signature: signature.status,
                         signerName: signature.signerName
                     });
@@ -320,10 +320,11 @@ $drvs | ConvertTo-Json -Depth 2 -Compress
                     id: `drv-linux-${idx}`,
                     name: devName,
                     deviceCategory: line.includes('VGA') ? 'Display' : line.includes('Network') ? 'Network' : 'System',
-                    hardwareId: line.split(' ')[0] || '00:00.0',
+                    hardwareId: line.split(' ')[0] || '',
                     currentVersion: `Kernel Module ${os.release()}`,
-                    releaseDate: 'Activo Kernel',
-                    publisher: 'GNU/Linux Kernel Hardware',
+                    // lspci reports no install date and no package publisher.
+                    releaseDate: '',
+                    publisher: '',
                     signature: 'unverified',
                     signerName: null
                 });
@@ -452,17 +453,24 @@ $issues | ConvertTo-Json -Depth 2 -Compress
                 rawIssues.forEach((issue) => {
                     if (!issue.description)
                         return;
+                    // Without the key the host read, the fix would delete a value
+                    // somewhere else: drop the entry instead of inventing a path.
+                    if (!issue.key || typeof issue.key !== 'string' || !issue.key.trim())
+                        return;
                     issues.push({
                         id: issue.id || `reg-${Math.random()}`,
                         categoryKey: issue.categoryKey || 'hostCatWindowsRegistry',
                         category: issue.category || 'Windows registry',
-                        key: issue.key || 'HKLM\\Software',
+                        key: issue.key.trim(),
                         valueName: issue.valueName || '',
                         path: issue.path || '',
                         descriptionKey: issue.descriptionKey,
                         descriptionParams: issue.descriptionName ? { name: issue.descriptionName } : undefined,
                         description: issue.description,
-                        severity: issue.severity || 'Medium',
+                        // Only the severity the host reported: no default grade.
+                        severity: typeof issue.severity === 'string' && issue.severity.trim()
+                            ? issue.severity.trim()
+                            : undefined,
                         selected: true
                     });
                 });
@@ -553,9 +561,9 @@ $items | ConvertTo-Json -Depth 2 -Compress
                     startup.push({
                         id: item.id || `start-${Math.random()}`,
                         name: item.name,
-                        publisher: item.publisher || 'Windows System',
+                        publisher: typeof item.publisher === 'string' ? item.publisher : '',
                         command: item.command || '',
-                        location: item.location || 'Registro de Windows',
+                        location: typeof item.location === 'string' ? item.location : '',
                         enabled: !!item.enabled,
                         categoryKey: item.categoryKey || 'hostCatWindowsRegistry',
                         category: item.category || 'Startup item',

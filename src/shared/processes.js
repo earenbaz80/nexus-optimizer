@@ -212,11 +212,24 @@ async function readLinuxIoBytes(pid) {
   }
 }
 
+/** ps STAT code -> the state it actually reports; no guess from CPU use. */
+function linuxState(stat) {
+  switch (String(stat || '').charAt(0)) {
+    case 'R': return 'running';
+    case 'S': return 'sleeping';
+    case 'D': return 'waiting';
+    case 'T': return 'stopped';
+    case 'Z': return 'zombie';
+    case 'I': return 'idle';
+    default: return null;
+  }
+}
+
 async function getLinuxProcesses() {
   const totalMb = os.totalmem() / (1024 * 1024);
   let stdout = '';
   try {
-    const r = await execFileAsync('ps', ['-eo', 'pid,user,%cpu,%mem,nlwp,ni,comm', '--sort=-%cpu'], {
+    const r = await execFileAsync('ps', ['-eo', 'pid,user,%cpu,%mem,nlwp,ni,stat,comm', '--sort=-%cpu'], {
       timeout: 10000,
       maxBuffer: 4 * 1024 * 1024
     });
@@ -228,7 +241,7 @@ async function getLinuxProcesses() {
   const rows = [];
   for (const line of lines.slice(1)) {
     const parts = line.trim().split(/\s+/);
-    if (parts.length < 7) continue;
+    if (parts.length < 8) continue;
     const pid = toInt(parts[0]);
     if (pid === null) continue;
     rows.push({
@@ -238,7 +251,9 @@ async function getLinuxProcesses() {
       mem: toNum(parts[3]),
       threads: toInt(parts[4]),
       nice: toInt(parts[5]),
-      comm: parts.slice(6).join(' ') || 'unknown'
+      // ps STAT: R running, S/D sleeping, T stopped, Z zombie, I idle.
+      state: linuxState(parts[6]),
+      comm: parts.slice(7).join(' ') || 'unknown'
     });
     if (rows.length >= 40) break;
   }
@@ -265,7 +280,7 @@ async function getLinuxProcesses() {
       cpuPercentage: row.cpu,
       memoryPercentage: row.mem,
       memoryMb: row.mem !== null ? Number(((row.mem / 100) * totalMb).toFixed(1)) : null,
-      status: row.cpu && row.cpu > 0 ? 'running' : 'sleeping',
+      status: row.state,
       threads: row.threads,
       diskMbps,
       networkKbps: null,

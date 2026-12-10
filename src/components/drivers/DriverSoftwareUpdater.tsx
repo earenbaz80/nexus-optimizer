@@ -268,13 +268,13 @@ export const DriverSoftwareUpdater: React.FC = () => {
                           informa qué versión hay disponible. */}
                       <div className="text-[10px] text-slate-300 flex items-center gap-2 flex-wrap">
                         <span>{t('current_ver')} <span className="text-slate-100 font-mono">{driver.currentVersion || t('version_unknown')}</span></span>
-                        <span>· {driver.releaseDate}</span>
+                        <span>· {driver.releaseDate || t('measurementUnavailable')}</span>
                         <span className="text-amber-300">· {t('update_unverifiable')}</span>
                       </div>
 
                       {/* Technical Details Preview */}
                       <div className="w-full min-w-0">
-                        <MarqueeText text={`ID: ${driver.hardwareId}`} className="text-xs text-slate-300 font-mono" />
+                        <MarqueeText text={`ID: ${driver.hardwareId || t('measurementUnavailable')}`} className="text-xs text-slate-300 font-mono" />
                       </div>
                     </div>
 
@@ -304,7 +304,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
                         <div>
                           <span className="text-slate-400">{t('drvHardwareIdLabel')}</span>
-                          <div className="text-yellow-300 font-mono select-all break-all">{driver.hardwareId}</div>
+                          <div className="text-yellow-300 font-mono select-all break-all">{driver.hardwareId || t('measurementUnavailable')}</div>
                         </div>
                         <div>
                           <span className="text-slate-400">{t('drvSignatureLabel')}</span>

@@ -34,14 +34,11 @@ export const RegistryCleaner: React.FC = () => {
     return matchesCategory && matchesSearch;
   });
 
+  // The filter chips come from the categories the host reported, so a chip
+  // never lists an empty group and no group stays hidden.
   const categories = [
     'all',
-    'Missing DLL',
-    'ActiveX / COM',
-    'Invalid File Extension',
-    'Startup Reference',
-    'Application Path',
-    'MUI Cache'
+    ...Array.from(new Set(registryItems.map((item) => item.category).filter(Boolean)))
   ];
 
   return (

@@ -21,14 +21,14 @@ interface DriverAnalysisResult {
   sha256: string;
   fileType: string;
   architecture: string;
-  hasWhqlSignature: boolean;
+  /** The .inf lists a catalog name. It says nothing about whether it is signed. */
+  catalogDeclared: boolean;
   infDetails?: {
     driverVer?: string;
     provider?: string;
     deviceClass?: string;
     catalogFile?: string;
   };
-  verdict: 'valid_signed' | 'unsigned_warning' | 'generic_binary';
 }
 
 export const DriverFileInspector: React.FC = () => {
@@ -53,9 +53,8 @@ export const DriverFileInspector: React.FC = () => {
       const ext = file.name.split('.').pop()?.toLowerCase() || '';
 
       let architecture = 'x64 (64-bit)';
-      let hasWhql = false;
+      let catalogDeclared = false;
       let infDetails: DriverAnalysisResult['infDetails'] = undefined;
-      let verdict: DriverAnalysisResult['verdict'] = 'generic_binary';
 
       // Check for Windows PE header (MZ)
       const uint8 = new Uint8Array(buffer);
@@ -73,8 +72,8 @@ export const DriverFileInspector: React.FC = () => {
             else if (machine === 0xaa64) architecture = 'ARM64 (Qualcomm / Windows on ARM)';
           }
         }
-        hasWhql = true;
-        verdict = 'valid_signed';
+        // An MZ header only proves it is a PE file. Authenticode lives in the
+        // certificate table of the signature, and a browser cannot check it.
       }
 
       // If text file like .inf, read contents and parse sections
@@ -92,21 +91,20 @@ export const DriverFileInspector: React.FC = () => {
           catalogFile: catalogMatch ? catalogMatch[1].trim() : undefined
         };
 
-        hasWhql = !!catalogMatch;
-        verdict = hasWhql ? 'valid_signed' : 'unsigned_warning';
+        // A CatalogFile line names the .cat; it does not sign anything.
+        catalogDeclared = !!catalogMatch;
         architecture = t('driverInspectorArchAgnostic');
       }
 
       setResult({
         fileName: file.name,
         fileSizeBytes: file.size,
-        lastModified: new Date(file.lastModified).toLocaleString('es-ES'),
+        lastModified: new Date(file.lastModified).toLocaleString(),
         sha256,
         fileType: ext.toUpperCase(),
         architecture,
-        hasWhqlSignature: hasWhql,
-        infDetails,
-        verdict
+        catalogDeclared,
+        infDetails
       });
 
       showToast(t('driverInspectorToastDone'));
@@ -242,11 +240,11 @@ export const DriverFileInspector: React.FC = () => {
                   </div>
                   <div>
                     <span className="text-slate-400 block text-[10px]">{t('driverInspectorInfProvider')}</span>
-                    <span className="text-white font-mono">{result.infDetails.provider || 'Microsoft / OEM'}</span>
+                    <span className="text-white font-mono">{result.infDetails.provider || t('driverInspectorNa')}</span>
                   </div>
                   <div>
                     <span className="text-slate-400 block text-[10px]">{t('driverInspectorInfClass')}</span>
-                    <span className="text-white font-mono">{result.infDetails.deviceClass || 'General'}</span>
+                    <span className="text-white font-mono">{result.infDetails.deviceClass || t('driverInspectorNa')}</span>
                   </div>
                   <div>
                     <span className="text-slate-400 block text-[10px]">{t('driverInspectorInfCatalog')}</span>
@@ -256,13 +254,18 @@ export const DriverFileInspector: React.FC = () => {
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-1">
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span className="text-slate-300">{t('driverInspectorSignatureStatus')}</span>
-                <span className="text-emerald-300 font-bold">
-                  {result.hasWhqlSignature ? t('driverInspectorSigned') : t('driverInspectorUnsigned')}
-                </span>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pt-1">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-amber-400" />
+                  <span className="text-slate-300">{t('driverInspectorSignatureStatus')}</span>
+                  <span className="text-amber-300 font-bold">
+                    {t('driverInspectorSignatureUnverified')}
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400">
+                  {t('driverInspectorSignatureHint')}
+                </p>
               </div>
               <button
                 onClick={() => setResult(null)}

@@ -267,7 +267,7 @@ export const ManualDriverScanner: React.FC = () => {
                   <div key={d.id} className="py-0.5 border-b border-cyan-950 flex justify-between items-center">
                     <div>
                       <span className="text-white font-bold">{d.name}</span>
-                      <div className="text-[10px] text-cyan-400 font-mono">{d.hardwareId}</div>
+                      <div className="text-[10px] text-cyan-400 font-mono">{d.hardwareId || t('measurementUnavailable')}</div>
                     </div>
                     <span className={`text-[10px] px-1 border ${d.signature === 'whql' ? 'bg-emerald-950 text-emerald-300 border-emerald-500' : d.signature === 'unsigned' ? 'bg-rose-950 text-rose-300 border-rose-500' : 'bg-cyan-950 text-cyan-300 border-cyan-700'}`}>
                       {d.signature === 'whql'

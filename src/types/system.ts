@@ -112,11 +112,13 @@ export interface SoftwareItem {
 
 export interface RegistryItem {
   id: string;
-  category: 'Missing DLL' | 'ActiveX / COM' | 'Invalid File Extension' | 'Startup Reference' | 'MUI Cache' | 'Application Path' | 'Help File';
+  /** Label the host reports for this entry. */
+  category: string;
   keyPath: string;
   valueName: string;
   issueDescription: string;
-  severity: 'high' | 'medium' | 'low';
+  /** Only the grade the host reported; null when it did not grade the item. */
+  severity: 'high' | 'medium' | 'low' | null;
   selected: boolean;
   isFixed: boolean;
 }

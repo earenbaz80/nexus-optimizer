@@ -22,7 +22,10 @@ export const ServiceManager: React.FC = () => {
     setLoading(true);
     apiFetch('/api/system/win-services')
       .then((r) => r.json())
-      .then((d) => setServices(d.services || []))
+      .then((d) => {
+        if (d.errorKey) showToast(responseText(d, t, t('svcErrLoad')));
+        setServices(d.services || []);
+      })
       .catch(() => showToast(t('svcErrLoad')))
       .finally(() => setLoading(false));
   };

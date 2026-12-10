@@ -163,11 +163,16 @@ foreach ($dir in @(${dirList})) {
       for (const target of requested) {
         details.push(`${target}: ${WINDOWS_CLEAN_DIRS[target].join(', ')}`);
       }
-      return {
-        success: true,
-        freedMb: Number.isFinite(freedMb) ? freedMb : 0,
-        details
-      };
+      // No reading means no result: `0 MB` would claim the clean ran and freed
+      // nothing, which is a different claim from "it could not be measured".
+      if (!Number.isFinite(freedMb)) {
+        return {
+          success: false,
+          freedMb: 0,
+          details: [...details, 'El sistema no devolvió la cantidad de bytes liberados.']
+        };
+      }
+      return { success: true, freedMb, details };
     } catch (err) {
       return {
         success: false,

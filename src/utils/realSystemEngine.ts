@@ -9,20 +9,27 @@ import { translateStored } from '../i18n/translations';
 import { hostText, type HostMessage } from '../shared/hostMessages';
 
 export interface RealStorageAudit {
-  quotaBytes: number;
-  usedBytes: number;
-  quotaMb: number;
+  /** Null when the browser did not report navigator.storage.estimate(). */
+  quotaBytes: number | null;
+  usedBytes: number | null;
+  quotaMb: number | null;
+  /** Real bytes: the browser estimate, or the sum of the readable containers. */
   usedMb: number;
-  percentageUsed: number;
+  /** Null when the quota is unknown; 0 means a measured zero. */
+  percentageUsed: number | null;
   cacheStorageKeys: string[];
   cacheEntriesCount: number;
-  cacheStorageBytes: number;
+  /** Undefined when no cache response could be read: never an estimate. */
+  cacheStorageBytes: number | undefined;
   localStorageKeysCount: number;
   localStorageBytes: number;
   sessionStorageKeysCount: number;
   sessionStorageBytes: number;
   resourceEntriesCount: number;
-  resourceTransferBytes: number;
+  /** Undefined when the timing entries expose no size (cross-origin without TAO). */
+  resourceTransferBytes: number | undefined;
+  /** True only when usedBytes is the browser figure, not a container sum. */
+  usedEstimated: boolean;
 }
 
 export interface RealHostInfo {
@@ -103,14 +110,15 @@ export interface RealDiskPartition {
  * Perform a 100% REAL storage and cache audit of the client device
  */
 export async function auditRealClientStorage(): Promise<RealStorageAudit> {
-  let quotaBytes = 1024 * 1024 * 1024; // 1 GB fallback
-  let usedBytes = 0;
+  // No fallback figure: no estimate means "not readable", not "1 GB".
+  let quotaBytes: number | null = null;
+  let usedBytes: number | null = null;
 
   if (navigator.storage && navigator.storage.estimate) {
     try {
       const estimate = await navigator.storage.estimate();
-      if (estimate.quota) quotaBytes = estimate.quota;
-      if (estimate.usage) usedBytes = estimate.usage;
+      if (typeof estimate.quota === 'number' && estimate.quota > 0) quotaBytes = estimate.quota;
+      if (typeof estimate.usage === 'number') usedBytes = estimate.usage;
     } catch (err) {
       console.warn('Storage estimate failed:', err);
     }
@@ -119,7 +127,7 @@ export async function auditRealClientStorage(): Promise<RealStorageAudit> {
   // 1. Inspect CacheStorage
   const cacheStorageKeys: string[] = [];
   let cacheEntriesCount = 0;
-  let cacheStorageBytes = 0;
+  let cacheStorageBytes: number | undefined;
 
   if (typeof window !== 'undefined' && 'caches' in window) {
     try {
@@ -129,7 +137,20 @@ export async function auditRealClientStorage(): Promise<RealStorageAudit> {
         const cache = await caches.open(key);
         const requests = await cache.keys();
         cacheEntriesCount += requests.length;
-        cacheStorageBytes += requests.length * 45 * 1024;
+        // The only readable size is the stored response body itself. A response
+        // that cannot be read adds nothing; it never becomes a guessed 45 KB.
+        for (const request of requests) {
+          try {
+            const response = await cache.match(request);
+            if (!response) continue;
+            const blob = await response.clone().blob();
+            if (Number.isFinite(blob.size)) {
+              cacheStorageBytes = (cacheStorageBytes ?? 0) + blob.size;
+            }
+          } catch {
+            // Unreadable entry: skip it.
+          }
+        }
       }
     } catch (err) {
       console.warn('CacheStorage check failed:', err);
@@ -170,22 +191,30 @@ export async function auditRealClientStorage(): Promise<RealStorageAudit> {
 
   // 4. Inspect Performance Resource Timing
   let resourceEntriesCount = 0;
-  let resourceTransferBytes = 0;
+  let resourceTransferBytes: number | undefined;
   try {
     if (typeof performance !== 'undefined' && performance.getEntriesByType) {
       const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
       resourceEntriesCount = resources.length;
       for (const res of resources) {
-        resourceTransferBytes += res.transferSize || res.encodedBodySize || 1024;
+        const bytes = res.transferSize || res.encodedBodySize;
+        // A zero means the browser hid the size, not that the file was empty.
+        if (Number.isFinite(bytes) && bytes > 0) {
+          resourceTransferBytes = (resourceTransferBytes ?? 0) + bytes;
+        }
       }
     }
   } catch (err) {
     console.warn('Resource timing failed:', err);
   }
 
-  const quotaMb = Number((quotaBytes / (1024 * 1024)).toFixed(1));
-  const usedMb = Number((Math.max(usedBytes, cacheStorageBytes + localStorageBytes + resourceTransferBytes) / (1024 * 1024)).toFixed(2));
-  const percentageUsed = Math.min(100, Math.max(1, Number(((usedMb / quotaMb) * 100).toFixed(1))));
+  const readableBytes =
+    (cacheStorageBytes ?? 0) + localStorageBytes + sessionStorageBytes + (resourceTransferBytes ?? 0);
+  const usedBytesTotal = usedBytes ?? readableBytes;
+  const usedMb = Number((usedBytesTotal / (1024 * 1024)).toFixed(2));
+  const quotaMb = quotaBytes === null ? null : Number((quotaBytes / (1024 * 1024)).toFixed(1));
+  const percentageUsed =
+    quotaMb && quotaMb > 0 ? Number(Math.min(100, (usedMb / quotaMb) * 100).toFixed(1)) : null;
 
   return {
     quotaBytes,
@@ -201,7 +230,8 @@ export async function auditRealClientStorage(): Promise<RealStorageAudit> {
     sessionStorageKeysCount,
     sessionStorageBytes,
     resourceEntriesCount,
-    resourceTransferBytes
+    resourceTransferBytes,
+    usedEstimated: usedBytes !== null
   };
 }
 
@@ -684,19 +714,23 @@ export async function measureRealPing(): Promise<{ latencyMs: number | null; jit
 /**
  * Execute real download speed test (measures 1 MB binary payload transfer)
  */
-export async function measureRealSpeedMbps(): Promise<number> {
+export async function measureRealSpeedMbps(): Promise<number | null> {
   const t0 = performance.now();
   try {
     const res = await apiFetch('/api/system/speed-test?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return null;
     const blob = await res.blob();
     const t1 = performance.now();
     const elapsedSec = (t1 - t0) / 1000;
+    if (elapsedSec <= 0 || blob.size <= 0) return null;
     const bitsLoaded = blob.size * 8;
     const speedBps = bitsLoaded / elapsedSec;
     const speedMbps = Number((speedBps / (1024 * 1024)).toFixed(1));
-    return Math.max(1, speedMbps);
+    // A measurement below 1 Mbps is still a measurement: report it as it is.
+    return Number.isFinite(speedMbps) && speedMbps > 0 ? speedMbps : null;
   } catch {
-    return 15.0;
+    // No opening speed when the host does not answer: the UI shows "not tested".
+    return null;
   }
 }
 

@@ -276,6 +276,31 @@ const toSoftwareItems = (
     sizeMb: typeof s.sizeMb === 'number' ? s.sizeMb : null
   }));
 
+/**
+ * Host registry rows -> UI rows. An entry without a key is dropped: the fix
+ * command deletes one value of that exact key, and substituting another key
+ * would touch a path nobody reported.
+ */
+const toRegistryItems = (rows: any[] | null | undefined): RegistryItem[] => {
+  const items: RegistryItem[] = [];
+  for (const row of rows ?? []) {
+    const keyPath = typeof row?.key === 'string' ? row.key.trim() : '';
+    if (!keyPath) continue;
+    const grade = typeof row.severity === 'string' ? row.severity.trim().toLowerCase() : '';
+    items.push({
+      id: row.id,
+      category: typeof row.category === 'string' ? row.category : '',
+      keyPath,
+      valueName: typeof row.valueName === 'string' ? row.valueName : '',
+      issueDescription: typeof row.description === 'string' ? row.description : '',
+      severity: grade === 'high' || grade === 'medium' || grade === 'low' ? grade : null,
+      selected: row.selected !== false,
+      isFixed: false
+    });
+  }
+  return items;
+};
+
 const SystemContext = createContext<SystemContextType | undefined>(undefined);
 
 export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -397,7 +422,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [soundBeepEnabled]);
 
-  const [healthScore, setHealthScore] = useState<number>(85);
+  // Not a reading until the host lists something to score: NaN is the "no
+  // reading" marker the readHealthScore gate recognises, never a shown number.
+  const [healthScore, setHealthScore] = useState<number>(Number.NaN);
 
   // The moment of the last run, not its text: the label is resolved per render,
   // so it follows the active language.
@@ -602,8 +629,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => { cancelled = true; };
   }, []);
 
-  // Recompute health score from real data (no hardcoded 98)
+  // Recompute health score from the host lists only. With nothing read there is
+  // nothing to score, so the marker stays and no panel shows a number.
   useEffect(() => {
+    if (registryItems.length + startupItems.length === 0) {
+      setHealthScore(Number.NaN);
+      return;
+    }
     const unfixedRegistry = registryItems.filter((i) => !i.isFixed).length;
     const enabledStartup = startupItems.filter((i) => i.enabled).length;
     let score = 100;
@@ -808,7 +840,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setStartupItems(hostServices);
 
       // Real Registry / Sysctl Configurations
-      setRegistryItems(hostConfigs);
+      setRegistryItems(toRegistryItems(hostConfigs));
 
       // Update processes with REAL running processes
       setProcesses(toProcessItems(hostProcesses));

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
@@ -32,16 +32,6 @@ export const SystemSettings: React.FC = () => {
     desktopNotifPermission,
     requestDesktopNotificationPermission
   } = useSystem();
-
-  const [autoCleanIdle, setAutoCleanIdle] = useState(true);
-  const [autoPurgeRam, setAutoPurgeRam] = useState(true);
-  const [ramThreshold, setRamThreshold] = useState(80);
-  const [scheduledMaintenance, setScheduledMaintenance] = useState<'daily' | 'weekly' | 'manual'>('daily');
-  const [crtEffect, setCrtEffect] = useState(true);
-
-  const handleSave = () => {
-    showToast(t('saveSettings'));
-  };
 
   const handleRequestNotif = async () => {
     const perm = await requestDesktopNotificationPermission();
@@ -169,31 +159,6 @@ export const SystemSettings: React.FC = () => {
               {theme === 'dark' ? t('settThemeDark') : t('settThemeLight')}
             </button>
           </div>
-
-          {/* CRT Screen Filter Toggle */}
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Monitor className="w-3.5 h-3.5 text-cyan-300" />
-                <span>{t('crtEffectSetting')}</span>
-              </h4>
-              <p className="text-[10px] text-slate-300">
-                {t('crtEffectDesc')}
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={crtEffect}
-              onChange={(e) => {
-                setCrtEffect(e.target.checked);
-                const crtEl = document.querySelector('.crt-overlay') as HTMLElement;
-                if (crtEl) {
-                  crtEl.style.display = e.target.checked ? 'block' : 'none';
-                }
-              }}
-              className="w-4 h-4 accent-cyan-400 cursor-pointer"
-            />
-          </div>
         </LiquidGlassCard>
       </CollapsibleSection>
 
@@ -287,76 +252,29 @@ export const SystemSettings: React.FC = () => {
         contentClassName="pt-2"
       >
         <LiquidGlassCard className="space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-cyan-500/40">
-            <div>
-              <h4 className="text-xs font-bold text-white">{t('silentCleanTitle')}</h4>
-              <p className="text-[10px] text-slate-300">
-                {t('silentCleanDesc')}
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={autoCleanIdle}
-              onChange={(e) => setAutoCleanIdle(e.target.checked)}
-              className="w-4 h-4 accent-cyan-400 cursor-pointer"
-            />
+          {/* The app runs none of these on its own: no control, only the note. */}
+          <div className="pb-2 border-b border-cyan-500/40">
+            <h4 className="text-xs font-bold text-white">{t('silentCleanTitle')}</h4>
+            <p className="text-[10px] text-slate-300">
+              {t('silentCleanDesc')}
+            </p>
           </div>
 
-          <div className="flex items-center justify-between pb-2 border-b border-cyan-500/40">
-            <div>
-              <h4 className="text-xs font-bold text-white">{t('autoPurgeRamTitle')}</h4>
-              <p className="text-[10px] text-slate-300">
-                {t('autoPurgeRamDesc')}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-yellow-300 font-bold">{ramThreshold}%</span>
-              <input
-                type="range"
-                min={50}
-                max={95}
-                step={5}
-                value={ramThreshold}
-                onChange={(e) => setRamThreshold(Number(e.target.value))}
-                className="w-20 accent-cyan-400 cursor-pointer"
-              />
-              <input
-                type="checkbox"
-                checked={autoPurgeRam}
-                onChange={(e) => setAutoPurgeRam(e.target.checked)}
-                className="w-4 h-4 accent-cyan-400 cursor-pointer"
-              />
-            </div>
+          <div className="pb-2 border-b border-cyan-500/40">
+            <h4 className="text-xs font-bold text-white">{t('autoPurgeRamTitle')}</h4>
+            <p className="text-[10px] text-slate-300">
+              {t('autoPurgeRamDesc')}
+            </p>
           </div>
 
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="text-xs font-bold text-white">{t('schedFreqTitle')}</h4>
-              <p className="text-[10px] text-slate-300">
-                {t('schedFreqDesc')}
-              </p>
-            </div>
-            <select
-              value={scheduledMaintenance}
-              onChange={(e) => setScheduledMaintenance(e.target.value as 'daily' | 'weekly' | 'manual')}
-              className="bg-[var(--panel-deep)] border border-cyan-400 px-2 py-0.5 text-xs text-cyan-300 focus:outline-none"
-            >
-              <option value="daily">{t('freqDaily')}</option>
-              <option value="weekly">{t('freqWeekly')}</option>
-              <option value="manual">{t('freqManual')}</option>
-            </select>
+          <div>
+            <h4 className="text-xs font-bold text-white">{t('schedFreqTitle')}</h4>
+            <p className="text-[10px] text-slate-300">
+              {t('schedFreqDesc')}
+            </p>
           </div>
         </LiquidGlassCard>
       </CollapsibleSection>
-
-      <div className="flex justify-end pt-2">
-        <button
-          onClick={handleSave}
-          className="px-5 py-2 bg-yellow-300 text-black font-extrabold text-xs border border-white hover:bg-yellow-200 cursor-pointer"
-        >
-          {t('saveSettings')}
-        </button>
-      </div>
     </div>
   );
 };

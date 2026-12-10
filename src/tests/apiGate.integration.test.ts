@@ -42,11 +42,27 @@ vi.mock('child_process', () => {
   const stub = (...args: unknown[]) => {
     const command = String(args[0] ?? '');
     const commandArgs = Array.isArray(args[1]) ? (args[1] as string[]) : [];
+    // These three routes read their own result back after the change, so the
+    // stub has to answer the verification step, not just the command. The
+    // script travels as base64 UTF-16LE in -EncodedCommand.
+    const encodedAt = commandArgs.indexOf('-EncodedCommand');
+    const commandAt = commandArgs.indexOf('-Command');
+    const script = encodedAt !== -1 && commandArgs[encodedAt + 1]
+      ? Buffer.from(commandArgs[encodedAt + 1], 'base64').toString('utf16le')
+      : commandAt !== -1
+        ? String(commandArgs[commandAt + 1] ?? '')
+        : '';
     const stdout = command.includes('powercfg') && commandArgs.includes('/list')
       ? STUB_POWERCFG_LIST
       : command.includes('tasklist')
         ? STUB_TASKLIST
-        : 'stub-output';
+        : script.includes('Remove-AppxPackage')
+          ? 'REMOVED'
+          : script.includes('WindowsOptionalFeature')
+            ? 'Disabled'
+            : script.includes('Get-NetTCPSetting')
+              ? 'Normal'
+              : 'stub-output';
     const callback = args[args.length - 1];
     if (typeof callback === 'function') {
       (callback as (error: Error | null, result: unknown) => void)(null, {

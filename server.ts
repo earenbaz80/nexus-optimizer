@@ -29,7 +29,13 @@ import { readNetworkThroughput } from './src/shared/networkStats.js';
 import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw } from './src/shared/hardwareEngine.js';
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 import { normalizeRegistryType } from './src/shared/registryType.js';
-import { runPrivileged, detectAdmin, permissionDetail } from './src/shared/privileges.js';
+import {
+  runPrivileged,
+  detectAdmin,
+  permissionDetail,
+  isPermissionError,
+  psQuote
+} from './src/shared/privileges.js';
 import { wrapPowerShellScript } from './src/shared/powerShellScript.js';
 import {
   POWER_PROFILE_IDS,
@@ -66,6 +72,105 @@ const execAsync = promisify(exec);
  */
 const execAdmin = (file: string, args: string[], options: Record<string, unknown> = {}) =>
   runPrivileged(file, args, options);
+
+/**
+ * The data Windows had before a tweak overwrote it. `null` means the read could
+ * not be made, so undo refuses instead of writing the applied value again.
+ */
+type RegistryOriginal = { kind: string; value: string } | { absent: true };
+
+const REG_KIND_TO_TYPE: Record<string, string> = {
+  String: 'REG_SZ',
+  ExpandString: 'REG_EXPAND_SZ',
+  DWord: 'REG_DWORD',
+  QWord: 'REG_QWORD'
+};
+
+/** Previous values captured per tweak, so undo restores what was there. */
+const registryOriginals = new Map<string, RegistryOriginal | null>();
+const serviceOriginals = new Map<string, string | null>();
+
+/** Reads one value through .NET: the answer does not depend on the OS language. */
+async function readRegistryOriginal(regPath: string, name: string): Promise<RegistryOriginal | null> {
+  const key = regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER');
+  const script = [
+    `$p = 'Registry::' + ${psQuote(key)}`,
+    `$n = ${psQuote(name)}`,
+    "if (-not (Test-Path -LiteralPath $p)) { Write-Output 'NOKEY'; exit }",
+    '$k = Get-Item -LiteralPath $p -ErrorAction Stop',
+    "try { $kind = [string]$k.GetValueKind($n) } catch { Write-Output 'MISSING'; exit }",
+    "Write-Output ('PRESENT|' + $kind + '|' + [string]$k.GetValue($n))"
+  ].join('\r\n');
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  try {
+    const { stdout } = await execAdmin(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+      { timeout: 15000, windowsHide: true, elevate: false }
+    );
+    const out = stdout.trim();
+    if (out === 'MISSING') return { absent: true };
+    if (out.startsWith('PRESENT|')) {
+      const [, kind, ...rest] = out.split('|');
+      // Binary and multi-string data cannot be written back verbatim by `reg add`.
+      if (!REG_KIND_TO_TYPE[kind]) return null;
+      return { kind, value: rest.join('|') };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Previous startup type from `sc qc`; its START_TYPE tokens are locale-free. */
+async function readServiceStartType(name: string): Promise<string | null> {
+  try {
+    const { stdout } = await execAdmin('sc.exe', ['qc', name], {
+      timeout: 10000,
+      windowsHide: true,
+      elevate: false
+    });
+    const match = stdout.match(/START_TYPE\s*:\s*\d+\s+([A-Z_]+)/);
+    if (!match) return null;
+    return ({ AUTO_START: 'Automatic', DEMAND_START: 'Manual', DISABLED: 'Disabled' } as Record<string, string>)[match[1]] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Runs a list query that reports its own error. `-ErrorAction SilentlyContinue`
+ * used to turn a Windows denial into an empty list, which read as "there is
+ * nothing here"; now the route can say the list was not readable.
+ */
+async function readHostList(psScript: string): Promise<{ list: unknown[]; error: string }> {
+  const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
+  const { stdout } = await execAdmin(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+    { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10, elevate: false }
+  );
+  const parsed = stdout.trim() ? (JSON.parse(stdout.trim()) as Record<string, unknown>) : {};
+  const raw = parsed.list;
+  return {
+    list: Array.isArray(raw) ? raw.filter(Boolean) : raw ? [raw] : [],
+    error: typeof parsed.error === 'string' ? parsed.error : ''
+  };
+}
+
+/** Wraps a query so the script itself reports the first error it hit. */
+function hostListScript(command: string): string {
+  return [
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    `$list = @(${command})`,
+    "$err = if ($Error.Count -gt 0) { [string]$Error[0].Exception.Message } else { '' }",
+    '@{ list = $list; error = $err } | ConvertTo-Json -Compress -Depth 5'
+  ].join('\r\n');
+}
+
+function listErrorKey(error: string): string {
+  return isPermissionError(error) ? 'hostPermissionDenied' : 'hostListUnreadable';
+}
 
 /**
  * Per-process session token. Every /api/* call must present it as a cookie.
@@ -339,16 +444,18 @@ export async function createApp() {
           release: os.release(),
           distro: isLinux ? getLinuxDistroName() : `Microsoft Windows ${os.release()}`
         },
-        interfaces: Object.keys(interfaces).map((name) => {
-          const details = interfaces[name] || [];
-          return {
+        // An adapter without an address is omitted: a zero MAC or the loopback
+        // address would be invented hardware data.
+        interfaces: Object.keys(interfaces)
+          .map((name) => ({ name, details: interfaces[name] || [] }))
+          .filter(({ details }) => details.length > 0 && Boolean(details[0]?.address))
+          .map(({ name, details }) => ({
             name,
-            mac: details[0]?.mac || '00:00:00:00:00:00',
-            family: details[0]?.family || 'IPv4',
-            address: details[0]?.address || '127.0.0.1',
-            internal: details[0]?.internal || false
-          };
-        })
+            mac: details[0].mac,
+            family: details[0].family,
+            address: details[0].address,
+            internal: details[0].internal
+          }))
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message, hardware: null });
@@ -462,10 +569,15 @@ export async function createApp() {
             : { success: true, messageKey: 'hostDnsWindowsDone' }
         );
       } else if (isLinux) {
-        await execAsync('systemd-resolve --flush-caches 2>/dev/null || resolvectl flush-caches 2>/dev/null || true');
+        // No `|| true`: if neither tool exists, nothing was flushed.
+        try {
+          await execAdmin('resolvectl', ['flush-caches'], { timeout: 10000 });
+        } catch {
+          await execAdmin('systemd-resolve', ['--flush-caches'], { timeout: 10000 });
+        }
         res.json({ success: true, messageKey: 'hostDnsLinuxDone' });
       } else {
-        res.json({ success: true, messageKey: 'hostDnsOtherDone' });
+        return res.status(400).json({ success: false, messageKey: 'hostPlatformUnsupported' });
       }
     } catch (err: any) {
       res
@@ -478,15 +590,31 @@ export async function createApp() {
   app.post('/api/system/network/tcp-tune', async (req, res) => {
     try {
       if (isWindows) {
-        const script = 'netsh int tcp set global autotuninglevel=normal';
-        const encoded = Buffer.from(script, 'utf16le').toString('base64');
-        await execAsync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encoded}`, { windowsHide: true });
+        await execAdmin('netsh.exe', ['int', 'tcp', 'set', 'global', 'autotuninglevel=normal'], {
+          timeout: 20000,
+          windowsHide: true
+        });
+        // netsh exits 0 even when it changes nothing, so read the setting back.
+        const { stdout } = await execAdmin(
+          'powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-Command', '(Get-NetTCPSetting -SettingName Internet).AutoTuningLevelLocal'],
+          { timeout: 20000, windowsHide: true, elevate: false }
+        );
+        const level = stdout.trim().split(/\r?\n/).pop() || '';
+        if (level.toLowerCase() !== 'normal') {
+          return res.status(500).json({ success: false, messageKey: 'hostTcpNotApplied', messageParams: { level } });
+        }
         res.json({ success: true, messageKey: 'hostTcpWindowsDone' });
       } else if (isLinux) {
-        await execAsync('sysctl -w net.ipv4.tcp_fastopen=3 2>/dev/null || true');
+        await execAdmin('sysctl', ['-w', 'net.ipv4.tcp_fastopen=3'], { timeout: 10000 });
+        const { stdout } = await execAdmin('sysctl', ['-n', 'net.ipv4.tcp_fastopen'], { timeout: 10000 });
+        const level = stdout.trim();
+        if (level !== '3') {
+          return res.status(500).json({ success: false, messageKey: 'hostTcpNotApplied', messageParams: { level } });
+        }
         res.json({ success: true, messageKey: 'hostTcpLinuxDone' });
       } else {
-        res.json({ success: true, messageKey: 'hostTcpOtherDone' });
+        return res.status(400).json({ success: false, messageKey: 'hostPlatformUnsupported' });
       }
     } catch (err: any) {
       res
@@ -499,13 +627,14 @@ export async function createApp() {
   app.post('/api/system/drivers/scan', async (req, res) => {
     try {
       if (isWindows) {
-        await execAsync('pnputil /scan-devices');
+        await execAdmin('pnputil.exe', ['/scan-devices'], { timeout: 120000, windowsHide: true });
         res.json({ success: true, messageKey: 'hostScanPnpDone' });
       } else if (isLinux) {
-        await execAsync('udevadm trigger 2>/dev/null || true');
+        // No `|| true`: a missing udevadm must not report a scan that never ran.
+        await execAdmin('udevadm', ['trigger'], { timeout: 60000 });
         res.json({ success: true, messageKey: 'hostScanUdevDone' });
       } else {
-        res.json({ success: true, messageKey: 'hostScanOtherDone' });
+        return res.status(400).json({ success: false, messageKey: 'hostPlatformUnsupported' });
       }
     } catch (err: any) {
       res
@@ -664,36 +793,81 @@ export async function createApp() {
     };
 
     try {
-      // Registry entries
+      // Registry entries. Apply remembers what Windows had; undo puts it back.
       if (tweak.entries) {
         for (const entry of tweak.entries) {
           const regPath = entry.path;
           const regName = entry.name;
-          const regValue = isUndo ? ((entry as any).originalValue || entry.value) : entry.value;
-          const regType = normalizeRegistryType(entry.type);
+          const target = regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER');
+          const originalKey = `${tweak.id}\u0000${regPath}\u0000${regName}`;
+          const step: HostMessage = { key: 'hostRegistrySet', params: { name: regName } };
 
-          if (regValue === '<RemoveEntry>') {
-            // Remove the registry value
-            try {
-              await execAdmin('reg.exe', ['delete', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/f'], { timeout: 10000, windowsHide: true });
-              appliedKeys.push({ key: 'hostRegistryRemoved', params: { name: regName } });
-            } catch {
-              // A missing value already is the desired end state.
+          if (!isUndo) {
+            if (!registryOriginals.has(originalKey)) {
+              registryOriginals.set(originalKey, await readRegistryOriginal(regPath, regName));
             }
-          } else {
-            // Set the registry value
-            const regArgs = ['add', regPath.replace('HKLM:', 'HKEY_LOCAL_MACHINE').replace('HKCU:', 'HKEY_CURRENT_USER'), '/v', regName, '/t', regType, '/d', regValue, '/f'];
-            await attempt({ key: 'hostRegistrySet', params: { name: regName } }, () => execAdmin('reg.exe', regArgs, { timeout: 10000, windowsHide: true }));
+            await attempt(step, () =>
+              execAdmin(
+                'reg.exe',
+                ['add', target, '/v', regName, '/t', normalizeRegistryType(entry.type), '/d', entry.value, '/f'],
+                { timeout: 10000, windowsHide: true }
+              )
+            );
+            continue;
           }
+
+          const original = registryOriginals.get(originalKey);
+          if (!original) {
+            // Without the previous data, "undo" would write the applied value again.
+            failedKeys.push({ ...step, error: '', errorKey: 'hostTweakNoOriginal' });
+            continue;
+          }
+          if ('absent' in original) {
+            // The tweak created this value: undo removes it.
+            await attempt(step, () =>
+              execAdmin('reg.exe', ['delete', target, '/v', regName, '/f'], { timeout: 10000, windowsHide: true })
+            );
+            continue;
+          }
+          await attempt(step, () =>
+            execAdmin(
+              'reg.exe',
+              ['add', target, '/v', regName, '/t', REG_KIND_TO_TYPE[original.kind], '/d', original.value, '/f'],
+              { timeout: 10000, windowsHide: true }
+            )
+          );
         }
       }
 
-      // Services
+      // Services: the same rule, the previous start type is read before the change.
       if (tweak.services) {
         for (const svc of tweak.services) {
-          const startupType = isUndo ? ((svc as any).originalType || svc.startupType) : svc.startupType;
-          await attempt({ key: 'hostServiceStep', params: { name: svc.name } }, () =>
-            execAdmin('sc.exe', ['config', svc.name, `start=${startupType.toLowerCase()}`], { timeout: 10000, windowsHide: true })
+          const originalKey = `${tweak.id}\u0000${svc.name}`;
+          const step: HostMessage = { key: 'hostServiceStep', params: { name: svc.name } };
+
+          if (!isUndo) {
+            if (!serviceOriginals.has(originalKey)) {
+              serviceOriginals.set(originalKey, await readServiceStartType(svc.name));
+            }
+            await attempt(step, () =>
+              execAdmin('sc.exe', ['config', svc.name, `start=${svc.startupType.toLowerCase()}`], {
+                timeout: 10000,
+                windowsHide: true
+              })
+            );
+            continue;
+          }
+
+          const original = serviceOriginals.get(originalKey);
+          if (!original) {
+            failedKeys.push({ ...step, error: '', errorKey: 'hostTweakNoOriginal' });
+            continue;
+          }
+          await attempt(step, () =>
+            execAdmin('sc.exe', ['config', svc.name, `start=${original.toLowerCase()}`], {
+              timeout: 10000,
+              windowsHide: true
+            })
           );
         }
       }
@@ -892,21 +1066,12 @@ export async function createApp() {
       return res.json({ apps: [] });
     }
     try {
-      const psScript = `
-$ErrorActionPreference = 'SilentlyContinue'
-Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -notmatch 'Windows|Microsoft.Windows' } |
-  Select-Object Name, PackageFullName, Publisher, Version | ConvertTo-Json -Compress
-`;
-      const tmpFile = path.join(os.tmpdir(), `nexus-appx-${Date.now()}.ps1`);
-      fs.writeFileSync(tmpFile, psScript, 'utf8');
-      try {
-        const { stdout } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-        const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
-        const list = Array.isArray(parsed) ? parsed : [parsed];
-        res.json({ apps: list.filter(Boolean) });
-      } finally {
-        try { fs.unlinkSync(tmpFile); } catch {}
-      }
+      const { list, error } = await readHostList(
+        hostListScript(
+          "Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -notmatch 'Windows|Microsoft.Windows' } | Select-Object Name, PackageFullName, Publisher, Version"
+        )
+      );
+      res.json({ apps: list, ...(error ? { errorKey: listErrorKey(error) } : {}) });
     } catch (err) {
       res.status(500).json({ ...(await actionFailure(err)), apps: [] });
     }
@@ -937,15 +1102,37 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -not
       });
     }
     try {
-      const psScript = `Get-AppxPackage -Package "${packageFullName}" -AllUsers | Remove-AppxPackage -AllUsers -ErrorAction Stop; Write-Host "Removed"`;
-      const tmpFile = path.join(os.tmpdir(), `nexus-appxrm-${Date.now()}.ps1`);
-      fs.writeFileSync(tmpFile, psScript, 'utf8');
-      try {
-        await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-        res.json({ success: true, messageKey: 'hostAppxRemoved' });
-      } finally {
-        try { fs.unlinkSync(tmpFile); } catch {}
+      // A missing package used to print "Removed" from an empty pipeline. The
+      // script now names the outcome, and the route trusts only that.
+      const psScript = [
+        `$name = ${psQuote(packageFullName)}`,
+        '$pkg = Get-AppxPackage -Package $name -AllUsers',
+        "if (-not $pkg) { Write-Output 'NOTINSTALLED'; exit }",
+        '$pkg | Remove-AppxPackage -AllUsers -ErrorAction Stop',
+        "if (Get-AppxPackage -Package $name -AllUsers) { Write-Output 'STILL' } else { Write-Output 'REMOVED' }"
+      ].join('\r\n');
+      const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
+      const { stdout } = await execAdmin(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+        { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 }
+      );
+      const outcome = stdout.trim().split(/\r?\n/).pop() || '';
+      if (outcome === 'NOTINSTALLED') {
+        return res.status(404).json({
+          success: false,
+          messageKey: 'hostAppxNotInstalled',
+          messageParams: { name: packageFullName }
+        });
       }
+      if (outcome !== 'REMOVED') {
+        return res.status(500).json({
+          success: false,
+          messageKey: 'hostAppxStillInstalled',
+          messageParams: { name: packageFullName }
+        });
+      }
+      res.json({ success: true, messageKey: 'hostAppxRemoved' });
     } catch (err) {
       res.status(500).json({ success: false, ...(await actionFailure(err)) });
     }
@@ -957,20 +1144,10 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.Name -not
       return res.json({ features: [] });
     }
     try {
-      const psScript = `
-$ErrorActionPreference = 'SilentlyContinue'
-Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertTo-Json -Compress
-`;
-      const tmpFile = path.join(os.tmpdir(), `nexus-feat-${Date.now()}.ps1`);
-      fs.writeFileSync(tmpFile, psScript, 'utf8');
-      try {
-        const { stdout } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-        const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
-        const list = Array.isArray(parsed) ? parsed : [parsed];
-        res.json({ features: list.filter(Boolean) });
-      } finally {
-        try { fs.unlinkSync(tmpFile); } catch {}
-      }
+      const { list, error } = await readHostList(
+        hostListScript('Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State')
+      );
+      res.json({ features: list, ...(error ? { errorKey: listErrorKey(error) } : {}) });
     } catch (err) {
       res.status(500).json({ ...(await actionFailure(err)), features: [] });
     }
@@ -1002,19 +1179,35 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
     }
     try {
       const cmd = enable ? 'Enable-WindowsOptionalFeature' : 'Disable-WindowsOptionalFeature';
-      const psScript = `${cmd} -FeatureName "${featureName}" -Online -NoRestart -ErrorAction Stop | Out-Null; Write-Host "Done"`;
-      const tmpFile = path.join(os.tmpdir(), `nexus-feattoggle-${Date.now()}.ps1`);
-      fs.writeFileSync(tmpFile, psScript, 'utf8');
-      try {
-        await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 120000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-        res.json({
+      // The old reply echoed the requested state. Read it back instead.
+      const psScript = [
+        `${cmd} -FeatureName ${psQuote(featureName)} -Online -NoRestart -ErrorAction Stop | Out-Null`,
+        `$state = (Get-WindowsOptionalFeature -Online -FeatureName ${psQuote(featureName)} -ErrorAction Stop).State`,
+        'Write-Output ([string]$state)'
+      ].join('\r\n');
+      const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
+      const { stdout } = await execAdmin(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+        { timeout: 120000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 }
+      );
+      const state = stdout.trim().split(/\r?\n/).pop() || '';
+      const wanted = enable ? 'Enabled' : 'Disabled';
+      const pending = enable ? 'EnablePending' : 'DisablePending';
+      if (state === wanted || state === pending) {
+        return res.json({
           success: true,
-          messageKey: enable ? 'hostFeatureEnabled' : 'hostFeatureDisabled',
+          // Pending means Windows will finish only after a restart: do not
+          // claim the feature is already on or off.
+          messageKey: state === pending ? 'hostFeaturePendingRestart' : enable ? 'hostFeatureEnabled' : 'hostFeatureDisabled',
           messageParams: { name: featureName }
         });
-      } finally {
-        try { fs.unlinkSync(tmpFile); } catch {}
       }
+      return res.status(500).json({
+        success: false,
+        messageKey: 'hostFeatureStateUnchanged',
+        messageParams: { name: featureName, state }
+      });
     } catch (err) {
       res.status(500).json({ success: false, ...(await actionFailure(err)) });
     }
@@ -1151,22 +1344,12 @@ Get-WindowsOptionalFeature -Online | Select-Object FeatureName, State | ConvertT
       return res.json({ tasks: [] });
     }
     try {
-      const psScript = `
-$ErrorActionPreference = 'SilentlyContinue'
-$tasks = Get-ScheduledTask | Where-Object { $_.TaskName -match 'Telemetry|CEIP|SQM|CompatTel|ProgramDataUpdater|Consolidator' } |
-  Select-Object TaskName, TaskPath, State | ConvertTo-Json -Compress
-if (-not $tasks) { Write-Output '[]' } else { $tasks }
-`;
-      const tmpFile = path.join(os.tmpdir(), `nexus-tasks-${Date.now()}.ps1`);
-      fs.writeFileSync(tmpFile, psScript, 'utf8');
-      try {
-        const { stdout } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-        const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
-        const list = Array.isArray(parsed) ? parsed : [parsed];
-        res.json({ tasks: list.filter(Boolean) });
-      } finally {
-        try { fs.unlinkSync(tmpFile); } catch {}
-      }
+      const { list, error } = await readHostList(
+        hostListScript(
+          "Get-ScheduledTask | Where-Object { $_.TaskName -match 'Telemetry|CEIP|SQM|CompatTel|ProgramDataUpdater|Consolidator' } | Select-Object TaskName, TaskPath, State"
+        )
+      );
+      res.json({ tasks: list, ...(error ? { errorKey: listErrorKey(error) } : {}) });
     } catch (err) {
       res.status(500).json({ ...(await actionFailure(err)), tasks: [] });
     }
@@ -1220,20 +1403,10 @@ if (-not $tasks) { Write-Output '[]' } else { $tasks }
       return res.json({ services: [] });
     }
     try {
-      const psScript = `
-$ErrorActionPreference = 'SilentlyContinue'
-Get-Service | Select-Object Name, DisplayName, Status, StartType | ConvertTo-Json -Compress
-`;
-      const tmpFile = path.join(os.tmpdir(), `nexus-winsvc-${Date.now()}.ps1`);
-      fs.writeFileSync(tmpFile, psScript, 'utf8');
-      try {
-        const { stdout } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-        const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
-        const list = Array.isArray(parsed) ? parsed : [parsed];
-        res.json({ services: list.filter(Boolean) });
-      } finally {
-        try { fs.unlinkSync(tmpFile); } catch {}
-      }
+      const { list, error } = await readHostList(
+        hostListScript('Get-Service | Select-Object Name, DisplayName, Status, StartType')
+      );
+      res.json({ services: list, ...(error ? { errorKey: listErrorKey(error) } : {}) });
     } catch (err) {
       res.status(500).json({ ...(await actionFailure(err)), services: [] });
     }

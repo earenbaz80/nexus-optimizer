@@ -107,7 +107,7 @@ export const StartupOptimizer: React.FC = () => {
                   </div>
 
                   <div className="w-full min-w-0">
-                    <MarqueeText text={item.location} className="text-xs text-cyan-300 font-mono" />
+                    <MarqueeText text={item.location || t('measurementUnavailable')} className="text-xs text-cyan-300 font-mono" />
                   </div>
                 </div>
 
