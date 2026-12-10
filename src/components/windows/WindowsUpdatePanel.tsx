@@ -3,14 +3,13 @@ import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
-import { outcomeText } from '../../shared/hostMessages';
+import { replyText } from '../../shared/hostMessages';
 
 export const WindowsUpdatePanel: React.FC = () => {
   const { showToast, t } = useSystem();
-  const [pauseDays, setPauseDays] = useState(0);
   const [applying, setApplying] = useState(false);
 
-  const applyWuTweak = async (tweakId: string) => {
+  const applyTweak = async (tweakId: string, successKey: string, catchKey = 'winUpdateErrConnection') => {
     setApplying(true);
     try {
       const res = await apiFetch('/api/system/tweaks/apply', {
@@ -19,26 +18,9 @@ export const WindowsUpdatePanel: React.FC = () => {
         body: JSON.stringify({ tweakId, action: 'apply' }),
       });
       const data = await res.json();
-      showToast(outcomeText(data, t) ?? (data.success ? t('winUpdateApplied') : t('winUpdateError')), true);
+      showToast(replyText(data, t, successKey, 'winUpdateError'), true);
     } catch {
-      showToast(t('winUpdateErrConnection'));
-    } finally {
-      setApplying(false);
-    }
-  };
-
-  const pauseUpdates = async (days: number) => {
-    setApplying(true);
-    try {
-      const res = await apiFetch('/api/system/tweaks/apply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tweakId: 'wu-pause-updates', action: 'apply' }),
-      });
-      const data = await res.json();
-      showToast(outcomeText(data, t) ?? t('winUpdatePaused'), true);
-    } catch {
-      showToast(t('winUpdateErrPause'));
+      showToast(t(catchKey));
     } finally {
       setApplying(false);
     }
@@ -57,21 +39,21 @@ export const WindowsUpdatePanel: React.FC = () => {
         >
         <div className="space-y-2">
           <button
-            onClick={() => applyWuTweak('wu-disable-auto-update')}
+            onClick={() => applyTweak('wu-disable-auto-update', 'winUpdateApplied')}
             disabled={applying}
             className="w-full px-3 py-2 text-xs bg-rose-500/20 border border-rose-400/30 text-rose-300 hover:bg-rose-500/30 cursor-pointer disabled:opacity-50 text-left"
           >
             {t('winUpdateDisableAuto')}
           </button>
           <button
-            onClick={() => applyWuTweak('wu-disable-driver-updates')}
+            onClick={() => applyTweak('wu-disable-driver-updates', 'winUpdateApplied')}
             disabled={applying}
             className="w-full px-3 py-2 text-xs bg-rose-500/20 border border-rose-400/30 text-rose-300 hover:bg-rose-500/30 cursor-pointer disabled:opacity-50 text-left"
           >
             {t('winUpdateDisableDrivers')}
           </button>
           <button
-            onClick={() => pauseUpdates(35)}
+            onClick={() => applyTweak('wu-pause-updates', 'winUpdatePaused', 'winUpdateErrPause')}
             disabled={applying}
             className="w-full px-3 py-2 text-xs bg-amber-500/20 border border-amber-400/30 text-amber-300 hover:bg-amber-500/30 cursor-pointer disabled:opacity-50 text-left"
           >

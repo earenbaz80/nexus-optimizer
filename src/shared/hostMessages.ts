@@ -54,6 +54,25 @@ export function responseText(
 }
 
 /**
+ * Text for a single action reply: the host sentence when it sent one (a tweak
+ * reply may list its steps), else the key for a confirmed success or a
+ * failure. One function for every panel, so an error never shows the success
+ * text.
+ */
+export function replyText(
+  body: unknown,
+  translate: (key: string) => string,
+  successKey: string,
+  errorKey: string
+): string {
+  const success = (body as { success?: unknown } | null)?.success === true;
+  return (
+    outcomeText(body, translate) ??
+    responseText(body, translate, translate(success ? successKey : errorKey))
+  );
+}
+
+/**
  * Text of a tweak or preset run. The host sends the steps as keys or as data
  * (a tweak name); the sentence itself is built here, in the active language.
  */

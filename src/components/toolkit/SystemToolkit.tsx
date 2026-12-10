@@ -3,7 +3,7 @@ import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
-import { outcomeText } from '../../shared/hostMessages';
+import { replyText } from '../../shared/hostMessages';
 import { NativeScriptGenerator } from './NativeScriptGenerator';
 import { PowerBatteryModal } from '../power/PowerBatteryModal';
 import { PWAInstallButton } from '../common/PWAInstallButton';
@@ -45,8 +45,7 @@ export const SystemToolkit: React.FC = () => {
         body: JSON.stringify({ tweakId: 'gamebar-disable', action: 'apply' }),
       });
       const data = await res.json();
-      if (data.success) showToast(outcomeText(data, t) ?? t('tkGameTurboToast'), true);
-      else showToast(outcomeText(data, t) ?? t('tweaksErrApply'), true);
+      showToast(replyText(data, t, 'tkGameTurboToast', 'tweaksErrApply'), true);
     } catch {
       showToast(t('tweaksErrApply'));
     } finally {
