@@ -109,6 +109,66 @@ const MTU_CLAIM = /MTU.{0,40}(detect|encontr|found|erkannt|détect|rilevat|検�
 const JITTER_PROMISE =
   /(cero|zero|sin|without|ohne|sans|senza|sem|ゼロ)\s*[- ]?(jitter|gigue|ジッター)|(jitter|gigue|ジッター)\s*なし/i;
 
+/**
+ * Keyed claims: the feature behind these keys does less than the broad phrase
+ * suggests, so the key's text cannot say it. The registry scan reads App Paths,
+ * uninstall folders and Run entries only; the uninstaller deletes no leftovers;
+ * the driver quick link opens a read-only module; the scan measures no speed;
+ * and the browser, not the app, can shield a fingerprint.
+ */
+const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
+  {
+    key: /^(cat_registry_issues_desc|helpTopicRegistryContent0)$/,
+    label: 'registry depth',
+    pattern: /\bDLLs?\b|\bActiveX\b|\bCOM\b|extension|estensione|extensi|Erweiterung|Dateiendung|拡張子/i
+  },
+  {
+    key: /^(uninstaller_module_title|total_software_mgmt)$/,
+    label: 'leftover purge in title',
+    pattern: /residu|leftover|résidu|resíduo|残存|残留|\brest[eo]s?\b|purge|purgar/i
+  },
+  {
+    key: /^quick_launch_drivers$/,
+    label: 'driver updater',
+    pattern: /updat|actualiz|aktualis|mise à jour|aggiorn|atualiz|アップデータ|更新/i
+  },
+  {
+    key: /^scan_state_completed_heading$/,
+    label: 'peak performance',
+    pattern: /peak|máxim|maxim|höchst|最高/i
+  },
+  {
+    key: /^repair_recommendation$/,
+    label: 'speed promise',
+    pattern: /agiliz|aceler|accélér|acceler|beschleunig|velociz|高速化|速度向上/i
+  },
+  {
+    key: /^title_privacy_btn$/,
+    label: 'fingerprint shield',
+    pattern: /escudo|bouclier|scudo|schild|shield|シールド/i
+  },
+  {
+    // An unread swap is not 0 MB: the panel says "not available".
+    key: /^rtmSwapNone$/,
+    label: 'unread swap shown as zero',
+    pattern: /0\s*(MB|Mo)\b|direct ?ram|RAM directa|direkter RAM|直接 ?RAM/i
+  },
+  {
+    // The health score comes from the host lists: unfixed registry values,
+    // enabled startup entries and CPU temperature. Nothing measures disk
+    // fragmentation, so no text can name it as an input.
+    key: /^helpTopicSmartcareContent3$/,
+    label: 'invented health inputs',
+    pattern: /fragment|frammenta|断片化|defrag|recoverable free space|espacio libre recuperable|rückgewinnbar|récupérable|recuperabile|recuperável|回復可能/i
+  },
+  {
+    // The disk map stops at host partitions: no folder tree, no file types.
+    key: /^(treemapTitle|treemapDesc|scanStorage|scanningDisk)$/,
+    label: 'folder tree claim',
+    pattern: /WINDIRSTAT|treemap|\btree\b|árbol|arborescen|explor|esplorazione|exploração|carpetas|\bfolders?\b|Ordner|dossiers|cartelle|pastas|フォルダー|ディレクトリ|スキャン|\bscan|escane/i
+  }
+];
+
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */
 const LEFTOVER_WORD = /(restos?|leftover|leftovers|reste|restes|résidu|residu|sobras?|resíduos?|残存|残留)/i;
 const LEFTOVER_PATH = /AppData|ProgramData/i;
@@ -127,6 +187,7 @@ const NEGATIONS = [
   'sans ',
   'pas ',
   'nessun',
+  'non ',
   'senza',
   'não',
   'nem ',
@@ -230,6 +291,16 @@ describe('promesas en translations.ts', () => {
         );
         if (!isNegated(value, start, end - start)) {
           found.push(`${where}: leftover claim in AppData`);
+        }
+      }
+
+      // Broad claims tied to a key, unless the text denies them.
+      for (const claim of KEY_CLAIMS) {
+        if (!claim.key.test(key)) continue;
+        for (const match of value.matchAll(new RegExp(claim.pattern.source, 'gi'))) {
+          if (!isNegated(value, match.index ?? 0, match[0].length)) {
+            found.push(`${where}: ${claim.label}`);
+          }
         }
       }
     });
