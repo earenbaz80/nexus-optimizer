@@ -159,6 +159,8 @@ interface SystemContextType {
   scanCategories: ScanCategory[];
   /** Probes that failed in the last scan; empty when all answered. */
   scanFailedProbes: string[];
+  /** Steps the last cleanup failed, with the count that completed. */
+  optimizationOutcome: { applied: number; failed: string[] } | null;
   toggleScanCategory: (id: string) => void;
   startSystemScan: () => void;
   executeOptimization: () => void;
@@ -459,6 +461,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [currentScanningCategory, setCurrentScanningCategory] = useState<string>('');
   const [scanCategories, setScanCategories] = useState<ScanCategory[]>([]);
   const [scanFailedProbes, setScanFailedProbes] = useState<string[]>([]);
+  const [optimizationOutcome, setOptimizationOutcome] = useState<{ applied: number; failed: string[] } | null>(null);
   // The readings the categories were built from: a language change rebuilds
   // their texts instead of freezing the scan language.
   const scanReadingsRef = useRef<ScanReadings | null>(null);
@@ -1264,6 +1267,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
     setScanProgress(100);
     setCurrentScanningCategory('');
+    // The panel repeats the failed steps the toast names, until a new scan.
+    setOptimizationOutcome({ applied: summary.applied.length, failed: summary.failed });
 
     setTotalSpaceFreedMb((prev) => Number((prev + summary.freedMb).toFixed(1)));
     if (summary.applied.length > 0) {
@@ -1353,6 +1358,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setScanProgress(0);
     setCurrentScanningCategory('');
     setScanFailedProbes([]);
+    setOptimizationOutcome(null);
   };
 
   // Platform switcher: strictly Windows PC or Linux
@@ -1929,6 +1935,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         currentScanningCategory,
         scanCategories,
         scanFailedProbes,
+        optimizationOutcome,
         toggleScanCategory,
         startSystemScan,
         executeOptimization,

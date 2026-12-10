@@ -29,6 +29,7 @@ import { formatHealthCoverage, readHealthScore } from '../../shared/healthReadin
 import { formatMeasurement, isAvailable } from '../../shared/measurement';
 import { readTotalRam } from '../../shared/ramReading';
 import { readCpuIdentity } from '../../shared/cpuReading';
+import { incompleteRunMessage } from '../../shared/actions';
 
 export const SmartCareDashboard: React.FC = () => {
   const {
@@ -41,6 +42,7 @@ export const SmartCareDashboard: React.FC = () => {
     currentScanningCategory,
     scanCategories,
     scanFailedProbes,
+    optimizationOutcome,
     toggleScanCategory,
     startSystemScan,
     executeOptimization,
@@ -237,6 +239,21 @@ export const SmartCareDashboard: React.FC = () => {
                       )}
                     </span>
                   </div>
+
+                  {optimizationOutcome && optimizationOutcome.failed.length > 0 && (
+                    <span className="text-xs text-yellow-300 text-center">
+                      {incompleteRunMessage(
+                        t('runOptSubject'),
+                        optimizationOutcome.applied,
+                        optimizationOutcome.failed,
+                        {
+                          template: t('runIncompleteTemplate'),
+                          one: t('actionsOne'),
+                          many: t('actionsMany')
+                        }
+                      )}
+                    </span>
+                  )}
 
                   <DosProgressBar
                     value={healthValue}
