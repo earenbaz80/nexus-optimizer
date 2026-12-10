@@ -92,6 +92,9 @@ export interface PowerProfileInfo {
   expected: string;
 }
 
+/** The last run survives a reload, so the panel keeps its real time. */
+const LAST_OPTIMIZATION_KEY = 'nexus_last_optimization_at';
+
 interface SystemContextType {
   activeTab: NavigationTab;
   setActiveTab: (tab: NavigationTab) => void;
@@ -154,6 +157,8 @@ interface SystemContextType {
   scanProgress: number;
   currentScanningCategory: string;
   scanCategories: ScanCategory[];
+  /** Probes that failed in the last scan; empty when all answered. */
+  scanFailedProbes: string[];
   toggleScanCategory: (id: string) => void;
   startSystemScan: () => void;
   executeOptimization: () => void;
@@ -428,7 +433,14 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // The moment of the last run, not its text: the label is resolved per render,
   // so it follows the active language.
-  const [lastOptimizationAt, setLastOptimizationAt] = useState<number | null>(null);
+  const [lastOptimizationAt, setLastOptimizationAt] = useState<number | null>(() => {
+    try {
+      const saved = Number(localStorage.getItem(LAST_OPTIMIZATION_KEY));
+      return Number.isFinite(saved) && saved > 0 ? saved : null;
+    } catch {
+      return null;
+    }
+  });
   // The panel shows the real clock time of the run, not a phrase that reads the
   // same minutes or hours later.
   const lastOptimizationDate =
@@ -446,6 +458,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [scanProgress, setScanProgress] = useState<number>(0);
   const [currentScanningCategory, setCurrentScanningCategory] = useState<string>('');
   const [scanCategories, setScanCategories] = useState<ScanCategory[]>([]);
+  const [scanFailedProbes, setScanFailedProbes] = useState<string[]>([]);
   // The readings the categories were built from: a language change rebuilds
   // their texts instead of freezing the scan language.
   const scanReadingsRef = useRef<ScanReadings | null>(null);
@@ -1189,6 +1202,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const readings = { audit, host, report, pingMs: ping.latencyMs, unavailable: t('measurementUnavailable') };
     scanReadingsRef.current = readings;
     const summary = summarizeScan(readings, summaryTexts(t));
+    // The panel shows the same failed probes as the toast until a new scan.
+    setScanFailedProbes(summary.failed);
     const measured = buildScanCategories(readings, scanCategoryTexts(t));
 
     setScanCategories((prev) =>
@@ -1254,7 +1269,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (summary.applied.length > 0) {
       setTotalIssuesRepaired((prev) => prev + summary.applied.length);
     }
-    setLastOptimizationAt(Date.now());
+    const optimizedAt = Date.now();
+    setLastOptimizationAt(optimizedAt);
+    try {
+      localStorage.setItem(LAST_OPTIMIZATION_KEY, String(optimizedAt));
+    } catch {
+      // ignore
+    }
     setScanCategories((prev) =>
       prev.map((cat) =>
         summary.cleanedCategoryIds.includes(cat.id) ? { ...cat, status: 'clean', count: 0, sizeMb: 0 } : cat
@@ -1331,6 +1352,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setScanState('idle');
     setScanProgress(0);
     setCurrentScanningCategory('');
+    setScanFailedProbes([]);
   };
 
   // Platform switcher: strictly Windows PC or Linux
@@ -1906,6 +1928,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         scanProgress,
         currentScanningCategory,
         scanCategories,
+        scanFailedProbes,
         toggleScanCategory,
         startSystemScan,
         executeOptimization,

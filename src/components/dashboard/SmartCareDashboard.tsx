@@ -40,6 +40,7 @@ export const SmartCareDashboard: React.FC = () => {
     scanProgress,
     currentScanningCategory,
     scanCategories,
+    scanFailedProbes,
     toggleScanCategory,
     startSystemScan,
     executeOptimization,
@@ -278,6 +279,11 @@ export const SmartCareDashboard: React.FC = () => {
                 {scanState === 'fixing' && t('scan_state_fixing_heading')}
                 {scanState === 'completed' && t('scan_state_completed_heading')}
               </h2>
+              {scanState !== 'idle' && scanState !== 'scanning' && scanFailedProbes.length > 0 && (
+                <p className="text-xs text-yellow-300 mt-0.5">
+                  {t('toastDiagIncomplete').replace('{message}', scanFailedProbes.join(' '))}
+                </p>
+              )}
             </div>
 
             {/* Real Hardware Detected Strip */}
