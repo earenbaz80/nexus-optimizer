@@ -22,7 +22,11 @@ export const TweaksPanel: React.FC = () => {
   useEffect(() => {
     apiFetch('/api/system/tweaks')
       .then((r: Response) => r.json())
-      .then((data: { tweaks?: Tweak[] }) => setTweaks(data.tweaks || []))
+      .then((data: { tweaks?: Tweak[]; applied?: string[] }) => {
+        setTweaks(data.tweaks || []);
+        // The host keeps the applied set in its journal, so a restart shows it.
+        setApplied(new Set(Array.isArray(data.applied) ? data.applied : []));
+      })
       .catch(() => showToast(t('tweaksErrLoad')));
   }, []);
 

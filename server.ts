@@ -37,6 +37,7 @@ import {
   psQuote
 } from './src/shared/privileges.js';
 import { wrapPowerShellScript } from './src/shared/powerShellScript.js';
+import { defaultTweakStateFile, loadTweakState, saveTweakState } from './src/shared/tweakJournal.js';
 import {
   POWER_PROFILE_IDS,
   PROFILE_SCHEME_LABEL,
@@ -89,6 +90,44 @@ const REG_KIND_TO_TYPE: Record<string, string> = {
 /** Previous values captured per tweak, so undo restores what was there. */
 const registryOriginals = new Map<string, RegistryOriginal | null>();
 const serviceOriginals = new Map<string, string | null>();
+/** Tweaks that are applied on this machine, kept across restarts. */
+const appliedTweaks = new Set<string>();
+
+/** File that keeps the originals and the applied set when the app closes. */
+const tweakStateFile = defaultTweakStateFile();
+let tweakStateLoaded = false;
+
+/** Reads the journal once; a missing or damaged file leaves the maps empty. */
+function loadTweakStateOnce(): void {
+  if (tweakStateLoaded) return;
+  tweakStateLoaded = true;
+  const saved = loadTweakState(tweakStateFile);
+  for (const [key, value] of Object.entries(saved.registry)) {
+    registryOriginals.set(key, value as RegistryOriginal | null);
+  }
+  for (const [key, value] of Object.entries(saved.services)) serviceOriginals.set(key, value);
+  for (const id of saved.applied) appliedTweaks.add(id);
+}
+
+function persistTweakState(): void {
+  saveTweakState(tweakStateFile, {
+    registry: Object.fromEntries(registryOriginals),
+    services: Object.fromEntries(serviceOriginals),
+    applied: [...appliedTweaks]
+  });
+}
+
+/** Drops the saved originals of one tweak: its undo already ran. */
+function forgetTweakOriginals(tweakId: string): void {
+  const prefix = `${tweakId}\u0000`;
+  for (const key of [...registryOriginals.keys()]) {
+    if (key.startsWith(prefix)) registryOriginals.delete(key);
+  }
+  for (const key of [...serviceOriginals.keys()]) {
+    if (key.startsWith(prefix)) serviceOriginals.delete(key);
+  }
+  appliedTweaks.delete(tweakId);
+}
 
 /**
  * Key of one saved original. Both /tweaks/apply and /presets/apply build it
@@ -99,11 +138,15 @@ const originalKeyOf = (tweakId: string, ...parts: string[]) => [tweakId, ...part
 
 /** Captures the previous value once; a later apply of the same tweak keeps it. */
 async function rememberRegistryOriginal(key: string, regPath: string, name: string): Promise<void> {
-  if (!registryOriginals.has(key)) registryOriginals.set(key, await readRegistryOriginal(regPath, name));
+  if (registryOriginals.has(key)) return;
+  registryOriginals.set(key, await readRegistryOriginal(regPath, name));
+  persistTweakState();
 }
 
 async function rememberServiceOriginal(key: string, name: string): Promise<void> {
-  if (!serviceOriginals.has(key)) serviceOriginals.set(key, await readServiceStartType(name));
+  if (serviceOriginals.has(key)) return;
+  serviceOriginals.set(key, await readServiceStartType(name));
+  persistTweakState();
 }
 
 /** Reads one value through .NET: the answer does not depend on the OS language. */
@@ -270,6 +313,7 @@ async function actionFailure(err: unknown): Promise<{
 }
 
 export async function createApp() {
+  loadTweakStateOnce();
   const app = express();
   const isProd = process.env.NODE_ENV === 'production';
   const platform = os.platform(); // 'linux', 'win32', etc.
@@ -794,7 +838,9 @@ export async function createApp() {
 
   // Tweaks: list available tweaks
   app.get('/api/system/tweaks', (req, res) => {
-    res.json({ tweaks: TWEAKS });
+    // `applied` comes from the journal: the panel shows the real state after a
+    // restart instead of starting every tweak as not applied.
+    res.json({ tweaks: TWEAKS, applied: [...appliedTweaks] });
   });
 
   // Tweaks: apply or undo a tweak
@@ -936,6 +982,12 @@ export async function createApp() {
       }
 
       const success = failedKeys.length === 0 && appliedKeys.length > 0;
+      if (success) {
+        // A finished undo no longer needs its originals; an apply records itself.
+        if (isUndo) forgetTweakOriginals(tweak.id);
+        else appliedTweaks.add(tweak.id);
+      }
+      persistTweakState();
       res.json({
         success,
         messageKey: success ? (isUndo ? 'hostTweakUndone' : 'hostTweakApplied') : 'hostTweakFailed',
@@ -1374,10 +1426,12 @@ export async function createApp() {
           });
         }
       } else {
+        appliedTweaks.add(tweak.id);
         appliedKeys.push({ text: tweak.name });
       }
     }
 
+    persistTweakState();
     const success = failedKeys.length === 0 && appliedKeys.length > 0;
     res.json({
       success,
