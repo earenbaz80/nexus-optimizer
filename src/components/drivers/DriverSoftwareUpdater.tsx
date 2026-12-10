@@ -310,7 +310,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
                           <span className="text-slate-400">{t('drvSignatureLabel')}</span>
                           <div className="text-white">
                             {driver.signature === 'whql'
-                              ? `WHQL · ${driver.signerName ?? 'Microsoft Windows Hardware Compatibility Publisher'}`
+                              ? `WHQL · ${driver.signerName || t('drvSignatureNotVerified')}`
                               : driver.signature === 'vendor'
                                 ? t('drvSignedNoWhql').replace('{signer}', driver.signerName ?? t('drvSignerUnknown'))
                                 : driver.signature === 'unsigned'

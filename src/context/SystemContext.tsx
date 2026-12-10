@@ -1419,7 +1419,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       showToast(
         t('toastDriverWhql')
           .replace('{name}', driver.name)
-          .replace('{signer}', driver.signerName || 'Microsoft Windows Hardware Compatibility Publisher')
+          .replace('{signer}', driver.signerName || t('drvSignerUnknown'))
           .replace('{version}', driver.currentVersion)
       );
     } else if (driver.signature === 'vendor') {

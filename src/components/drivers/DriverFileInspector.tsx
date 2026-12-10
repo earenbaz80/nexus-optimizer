@@ -20,7 +20,8 @@ interface DriverAnalysisResult {
   lastModified: string;
   sha256: string;
   fileType: string;
-  architecture: string;
+  /** null when the file header did not give a known machine type. */
+  architecture: string | null;
   /** The .inf lists a catalog name. It says nothing about whether it is signed. */
   catalogDeclared: boolean;
   infDetails?: {
@@ -52,7 +53,7 @@ export const DriverFileInspector: React.FC = () => {
       const sha256 = await calculateSha256(buffer);
       const ext = file.name.split('.').pop()?.toLowerCase() || '';
 
-      let architecture = 'x64 (64-bit)';
+      let architecture: string | null = null;
       let catalogDeclared = false;
       let infDetails: DriverAnalysisResult['infDetails'] = undefined;
 
@@ -225,7 +226,7 @@ export const DriverFileInspector: React.FC = () => {
                   <span>{t('driverInspectorArchLabel')}</span>
                 </div>
                 <div className="text-white font-bold bg-[var(--panel-softest)] p-1 border border-cyan-950">
-                  {result.architecture}
+                  {result.architecture ?? t('measurementUnavailable')}
                 </div>
               </div>
             </div>

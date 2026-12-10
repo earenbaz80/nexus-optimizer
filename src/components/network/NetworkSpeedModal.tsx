@@ -47,65 +47,53 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animId: number;
-    let step = 0;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#000028';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const render = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#000028';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Grid lines (retro green phosphor oscilloscope)
-      ctx.strokeStyle = '#00aaaa20';
-      ctx.lineWidth = 1;
-      for (let x = 0; x < canvas.width; x += 25) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, canvas.height);
-        ctx.stroke();
-      }
-      for (let y = 0; y < canvas.height; y += 15) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(canvas.width, y);
-        ctx.stroke();
-      }
-
-      // Draw Center Axis
-      ctx.strokeStyle = '#00aaaa44';
+    // Grid lines (retro green phosphor oscilloscope)
+    ctx.strokeStyle = '#00aaaa20';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < canvas.width; x += 25) {
       ctx.beginPath();
-      ctx.moveTo(0, canvas.height / 2);
-      ctx.lineTo(canvas.width, canvas.height / 2);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
       ctx.stroke();
-
-      // Draw Ping & Jitter Trace
+    }
+    for (let y = 0; y < canvas.height; y += 15) {
       ctx.beginPath();
-      ctx.strokeStyle = '#00ffcc';
-      ctx.lineWidth = 2;
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    }
 
-      // Only measured samples: an empty history draws no trace.
-      const points = latencyHistory;
-      const sliceWidth = canvas.width / (points.length - 1 || 1);
+    // Draw Center Axis
+    ctx.strokeStyle = '#00aaaa44';
+    ctx.beginPath();
+    ctx.moveTo(0, canvas.height / 2);
+    ctx.lineTo(canvas.width, canvas.height / 2);
+    ctx.stroke();
 
-      if (points.length > 1) points.forEach((val, idx) => {
-        const x = idx * sliceWidth;
-        const baseline = (val / 120) * canvas.height;
-        const normalizedY = canvas.height - Math.max(8, Math.min(canvas.height - 8, baseline + Math.sin(step + idx) * 3));
-        if (idx === 0) {
-          ctx.moveTo(x, normalizedY);
-        } else {
-          ctx.lineTo(x, normalizedY);
-        }
-              });
-      if (points.length > 1) ctx.stroke();
+    // Draw Ping trace from the measured samples only: an empty history draws
+    // no trace, and nothing is added to the value.
+    ctx.beginPath();
+    ctx.strokeStyle = '#00ffcc';
+    ctx.lineWidth = 2;
 
-      // Sweep glow
-      step += 0.08;
-      animId = requestAnimationFrame(render);
-    };
+    const points = latencyHistory;
+    const sliceWidth = canvas.width / (points.length - 1 || 1);
 
-    render();
-    return () => cancelAnimationFrame(animId);
+    if (points.length > 1) points.forEach((val, idx) => {
+      const x = idx * sliceWidth;
+      const baseline = (val / 120) * canvas.height;
+      const normalizedY = canvas.height - Math.max(8, Math.min(canvas.height - 8, baseline));
+      if (idx === 0) {
+        ctx.moveTo(x, normalizedY);
+      } else {
+        ctx.lineTo(x, normalizedY);
+      }
+    });
+    if (points.length > 1) ctx.stroke();
   }, [isOpen, latencyHistory]);
 
   const runNetworkBenchmark = async () => {
@@ -114,6 +102,11 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
     setStage('pingIdle');
     if (soundBeepEnabled) soundEffects.scanTick();
     voiceSynthesizer.speak(t('netTestStartSpeech'));
+
+    // The bar counts the planned samples, so the percentage matches the work done.
+    const IDLE_SAMPLES = 6;
+    const LOAD_SAMPLES = 6;
+    const TOTAL_SAMPLES = IDLE_SAMPLES + LOAD_SAMPLES;
 
     const endpoints = [
       'https://www.cloudflare.com/cdn-cgi/trace',
@@ -126,7 +119,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
     let attempts = 0;
     let lostPackets = 0;
 
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 1; i <= IDLE_SAMPLES; i++) {
       const url = `${endpoints[i % endpoints.length]}?_t=${Date.now()}_${i}`;
       const start = performance.now();
       attempts += 1;
@@ -142,7 +135,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
         if (fallback.latencyMs !== null) idlePings.push(fallback.latencyMs);
       }
       setLatencyHistory([...idlePings]);
-      setProgress(i * 8);
+      setProgress(Math.round((i / TOTAL_SAMPLES) * 100));
       await new Promise(r => setTimeout(r, 120));
     }
 
@@ -162,7 +155,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
 
     const backgroundFetch = fetch('https://www.cloudflare.com/cdn-cgi/trace', { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
 
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 1; i <= LOAD_SAMPLES; i++) {
       const start = performance.now();
       attempts += 1;
       try {
@@ -175,7 +168,7 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
         if (fallback.latencyMs !== null) loadedPings.push(fallback.latencyMs);
       }
       setLatencyHistory([...idlePings, ...loadedPings]);
-      setProgress(50 + i * 8);
+      setProgress(Math.round(((IDLE_SAMPLES + i) / TOTAL_SAMPLES) * 100));
       await new Promise(r => setTimeout(r, 140));
     }
 

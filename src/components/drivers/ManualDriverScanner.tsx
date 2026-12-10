@@ -89,7 +89,7 @@ export const ManualDriverScanner: React.FC = () => {
             <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
               <span>{t('manualScanTitle')}</span>
               <span className="text-[10px] px-1.5 py-0.2 bg-cyan-900/80 text-cyan-200 border border-cyan-500 font-normal">
-                {driverPlatform === 'windows' ? 'Windows Win32/WHQL' : 'Android Mobile HAL'}
+                {driverPlatform === 'windows' ? 'Windows' : 'GNU/Linux'}
               </span>
             </h3>
             <p className="text-[11px] text-slate-300">
