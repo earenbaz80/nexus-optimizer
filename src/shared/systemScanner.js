@@ -321,7 +321,7 @@ $drvs | ConvertTo-Json -Depth 2 -Compress
                     name: devName,
                     deviceCategory: line.includes('VGA') ? 'Display' : line.includes('Network') ? 'Network' : 'System',
                     hardwareId: line.split(' ')[0] || '',
-                    currentVersion: `Kernel Module ${os.release()}`,
+                    currentVersion: '',
                     // lspci reports no install date and no package publisher.
                     releaseDate: '',
                     publisher: '',

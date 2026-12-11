@@ -167,6 +167,14 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /subsistemas?|subsystems?|DirectX|controladoras? de disco|disk controllers?|Festplattencontroller|contrôleurs? de disque|controller[^.]*disco|ディスク コントローラー|adaptadores? de red|network adapters?|Netzwerkadapter|adaptateurs? réseau|adattatori? di rete|adaptadores? de rede|ネットワーク アダプター/i
   },
   {
+    // The module lists signed drivers and installed software. It reads no
+    // runtime list and, on Linux, no kernel module list. The quick link names
+    // no hardware categories.
+    key: /^(drivers_module_title|drivers_subtab_software|drvSoftwareHeader|helpTopicDriversTitle|drvHeroDescLinux|quick_launch_drivers_desc)$/,
+    label: 'runtime, kernel module or hardware category claim in the driver labels',
+    pattern: /runtimes?|ランタイム|módulos? que el kernel|modules? the kernel|Module, die der Kernel|modules? que (le|o) noyau|moduli riportati dal kernel|módulos? que o kernel|カーネルが示す|GPU|Chipset|チップセット|Red, Audio|Network, Audio|Réseau, Audio|Rete, Audio|Rede, Áudio|ネットワーク、オーディオ/i
+  },
+  {
     key: /^scan_state_completed_heading$/,
     label: 'peak performance',
     pattern: /peak|máxim|maxim|höchst|最高/i
@@ -963,6 +971,12 @@ describe('etiquetas inventadas', () => {
     expect(source).toContain('unmeasuredSelectedCount');
     expect(source).toContain("t('scanFoundPartial')");
   });
+  it('el escáner de Linux no inventa una versión de módulo', () => {
+    const source = readFileSync(join(process.cwd(), 'src/shared/systemScanner.js'), 'utf8');
+
+    expect(source).not.toContain('Kernel Module');
+  });
+
   it('no hay literales prohibidos en la interfaz', () => {
     const found: string[] = [];
 
