@@ -12,13 +12,21 @@ const SETUP = 'Nexus.Optimizer.Setup.1.0.0.exe';
 const SUMS = 'SHA256SUMS.txt';
 const SHOT = '01-inicio.png';
 const HASH = 'a'.repeat(64);
+const SIZE = 1024;
 
-function tableRow(name: string): string {
-  return `| \`${name}\` | 1.000 bytes | \`${HASH}\` |`;
+function tableRow(name: string, hash = HASH, size = '1.024 bytes'): string {
+  return `| \`${name}\` | ${size} | \`${hash}\` |`;
 }
 
-/** A release with `rows` in its table and one asset per row, unless a name is left out. */
-function release(rows: string[], assets: string[] = rows) {
+/**
+ * A release with `rows` in its table and one asset per row, unless a name is
+ * left out. The files carry the size and digest the rows show.
+ */
+function release(
+  rows: string[],
+  assets: string[] = rows,
+  shown: { hash?: string; size?: string } = {}
+) {
   const body = [
     'Versión 1.0.0 de Nexus Optimizer para Windows 10 u 11, 64 bits.',
     '',
@@ -26,7 +34,7 @@ function release(rows: string[], assets: string[] = rows) {
     '',
     '| Archivo | Tamaño | SHA-256 |',
     '|---|---|---|',
-    ...rows.map(tableRow),
+    ...rows.map((name) => tableRow(name, shown.hash, shown.size)),
     '',
     '## Cambios',
     '',
@@ -45,7 +53,7 @@ function release(rows: string[], assets: string[] = rows) {
     tag_name: 'v1.0.0',
     name: 'v1.0.0',
     body,
-    assets: assets.map((name) => ({ name, size: 1024 }))
+    assets: assets.map((name) => ({ name, size: SIZE, digest: `sha256:${HASH}` }))
   };
 }
 
@@ -73,6 +81,18 @@ describe('control del cuerpo del release', () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('filas repetidas');
     expect(problems[0]).toContain(PORTABLE);
+  });
+
+  it('marca una fila con un hash viejo', () => {
+    const problems = compare(release([PORTABLE, SETUP, SUMS], undefined, { hash: 'b'.repeat(64) }), model);
+    expect(problems).toHaveLength(3);
+    for (const problem of problems) expect(problem).toContain('la fila dice');
+  });
+
+  it('marca una fila con un tamaño viejo', () => {
+    const problems = compare(release([PORTABLE, SETUP, SUMS], undefined, { size: '999 bytes' }), model);
+    expect(problems).toHaveLength(3);
+    for (const problem of problems) expect(problem).toContain('el archivo tiene 1024');
   });
 
   it('marca un release sin SHA256SUMS.txt', () => {

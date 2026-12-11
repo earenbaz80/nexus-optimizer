@@ -32,7 +32,7 @@ const SIZE = /^\d{1,3}(?:\.\d{3})* bytes(?: \([\d,]+ MiB\))?$/;
 const HASH = /^`[0-9a-f]{64}`$/;
 const SUMS = 'SHA256SUMS.txt';
 
-type Asset = { name: string; size: number };
+type Asset = { name: string; size: number; digest?: string | null };
 type Release = { tag_name: string; name: string; body: string; assets: Asset[] };
 
 function fail(message: string): never {
@@ -125,6 +125,12 @@ function generic(text: string, version: string): string {
     .replace(/[0-9a-f]{64}/g, 'HASH');
 }
 
+/** The size a row states, in bytes, or null when the text is not a size. */
+function bytesIn(text: string): number | null {
+  const match = text.match(/^([\d.]+) bytes/);
+  return match ? Number(match[1].replace(/\./g, '')) : null;
+}
+
 /**
  * Row order the workflow writes: installers first, then the checksum file,
  * then the rest. PowerShell compares names without case, so this does too.
@@ -155,12 +161,15 @@ function compare(release: Release, model: Release): string[] {
   }
   const rows = table.split('\n').filter((line) => line.startsWith('| `'));
   const listed: string[] = [];
+  const values: { name: string; bytes: number | null; hash: string }[] = [];
   for (const row of rows) {
     const cells = row.slice(1, -1).split('|').map((cell) => cell.trim());
     if (cells.length !== 3 || cells.some((cell) => cell === '')) problems.push(`fila con celda vacía: ${row}`);
-    listed.push(cells[0].replace(/`/g, ''));
+    const name = cells[0].replace(/`/g, '');
+    listed.push(name);
     if (cells[1] && !SIZE.test(cells[1])) problems.push(`tamaño con otro formato: ${cells[1]}`);
     if (cells[2] && !HASH.test(cells[2])) problems.push(`hash con otro formato: ${cells[2]}`);
+    values.push({ name, bytes: bytesIn(cells[1] ?? ''), hash: (cells[2] ?? '').replace(/`/g, '').toLowerCase() });
   }
   const assets = release.assets.map((asset) => asset.name);
   if (rows.length < 3) problems.push(`filas de tabla: ${rows.length}, faltan filas`);
@@ -171,6 +180,23 @@ function compare(release: Release, model: Release): string[] {
   if (repeated.length > 0) problems.push(`filas repetidas: ${repeated.join(', ')}`);
   const extra = listed.filter((name) => !assets.includes(name));
   if (extra.length > 0) problems.push(`filas que no son archivos del release: ${extra.join(', ')}`);
+
+  // A row that shows a size or a hash the file does not have is a stale body:
+  // the file was replaced and the notes still point at the old build.
+  const files = new Map(release.assets.map((asset) => [asset.name, asset]));
+  for (const value of values) {
+    const asset = files.get(value.name);
+    if (!asset) continue;
+    if (value.bytes !== null && value.bytes !== asset.size) {
+      problems.push(`tamaño de ${value.name}: la fila dice ${value.bytes} bytes, el archivo tiene ${asset.size}`);
+    }
+    const digest = (asset.digest ?? '').replace(/^sha256:/, '').toLowerCase();
+    if (digest === '') {
+      problems.push(`hash de ${value.name}: el archivo no publica digest, no hay con qué comparar`);
+    } else if (value.hash !== '' && value.hash !== digest) {
+      problems.push(`hash de ${value.name}: la fila dice ${value.hash}, el archivo tiene ${digest}`);
+    }
+  }
 
   // The workflow writes the installers first, then the checksum file, then any
   // other file, so the downloads come first for the reader. Both sides follow
