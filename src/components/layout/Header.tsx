@@ -376,7 +376,9 @@ export const Header: React.FC<HeaderProps> = () => {
               )}`}
             >
               <Activity className={`w-3.5 h-3.5 shrink-0 ${isAvailable(healthReading) && healthReading.value.score > 80 ? 'text-emerald-300' : 'text-yellow-300'}`} />
-              <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">{t('healthLevel')}:</span>
+              {/* Etiqueta corta como CPU: y RAM:. El nombre completo es largo y se
+                  cortaba en la fila del encabezado, así que queda en el tooltip. */}
+              <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">{t('health_badge_label')}:</span>
               <span className="tabular-nums font-bold font-orbitron text-emerald-300">
                 {formatMeasurement(healthReading, (health) => `${health.score}%`, t('measurementUnavailable'))}
               </span>
