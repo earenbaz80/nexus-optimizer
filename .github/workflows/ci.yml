@@ -54,3 +54,30 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  releases:
+    name: Release bodies
+    # The check reads the published releases, which no run of the tests reads,
+    # so a body edited by hand shows up here before the next release.
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+      # Read access to the releases is all it needs.
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Release bodies
+        run: npm run check:releases
