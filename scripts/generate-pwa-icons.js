@@ -29,6 +29,5 @@ function createMinimalPNG(width, height) {
 fs.writeFileSync(path.join(publicDir, 'apple-touch-icon.png'), createMinimalPNG(180, 180));
 fs.writeFileSync(path.join(publicDir, 'pwa-192x192.png'), createMinimalPNG(192, 192));
 fs.writeFileSync(path.join(publicDir, 'pwa-512x512.png'), createMinimalPNG(512, 512));
-fs.writeFileSync(path.join(publicDir, 'pwa-maskable-512x512.png'), createMinimalPNG(512, 512));
 
-console.log('PWA icons generated successfully in public/');
+console.log('Icons generated successfully in public/');

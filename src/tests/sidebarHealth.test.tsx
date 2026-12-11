@@ -44,10 +44,6 @@ vi.mock('../context/SystemContext', () => ({
   useSystem: () => systemMock
 }));
 
-vi.mock('../components/common/PWAInstallButton', () => ({
-  PWAInstallButton: () => null
-}));
-
 describe('salud en el sidebar', () => {
   it('no muestra el 85% por defecto cuando no hay lecturas del host', () => {
     systemMock.hostInfo = null;

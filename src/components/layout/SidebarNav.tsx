@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { NavigationTab } from '../../types/system';
 import { DosProgressBar } from '../common/DosProgressBar';
-import { PWAInstallButton } from '../common/PWAInstallButton';
 import { formatHealthCoverage, readHealthScore } from '../../shared/healthReading';
 import { formatMeasurement, isAvailable } from '../../shared/measurement';
 import {
@@ -291,13 +290,6 @@ export const SidebarNav: React.FC = () => {
             {/* Quick actions (F9 scan / F10 turbo) stay outside the groups */}
             {quickActions.map(renderNavItem)}
           </div>
-
-          {/* Desktop PWA App Shortcut */}
-          {!isSidebarCollapsed && (
-            <div className="sidebar-btn-lift my-1.5 w-full">
-              <PWAInstallButton variant="sidebar" />
-            </div>
-          )}
         </div>
 
         {/* Desktop Health Score Box */}

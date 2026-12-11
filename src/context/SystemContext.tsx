@@ -984,7 +984,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             ramPct = typeof host.memPercentage === 'number' ? host.memPercentage : prev.ramPercentage;
             ramUsed = Number((host.usedMemMb / 1024).toFixed(1));
           } else {
-            // Client browser / PWA fallback
+            // Client browser fallback
             let heapPct = prev.ramPercentage;
             let heapUsedGb = prev.ramUsedGb;
 

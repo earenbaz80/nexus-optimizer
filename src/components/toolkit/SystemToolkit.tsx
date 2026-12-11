@@ -7,7 +7,6 @@ import { replyText } from '../../shared/hostMessages';
 import { formatFreedAmount } from '../../shared/measurement';
 import { NativeScriptGenerator } from './NativeScriptGenerator';
 import { PowerBatteryModal } from '../power/PowerBatteryModal';
-import { PWAInstallButton } from '../common/PWAInstallButton';
 import { 
   Wrench, 
   Wifi, 
@@ -166,9 +165,6 @@ export const SystemToolkit: React.FC = () => {
           </LiquidGlassCard>
         </div>
       </CollapsibleSection>
-
-      {/* Progressive Web App (PWA) Offline & Android Installation Card */}
-      <PWAInstallButton variant="card" />
 
       {/* OS Native Script Generator (.ps1, .bat, .sh) */}
       <NativeScriptGenerator />

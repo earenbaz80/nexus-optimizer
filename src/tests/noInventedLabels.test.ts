@@ -46,7 +46,6 @@ const KNOWN_HARDCODED = [
   'RAM',
   'RAM:',
   'RAM MB',
-  'PWA',
   'WHQL',
   'winget',
   'Linux Bash',
@@ -92,10 +91,6 @@ const NATIVE_PROMISES = [
   'desempenho nativo',
   'ネイティブのパフォーマンス'
 ];
-
-/** Copy for the install button. The app loads without a network, but its data needs the host. */
-const PWA_OFFLINE =
-  /(offline|sin conexión|hors ligne|オフライン|sem conexão|senza connessione|keine Verbindung)/i;
 
 /** The optimize step purges caches; it applies no patches. */
 const PATCH_CLAIM = /\b(parche|parches|patch|patches|correctif|correctifs)\b|パッチ/gi;
@@ -898,11 +893,6 @@ describe('promesas en translations.ts', () => {
       }
       for (const phrase of NATIVE_PROMISES) {
         if (value.toLowerCase().includes(phrase)) found.push(`${where}: ${phrase}`);
-      }
-
-      // The install button must not promise offline use.
-      if (key.startsWith('pwa') && PWA_OFFLINE.test(value)) {
-        found.push(`${where}: offline promise`);
       }
 
       // "Aplicando parches" and similar, unless the text says it does not.
