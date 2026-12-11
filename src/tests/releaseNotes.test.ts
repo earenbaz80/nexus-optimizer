@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { compare } from '../../scripts/check-release-bodies';
 
 /**
  * Runs the real "Write release notes" step from the release workflow against a
@@ -234,6 +235,21 @@ describe.skipIf(process.platform !== 'win32')('notas del release', () => {
     expect(body).toContain('get-filehash -Algorithm SHA256 -LiteralPath "Nexus.Optimizer.Setup.1.2.3.exe"');
     expect(body).toContain('sha256sum -c SHA256SUMS.txt');
     expect(body).toContain('## Requisitos');
+  }, 30_000);
+
+  it('escribe un cuerpo que el control de los cuerpos acepta', () => {
+    const version = '5.0.0';
+    const { repo, upload, sums } = fixture(version, ['Agrega el filtro de commits'], ['01-inicio.png']);
+
+    const body = runNotes(repo, `v${version}`);
+    const sumsPath = path.join(upload, 'SHA256SUMS.txt');
+    const assets = [
+      ...sums.map((file) => ({ name: file.name, size: file.size, digest: `sha256:${file.hash}` })),
+      { name: 'SHA256SUMS.txt', size: fs.statSync(sumsPath).size, digest: `sha256:${sha256(sumsPath)}` }
+    ];
+    const release = { tag_name: `v${version}`, name: `v${version}`, body, assets };
+
+    expect(compare(release, release)).toEqual({ problems: [], notes: [] });
   }, 30_000);
 
   it('ordena las filas como el control: los .exe, los checksums y el resto', () => {

@@ -1,7 +1,8 @@
 /**
  * Checks the published release bodies against the shape the Release workflow
- * writes today: four sections in order, a table with one filled row per asset,
- * and no line that the version filter would drop.
+ * writes today: four sections in order, a table with one filled row per asset
+ * and the size and hash that file has, and no line that the version filter
+ * would drop.
  *
  * It runs as its own command (`npm run check:releases`) instead of a vitest
  * test: it reads published releases from GitHub, so it needs the network and a
@@ -19,7 +20,9 @@
  *   2. A token in GH_TOKEN or GITHUB_TOKEN.
  * Without either, it stops and says so.
  *
- * Exit code 1 when a release differs. The output names each problem.
+ * Exit code 1 when a release differs. The output names each problem. A note
+ * names something the check could not look at, such as a file that publishes no
+ * digest, and does not fail the run.
  */
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -28,12 +31,17 @@ const HEADINGS = ['Archivos adjuntos', 'Cambios', 'Cómo verificar los checksums
 // The workflow drops commit subjects that start with this text. In a body a
 // subject shows up as a bullet, so both forms count.
 const FILTER = /^(?:[-*]\s+)?Sube la versi[oó]n a /;
-const SIZE = /^\d{1,3}(?:\.\d{3})* bytes(?: \([\d,]+ MiB\))?$/;
+const SIZE = /^\d{1,3}(?:\.\d{3})* bytes(?: \(\d{1,3}(?:\.\d{3})*,\d MiB\))?$/;
 const HASH = /^`[0-9a-f]{64}`$/;
 const SUMS = 'SHA256SUMS.txt';
+const MIB = 1024 * 1024;
+// The two installers plus the checksum file: fewer rows means a gap.
+const LEAST_ROWS = 3;
 
 type Asset = { name: string; size: number; digest?: string | null };
 type Release = { tag_name: string; name: string; body: string; assets: Asset[] };
+type Row = { name: string; size: string; hash: string };
+type Result = { problems: string[]; notes: string[] };
 
 function fail(message: string): never {
   console.error(`[check:releases] ${message}`);
@@ -125,10 +133,17 @@ function generic(text: string, version: string): string {
     .replace(/[0-9a-f]{64}/g, 'HASH');
 }
 
-/** The size a row states, in bytes, or null when the text is not a size. */
-function bytesIn(text: string): number | null {
-  const match = text.match(/^([\d.]+) bytes/);
-  return match ? Number(match[1].replace(/\./g, '')) : null;
+/**
+ * The size text the workflow writes for a file of `bytes` bytes: bytes alone
+ * under 1 MB, with the MiB in brackets from there up.
+ */
+function sizeText(bytes: number): string {
+  // Group every three digits, as PowerShell's {0:N0} does: toLocaleString
+  // leaves 1024 as "1024", and the workflow writes "1.024".
+  const whole = String(bytes).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  if (bytes < MIB) return `${whole} bytes`;
+  const mib = (bytes / MIB).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${whole} bytes (${mib} MiB)`;
 }
 
 /**
@@ -142,10 +157,11 @@ function rowRank(name: string): number {
   return 2;
 }
 
-function compare(release: Release, model: Release): string[] {
+function compare(release: Release, model: Release): Result {
   const version = release.tag_name.replace(/^v/, '');
   const { intro, map } = sections(release.body);
   const problems: string[] = [];
+  const notes: string[] = [];
 
   const expectedIntro = `Versión ${version} de Nexus Optimizer para Windows 10 u 11, 64 bits.`;
   if (intro !== expectedIntro) problems.push(`primera línea: ${JSON.stringify(intro)}`);
@@ -160,19 +176,27 @@ function compare(release: Release, model: Release): string[] {
     problems.push(`encabezado de tabla: ${JSON.stringify(table.split('\n')[0] ?? '')}`);
   }
   const rows = table.split('\n').filter((line) => line.startsWith('| `'));
-  const listed: string[] = [];
-  const values: { name: string; bytes: number | null; hash: string }[] = [];
+  const entries: Row[] = [];
   for (const row of rows) {
     const cells = row.slice(1, -1).split('|').map((cell) => cell.trim());
-    if (cells.length !== 3 || cells.some((cell) => cell === '')) problems.push(`fila con celda vacía: ${row}`);
-    const name = cells[0].replace(/`/g, '');
-    listed.push(name);
+    // A name with a pipe in it breaks the row apart. Report that row once and
+    // move on, so one bad line does not fill the output with its pieces.
+    if (cells.length !== 3) {
+      problems.push(`fila con ${cells.length} columnas: ${row}`);
+      continue;
+    }
+    if (cells.some((cell) => cell === '')) problems.push(`fila con celda vacía: ${row}`);
     if (cells[1] && !SIZE.test(cells[1])) problems.push(`tamaño con otro formato: ${cells[1]}`);
     if (cells[2] && !HASH.test(cells[2])) problems.push(`hash con otro formato: ${cells[2]}`);
-    values.push({ name, bytes: bytesIn(cells[1] ?? ''), hash: (cells[2] ?? '').replace(/`/g, '').toLowerCase() });
+    entries.push({
+      name: cells[0].replace(/`/g, ''),
+      size: cells[1],
+      hash: cells[2].replace(/`/g, '').toLowerCase()
+    });
   }
+  const listed = entries.map((entry) => entry.name);
   const assets = release.assets.map((asset) => asset.name);
-  if (rows.length < 3) problems.push(`filas de tabla: ${rows.length}, faltan filas`);
+  if (entries.length < LEAST_ROWS) problems.push(`filas de tabla: ${entries.length}, faltan filas`);
   if (!assets.includes(SUMS)) problems.push(`el release no tiene ${SUMS}`);
   const missing = assets.filter((name) => !listed.includes(name));
   if (missing.length > 0) problems.push(`archivos sin fila: ${missing.join(', ')}`);
@@ -180,23 +204,6 @@ function compare(release: Release, model: Release): string[] {
   if (repeated.length > 0) problems.push(`filas repetidas: ${repeated.join(', ')}`);
   const extra = listed.filter((name) => !assets.includes(name));
   if (extra.length > 0) problems.push(`filas que no son archivos del release: ${extra.join(', ')}`);
-
-  // A row that shows a size or a hash the file does not have is a stale body:
-  // the file was replaced and the notes still point at the old build.
-  const files = new Map(release.assets.map((asset) => [asset.name, asset]));
-  for (const value of values) {
-    const asset = files.get(value.name);
-    if (!asset) continue;
-    if (value.bytes !== null && value.bytes !== asset.size) {
-      problems.push(`tamaño de ${value.name}: la fila dice ${value.bytes} bytes, el archivo tiene ${asset.size}`);
-    }
-    const digest = (asset.digest ?? '').replace(/^sha256:/, '').toLowerCase();
-    if (digest === '') {
-      problems.push(`hash de ${value.name}: el archivo no publica digest, no hay con qué comparar`);
-    } else if (value.hash !== '' && value.hash !== digest) {
-      problems.push(`hash de ${value.name}: la fila dice ${value.hash}, el archivo tiene ${digest}`);
-    }
-  }
 
   // The workflow writes the installers first, then the checksum file, then any
   // other file, so the downloads come first for the reader. Both sides follow
@@ -206,6 +213,26 @@ function compare(release: Release, model: Release): string[] {
     problems.push(
       `orden de las filas: ${listed.join(', ')} | se espera los .exe, después ${SUMS}, después el resto`
     );
+  }
+
+  // A row that shows a size or a hash the file does not have is a stale body:
+  // the file was replaced and the notes still point at the old build.
+  const files = new Map(release.assets.map((asset) => [asset.name, asset]));
+  for (const entry of entries) {
+    const asset = files.get(entry.name);
+    if (!asset) continue;
+    const expectedSize = sizeText(asset.size);
+    if (entry.size !== expectedSize) {
+      problems.push(`tamaño de ${entry.name}: la fila dice ${entry.size || 'nada'}, el archivo tiene ${expectedSize}`);
+    }
+    const digest = (asset.digest ?? '').replace(/^sha256:/, '').toLowerCase();
+    if (digest === '') {
+      // An asset uploaded before GitHub computed digests: the body is not at
+      // fault, so this is a note and not a problem.
+      notes.push(`${entry.name} no publica digest: el hash de la fila no se pudo comparar`);
+    } else if (entry.hash !== '' && entry.hash !== digest) {
+      problems.push(`hash de ${entry.name}: la fila dice ${entry.hash}, el archivo tiene ${digest}`);
+    }
   }
 
   const dropped = release.body.split('\n').filter((line) => FILTER.test(line));
@@ -234,7 +261,7 @@ function compare(release: Release, model: Release): string[] {
     }
   }
 
-  return problems;
+  return { problems, notes };
 }
 
 function byVersion(a: Release, b: Release): number {
@@ -265,14 +292,16 @@ async function main(): Promise<void> {
 
   let failed = 0;
   for (const release of targets) {
-    const problems = compare(release, model);
+    const { problems, notes } = compare(release, model);
     if (problems.length === 0) {
       console.log(`[check:releases] ${release.tag_name}: ok`);
+      for (const note of notes) console.log(`    - nota: ${note}`);
       continue;
     }
     failed += 1;
     console.log(`[check:releases] ${release.tag_name}: ${problems.length} problema(s)`);
     for (const problem of problems) console.log(`    - ${problem}`);
+    for (const note of notes) console.log(`    - nota: ${note}`);
   }
 
   if (failed > 0) {
@@ -284,7 +313,7 @@ async function main(): Promise<void> {
 
 // The comparison is exported so a test can feed it a broken body without
 // touching a published release.
-export { compare };
+export { compare, sizeText };
 
 const entry = process.argv[1] ? pathToFileURL(process.argv[1]).href : '';
 if (import.meta.url === entry) main().catch((error: unknown) => fail((error as Error).message));
