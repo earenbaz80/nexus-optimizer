@@ -319,7 +319,7 @@ describe('generateBenchmarkReport', () => {
       report: null
     });
 
-    expect(lineWith(text, '* CPU Núcleos Físicos')).toContain('no disponible');
+    expect(lineWith(text, '* Procesadores lógicos')).toContain('no disponible');
     expect(lineWith(text, '* Arquitectura CPU')).toContain('no disponible');
     expect(lineWith(text, '* GPU Modelo / Shaders')).toContain('no disponible');
     expect(lineWith(text, '* Versión WebGL')).toContain('no disponible');

@@ -604,10 +604,10 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   {
     // The CPU stage times a JavaScript loop, the RAM stage copies a buffer
     // and the total adds those results; none of them measures IPC, RAM module
-    // speed or the hardware as a whole.
-    key: /^(hwBenchStageCpu|hwBenchCpuLabel|hwBenchRamLabel|hwBenchGlobalScore)$/,
-    label: 'IPC, RAM speed or global hardware score claim',
-    pattern: /\bIPC\b|instructions per cycle|velocidad (de la )?(memoria|ram)|ram speed|ram-geschwindigkeit|vitesse (de la )?m[ée]moire|velocità della memoria|velocidade da memória|メモリ速度|puntuación global|global (hardware )?score|globale hardware|score global|punteggio globale/i
+    // speed, physical cores or the hardware as a whole.
+    key: /^(hwBenchStageCpu|hwBenchCpuLabel|hwBenchRamLabel|hwBenchGlobalScore|rptBmScore|rptBmCpu|rptBmRamSpeed|rptBmCores)$/,
+    label: 'IPC, RAM speed, physical cores or global hardware score claim',
+    pattern: /\bIPC\b|\bFLOPS?\b|instructions per cycle|velocidad (de la )?(memoria|ram)|ram speed|ram-geschwindigkeit|vitesse (de la )?m[ée]moire|velocità della memoria|velocidade da memória|メモリ速度|puntuación global|global (hardware )?score|globale hardware|score global|punteggio globale|nexus\s*score|multi-?core|multinúcleo|multinucleo|multi-cœur|マルチコア|núcleos? físicos?|physical (cpu )?cores?|physische[rn]? (cpu-)?kerne|cœurs? physiques?|core fisici|núcleos físicos|物理コア/i
   },
 ];
 
