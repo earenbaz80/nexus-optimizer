@@ -37,6 +37,8 @@ A tag publishes a release. The Release workflow, on `windows-latest`, builds the
 
 The release gets three files: `Nexus.Optimizer.1.0.7.exe` (portable), `Nexus.Optimizer.Setup.1.0.7.exe` (installer) and `SHA256SUMS.txt`. The workflow writes the release notes: a table with each file, its size and its SHA-256, the commits since the previous tag, and the steps to check the downloads. Names use dots, not spaces, so the table, the checksum lines and the downloaded files say the same thing.
 
+The list copies each commit subject as written, with two rules. The commit that only raises the version is left out. A subject written in English shows in Spanish when `.github/release-notes-es.json` has its line, a JSON object of subject to Spanish text; anything not in that table stays in the language it was written, so a missing line is visible instead of passing as a translation. Add one entry per English subject, for example `"Add MIT License to the project": "Agrega la licencia MIT al proyecto"`.
+
 To check a download, put `SHA256SUMS.txt` next to the `.exe` you got and run one of these:
 
 ```powershell
@@ -48,6 +50,28 @@ sha256sum -c SHA256SUMS.txt
 ```
 
 The value must equal the line with the same file name. `SHA256SUMS.txt` uses LF line endings, so `sha256sum -c` works on Linux and macOS without changing anything.
+
+### An old release with no table or no checksums
+
+Releases made before the workflow wrote the notes have only the changelog link, and some have no `SHA256SUMS.txt`. Fix them with the data GitHub already has, not with a copy made on your machine. These commands need the GitHub CLI installed and logged in once with `gh auth login`; without a token they stop with `authentication required`.
+
+1. Read the size and hash of each file from the release:
+   ```bash
+   gh release view v1.0.4 --json body,assets \
+     -q '.assets[] | "\(.name) \(.size) \(.digest)"'
+   ```
+   It prints one line per asset, for example `Nexus.Optimizer.1.0.4.exe 131721425 sha256:37b04b00…`. The `digest` is the SHA-256 GitHub computed when it received the upload, so it describes the bytes a user downloads. Keep the part after `sha256:`: the checksum file carries the bare hash.
+2. Write the body with the same four sections as the current releases: `Archivos adjuntos`, `Cambios`, `Cómo verificar los checksums`, `Requisitos`. The table needs three filled cells on every row: name, size, hash. Set it with:
+   ```bash
+   gh release edit v1.0.4 --notes-file notes.md
+   ```
+   The tag position is the release to edit. Without `--title` the current title stays.
+3. If the release has no `SHA256SUMS.txt`, write one line per published file (`<hash>  <name>`, two spaces, the bare hash, the name exactly as it appears in the release) with LF endings, and upload it:
+   ```bash
+   gh release upload v1.0.4 SHA256SUMS.txt --clobber
+   ```
+   `--clobber` deletes the old asset before it uploads the new one, so keep a copy of the file until the command ends with 0. Without the flag, an asset with the same name stops the upload.
+4. Check the result from the release itself: download the files to an empty folder, run `sha256sum -c SHA256SUMS.txt`, and read the body back with `gh release view v1.0.4 --json body`. The public download URL can serve an older copy for a while; the asset the API returns is the current one.
 
 ## Focus ring check
 

@@ -134,13 +134,30 @@ jobs:
             if ($empty.Count -gt 0) { throw "La fila tiene una celda vacia: $row" }
           }
 
+          # English subjects go through this table, so the notes stay in
+          # Spanish. A subject that is not listed stays as it was written: a
+          # missing line shows up instead of passing as a translation.
+          $subjectEs = @{}
+          if (Test-Path '.github/release-notes-es.json') {
+            $table = Get-Content '.github/release-notes-es.json' -Raw | ConvertFrom-Json
+            foreach ($entry in $table.PSObject.Properties) { $subjectEs[$entry.Name] = $entry.Value }
+          }
+
           # Commits since the tag before this one, taken from the history the
           # checkout fetched.
           $previous = git describe --tags --abbrev=0 "$tag^" 2>$null
           if ($LASTEXITCODE -eq 0 -and $previous) {
-            $changes = @(('Cambios desde ' + $previous + ':')) + @('') + @(
-              git log --no-merges --pretty=format:'- %s' "$previous..$tag"
+            # The commit that only raises the version says nothing about the
+            # release, so it stays out of the list.
+            $commits = @(
+              git log --no-merges --pretty=format:'%s' "$previous..$tag" |
+                Where-Object { $_ -notmatch '^Sube la versi[oó]n a ' } |
+                ForEach-Object {
+                  if ($subjectEs.ContainsKey($_)) { '- ' + $subjectEs[$_] } else { '- ' + $_ }
+                }
             )
+            if ($commits.Count -eq 0) { $commits = @('- Solo el cambio de versión.') }
+            $changes = @(('Cambios desde ' + $previous + ':')) + @('') + $commits
           } else {
             $changes = @('- Primera versión publicada.')
           }
