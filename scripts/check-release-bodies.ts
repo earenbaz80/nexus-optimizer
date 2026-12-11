@@ -133,17 +133,24 @@ function generic(text: string, version: string): string {
     .replace(/[0-9a-f]{64}/g, 'HASH');
 }
 
+/** Puts the thousand dots in a number text: "1500,0" becomes "1.500,0". */
+function withDots(value: string): string {
+  const [whole, fraction] = value.split(',');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return fraction === undefined ? grouped : `${grouped},${fraction}`;
+}
+
 /**
  * The size text the workflow writes for a file of `bytes` bytes: bytes alone
- * under 1 MB, with the MiB in brackets from there up.
+ * under 1 MB, with the MiB in brackets from there up. PowerShell's {0:N0} and
+ * {0:N1} put a dot every three digits, and toLocaleString does not: it leaves
+ * 1024 as "1024" and 1500,0 as "1500,0".
  */
 function sizeText(bytes: number): string {
-  // Group every three digits, as PowerShell's {0:N0} does: toLocaleString
-  // leaves 1024 as "1024", and the workflow writes "1.024".
-  const whole = String(bytes).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const whole = withDots(String(bytes));
   if (bytes < MIB) return `${whole} bytes`;
   const mib = (bytes / MIB).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return `${whole} bytes (${mib} MiB)`;
+  return `${whole} bytes (${withDots(mib)} MiB)`;
 }
 
 /**
@@ -198,6 +205,8 @@ function compare(release: Release, model: Release): Result {
   const assets = release.assets.map((asset) => asset.name);
   if (entries.length < LEAST_ROWS) problems.push(`filas de tabla: ${entries.length}, faltan filas`);
   if (!assets.includes(SUMS)) problems.push(`el release no tiene ${SUMS}`);
+  const installers = assets.filter((name) => name.toLowerCase().endsWith('.exe'));
+  if (installers.length < 2) problems.push(`instaladores .exe: ${installers.length}, se esperan dos`);
   const missing = assets.filter((name) => !listed.includes(name));
   if (missing.length > 0) problems.push(`archivos sin fila: ${missing.join(', ')}`);
   const repeated = [...new Set(listed.filter((name, index) => listed.indexOf(name) !== index))];
@@ -293,15 +302,11 @@ async function main(): Promise<void> {
   let failed = 0;
   for (const release of targets) {
     const { problems, notes } = compare(release, model);
-    if (problems.length === 0) {
-      console.log(`[check:releases] ${release.tag_name}: ok`);
-      for (const note of notes) console.log(`    - nota: ${note}`);
-      continue;
-    }
-    failed += 1;
-    console.log(`[check:releases] ${release.tag_name}: ${problems.length} problema(s)`);
+    const ok = problems.length === 0;
+    console.log(`[check:releases] ${release.tag_name}: ${ok ? 'ok' : `${problems.length} problema(s)`}`);
     for (const problem of problems) console.log(`    - ${problem}`);
     for (const note of notes) console.log(`    - nota: ${note}`);
+    if (!ok) failed += 1;
   }
 
   if (failed > 0) {

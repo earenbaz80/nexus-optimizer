@@ -80,6 +80,17 @@ describe('tamaño de una fila', () => {
   it('agrega el MiB desde 1 MiB', () => {
     expect(sizeText(BIG)).toBe(BIG_TEXT);
   });
+
+  it('deja en bytes solos el tamaño justo abajo de 1 MiB', () => {
+    expect(sizeText(1_048_575)).toBe('1.048.575 bytes');
+    expect(sizeText(999_999)).toBe('999.999 bytes');
+  });
+
+  it('agrupa el MiB desde 1.000 MiB, como PowerShell', () => {
+    expect(sizeText(1_048_576)).toBe('1.048.576 bytes (1,0 MiB)');
+    expect(sizeText(1_048_576_000)).toBe('1.048.576.000 bytes (1.000,0 MiB)');
+    expect(sizeText(1_572_864_000)).toBe('1.572.864.000 bytes (1.500,0 MiB)');
+  });
 });
 
 describe('control del cuerpo del release', () => {
@@ -139,6 +150,30 @@ describe('control del cuerpo del release', () => {
     ).problems;
     expect(problems).toHaveLength(3);
     for (const problem of problems) expect(problem).toContain(`el archivo tiene ${BIG_TEXT}`);
+  });
+
+  it('acepta un instalador de más de 1 GB con el MiB agrupado', () => {
+    const big = 1_572_864_000;
+    const body = release([PORTABLE, SETUP, SUMS], undefined, {
+      size: '1.572.864.000 bytes (1.500,0 MiB)',
+      fileSize: big
+    });
+    expect(compare(body, model)).toEqual({ problems: [], notes: [] });
+  });
+
+  it('marca un release con un solo .exe', () => {
+    const problems = compare(release([PORTABLE, SUMS, SHOT]), model).problems;
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('instaladores .exe: 1');
+  });
+
+  it('muestra las notas aunque el release tenga problemas', () => {
+    const { problems, notes } = compare(
+      release([PORTABLE, SETUP, SUMS], undefined, { size: '999 bytes', digest: null }),
+      model
+    );
+    expect(problems).toHaveLength(3);
+    expect(notes).toHaveLength(3);
   });
 
   it('marca un release sin SHA256SUMS.txt', () => {

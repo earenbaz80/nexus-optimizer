@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { compare } from '../../scripts/check-release-bodies';
+import { compare, sizeText } from '../../scripts/check-release-bodies';
 
 /**
  * Runs the real "Write release notes" step from the release workflow against a
@@ -237,7 +237,7 @@ describe.skipIf(process.platform !== 'win32')('notas del release', () => {
     expect(body).toContain('## Requisitos');
   }, 30_000);
 
-  it('escribe un cuerpo que el control de los cuerpos acepta', () => {
+  it('escribe una tabla que el control compara contra cada archivo', () => {
     const version = '5.0.0';
     const { repo, upload, sums } = fixture(version, ['Agrega el filtro de commits'], ['01-inicio.png']);
 
@@ -249,6 +249,13 @@ describe.skipIf(process.platform !== 'win32')('notas del release', () => {
     ];
     const release = { tag_name: `v${version}`, name: `v${version}`, body, assets };
 
+    // The row shows the size and the hash the control reads from the file.
+    for (const file of assets) {
+      const row = tableRows(body).find((cells) => cells[0] === `\`${file.name}\``);
+      expect(row, file.name).toBeDefined();
+      expect(row?.[1]).toBe(sizeText(file.size));
+      expect(row?.[2]).toBe(`\`${file.digest.replace('sha256:', '')}\``);
+    }
     expect(compare(release, release)).toEqual({ problems: [], notes: [] });
   }, 30_000);
 
