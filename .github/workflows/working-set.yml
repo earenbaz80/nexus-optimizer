@@ -55,3 +55,5 @@ jobs:
         with:
           name: working-set
           path: working-set.json
+          # Short retention: the download link stops working after a week.
+          retention-days: 7

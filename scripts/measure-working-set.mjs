@@ -23,6 +23,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { platform } from 'node:os';
+import { basename } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const DEFAULTS = {
@@ -310,12 +311,16 @@ for (let run = 1; run <= runs; run += 1) {
   console.log(`corrida ${run}: mediana ${runMedian} MB`);
 }
 
+// The JSON is uploaded as a CI artifact. It carries only the file name and the
+// readiness numbers: the full executable path and the first characters of the
+// dashboard text stay out of the shared file (they can show the operator's
+// user name and hardware when the harness runs outside CI).
 const result = {
-  exe: args.exe,
+  exe: basename(String(args.exe)),
   processName,
   runs: runMedians,
   medianMb: median(runMedians),
-  readiness: runReady,
+  readiness: runReady.map(({ mode, afterSec }) => ({ mode, afterSec })),
   samplesPerRun,
   intervalSec,
   settleSec,

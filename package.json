@@ -25,9 +25,9 @@
     "measure:ws": "node scripts/measure-working-set.mjs",
     "audit:contrast": "electron scripts/run-contrast-audit.cjs",
     "audit:focus": "electron scripts/run-focus-audit.cjs",
-    "audit:focus:clip": "electron scripts/run-focus-audit.cjs --theme=light --clip-test=uninstaller",
-    "audit:focus:clip:right": "electron scripts/run-focus-audit.cjs --theme=light --clip-test=uninstaller --clip-side=right",
-    "audit:focus:clip:header": "electron scripts/run-focus-audit.cjs --theme=light --clip-test=header --clip-side=right",
+    "audit:focus:clip": "electron scripts/run-focus-audit.cjs --clip-test=uninstaller",
+    "audit:focus:clip:right": "electron scripts/run-focus-audit.cjs --clip-test=uninstaller --clip-side=right",
+    "audit:focus:clip:header": "electron scripts/run-focus-audit.cjs --clip-test=header --clip-side=right",
     "check:focus": "node scripts/check-focus.cjs",
     "check:i18n": "tsx scripts/check-i18n.ts"
   },
