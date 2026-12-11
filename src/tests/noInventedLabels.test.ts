@@ -622,6 +622,12 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'CPU core claim',
     pattern: /\bcpu\b|cores?|\bkerne\b|cœurs?|núcleos?|コア/i
   },
+  {
+    // The monitor stores the time of the last report; it inspects nothing new.
+    key: /^rtmLastInspection$/,
+    label: 'inspection claim',
+    pattern: /inspecc|inspect|inspeção|ispezione|検査|prüfung/i
+  },
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */
