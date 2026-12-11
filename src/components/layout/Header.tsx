@@ -94,6 +94,35 @@ export const Header: React.FC<HeaderProps> = () => {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
+  // Si la fila no entra, arranca pegada al extremo derecho: así el idioma, el
+  // sonido, la pantalla completa y la ayuda quedan a la vista completos, y los
+  // controles de la izquierda se alcanzan desplazando la fila. Deja de
+  // recolocarse cuando la persona mueve la fila por su cuenta.
+  useEffect(() => {
+    const el = headerActionsRef.current;
+    if (!el) return;
+    let auto = true;
+    const stopAuto = () => { auto = false; };
+    const alignToEnd = () => {
+      if (auto && el.scrollWidth > el.clientWidth + 1) el.scrollLeft = el.scrollWidth;
+    };
+    alignToEnd();
+    const observer = new ResizeObserver(alignToEnd);
+    observer.observe(el);
+    for (const child of Array.from(el.children)) observer.observe(child);
+    window.addEventListener('resize', alignToEnd);
+    el.addEventListener('wheel', stopAuto, { passive: true });
+    el.addEventListener('pointerdown', stopAuto);
+    el.addEventListener('keydown', stopAuto);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', alignToEnd);
+      el.removeEventListener('wheel', stopAuto);
+      el.removeEventListener('pointerdown', stopAuto);
+      el.removeEventListener('keydown', stopAuto);
+    };
+  }, [language]);
+
   // Monitor Fullscreen API changes
   useEffect(() => {
     const handleFullscreenChange = () => {
