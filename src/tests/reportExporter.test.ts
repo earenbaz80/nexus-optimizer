@@ -105,7 +105,7 @@ describe('generateAsciiReport', () => {
       '* Procesador (CPU)',
       '* Procesadores lógicos',
       '* Arquitectura',
-      '* Rendimiento IPC',
+      '* Índice de cálculo',
       '* Procesador Gráfico',
       '* Proveedor GPU',
       '* Soporte WebGL',
@@ -162,7 +162,8 @@ describe('generateAsciiReport', () => {
     expect(lineWith(text, '* Procesador (CPU)')).toContain('AMD Ryzen 9 7950X');
     expect(lineWith(text, '* Procesadores lógicos')).toContain('16 núcleos');
     expect(lineWith(text, '* Arquitectura')).toContain('x86_64');
-    expect(lineWith(text, '* Rendimiento IPC')).toContain('4210 FLOPS/ms');
+    expect(lineWith(text, '* Índice de cálculo')).toContain('4210 pts');
+    expect(text).not.toContain('FLOPS');
     expect(lineWith(text, '* Procesador Gráfico')).toContain('NVIDIA GeForce RTX 4070');
     expect(lineWith(text, '* Memoria RAM Física')).toContain('31.8 GB');
     expect(lineWith(text, '* Heap JS Usado')).toContain('512 MB / 4096 MB');

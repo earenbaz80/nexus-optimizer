@@ -326,7 +326,7 @@ export const RealTimeMonitor: React.FC = () => {
                   </div>
 
                   <div className="text-[10px] text-slate-300 flex justify-between items-center bg-[var(--panel-deep)] p-1.5 border border-cyan-500/30">
-                    <span>{t('rtmIpcBenchmark')} <strong className="text-emerald-300 font-bold">{realReport.hardware.cpuBenchmarkIpcScore} FLOPS/ms</strong></span>
+                    <span>{t('rtmIpcBenchmark')} <strong className="text-emerald-300 font-bold">{realReport.hardware.cpuBenchmarkIpcScore} pts</strong></span>
                     <span className="text-slate-400">{t('rtmStepping')} {resolvedCpu.stepping}</span>
                   </div>
                 </div>

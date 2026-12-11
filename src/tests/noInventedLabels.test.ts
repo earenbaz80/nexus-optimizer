@@ -634,6 +634,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'security shield claim',
     pattern: /shield|escudo|bouclier|scudo|schutzschild|seguridad|security|sicherheit|sicurezza|segurança|セキュリティ|盾/i
   },
+  {
+    // The score is a weighted index from a timed float loop; it is neither
+    // IPC nor FLOPS, and it is no live sample.
+    key: /^(rtmIpcBenchmark|rptHwIpc)$/,
+    label: 'IPC, FLOPS or live claim',
+    pattern: /\bIPC\b|\bFLOPS?\b|instructions per cycle|en vivo|\blive\b|echtzeit|temps réel|tempo reale|リアルタイム/i
+  },
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */

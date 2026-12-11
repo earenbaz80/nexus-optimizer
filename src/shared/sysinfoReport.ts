@@ -44,7 +44,7 @@ export function buildSysInfoText(input: SysInfoInput): string {
     : unavailable;
 
   const coresLine = hardware?.cpuCoresDetected
-    ? `${hardware.cpuCores} Cores${hardware.cpuArchitectureDetected ? ` (${hardware.cpuArchitecture})` : ''} - IPC ${hardware.cpuBenchmarkIpcScore} FLOPS/ms`
+    ? `${hardware.cpuCores} Cores${hardware.cpuArchitectureDetected ? ` (${hardware.cpuArchitecture})` : ''} - Índice ${hardware.cpuBenchmarkIpcScore} pts`
     : unavailable;
 
   const gpuLine = hardware?.gpuDetected && hardware.gpuRenderer

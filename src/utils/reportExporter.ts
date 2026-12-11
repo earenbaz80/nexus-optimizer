@@ -366,7 +366,7 @@ export function generateAsciiReport(
     ? readNumber(hw.cpuCores, hw.cpuCores === 1 ? text.unitCoreOne : text.unitCoreMany, text)
     : text.unavailable;
   const cpuArch = hw && hw.cpuArchitectureDetected === true ? readText(hw.cpuArchitecture, text) : text.unavailable;
-  const cpuIpc = readNumber(hw?.cpuBenchmarkIpcScore, 'FLOPS/ms', text);
+  const cpuIpc = readNumber(hw?.cpuBenchmarkIpcScore, 'pts', text);
   const gpu = readText(host?.gpuDetails?.name || hw?.gpuRenderer, text);
   const gpuVendor = readText(host?.gpuDetails?.vendor || hw?.gpuVendor, text);
   const webgl = hw
@@ -535,7 +535,7 @@ ${reading(text.bmTier, params.tierLabel)}
 ${text.bmPerfSection}
 -------------------------------------------------------------------------------
 ${row(text.bmGpu, `${params.gpuFps} FPS ${text.bmPoints.replace('{points}', String(params.gpuScore))}`)}
-${row(text.bmCpu, `${params.cpuIpcScore} FLOPS/ms ${text.bmFloat}`)}
+${row(text.bmCpu, `${params.cpuIpcScore} pts ${text.bmFloat}`)}
 ${row(text.bmRamSpeed, `${params.ramSpeedMb} MB/s ${text.bmMemCopy}`)}
 
 -------------------------------------------------------------------------------

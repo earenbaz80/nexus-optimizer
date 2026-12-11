@@ -15,7 +15,7 @@ export interface RealHardwareInfo {
   cpuCoresDetected?: boolean;
   /** false when the user agent did not identify the architecture and `cpuArchitecture` is the fallback. */
   cpuArchitectureDetected?: boolean;
-  cpuBenchmarkIpcScore: number; // Measured FLOPS/ms
+  cpuBenchmarkIpcScore: number; // Weighted index from a timed float loop
   
   // GPU
   gpuVendor: string;

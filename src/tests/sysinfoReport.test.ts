@@ -107,6 +107,7 @@ describe('buildSysInfoText', () => {
     expect(lineWith(text, 'MEMORIA RAM')).toContain('31.8 GB detectado');
     expect(lineWith(text, 'ÍNDICE')).toContain('92% · 8 lecturas');
     expect(lineWith(text, 'AUDIO')).toContain('48000 Hz · Latencia: 5 ms');
+    expect(text).not.toContain('FLOPS');
   });
 
   it('omits the refresh rate when it was not measured', () => {
