@@ -42,7 +42,7 @@ The list copies each commit subject as written, with two rules:
 - **The version commit does not appear.** A commit whose subject starts with `Sube la version a `, with or without the accent, only raises the version, so the notes leave it out. When it is the only commit since the previous tag, the list says `Solo el cambio de versión.`
 - **An English subject shows in Spanish only if the table has it.** `.github/release-notes-es.json` maps a subject to its Spanish text. A subject that is not in the table stays in English, so a missing line is visible instead of passing as a translation. Add one entry per English subject, for example `"Add MIT License to the project": "Agrega la licencia MIT al proyecto"`.
 
-`npm run check:releases` reads the published releases and stops with exit code 1 when one differs: the title `Nexus Optimizer X.Y.Z`, the four sections, one filled row per file in the order the workflow writes them (the two `.exe`, then `SHA256SUMS.txt`, then any other file), and no line that the version filter would drop. It also compares the size and the hash of each row with the file the release holds, so a body with an old hash does not pass. A file that publishes no digest gets a note and does not fail the release. It needs `gh` logged in, or a token in `GH_TOKEN` or `GITHUB_TOKEN`. `src/tests/releaseBodyCheck.test.ts` feeds that check made-up releases, so the rules stay tested without the network: the title, the two `.exe` first and then `SHA256SUMS.txt`, a repeated row, a release with no `SHA256SUMS.txt`, a row with an old size or hash, a draft, and a release without notes.
+`npm run check:releases` reads the published releases and stops with exit code 1 when one differs: the title `Nexus Optimizer X.Y.Z`, the four sections, one filled row per file in the order the workflow writes them (the two `.exe`, then `SHA256SUMS.txt`, then any other file), and no line that the version filter would drop. It also compares the size and the hash of each row with the file the release holds, so a body with an old hash does not pass. A file that publishes no digest gets a note and does not fail the release. It needs `gh` logged in, or a token in `GH_TOKEN` or `GITHUB_TOKEN`. `src/tests/releaseBodyCheck.test.ts` feeds that check made-up releases, so the rules stay tested without the network: the title, the two `.exe` first and then `SHA256SUMS.txt`, a repeated row, a release with no `SHA256SUMS.txt`, a row with an old size or hash, a draft, a release without notes, and a tag with a suffix or with build metadata such as `v1.2.0+meta`.
 
 To check a download, put `SHA256SUMS.txt` next to the `.exe` you got and run one of these:
 
@@ -77,6 +77,17 @@ Releases made before the workflow wrote the notes have only the changelog link, 
    ```
    `--clobber` deletes the old asset before it uploads the new one, so keep a copy of the file until the command ends with 0. Without the flag, an asset with the same name stops the upload.
 4. Check the result from the release itself: download the files to an empty folder, run `sha256sum -c SHA256SUMS.txt`, and read the body back with `gh release view v1.0.4 --json body`. The public download URL can serve an older copy for a while; the asset the API returns is the current one.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on four triggers:
+
+- **A push and a pull request.** The full check: typecheck, i18n keys, tests and build.
+- **The Run workflow button in the Actions tab** (`workflow_dispatch`). The release check alone, for when a release body was edited by hand and you do not want to wait for the next push.
+- **Once a day at 06:00 UTC** (`schedule`). The release check alone, so an edited body shows up without a push.
+- **A tag**, which is also a push: the full check, plus the Release workflow.
+
+The release check is `npm run check:releases`, described above. The button and the daily run skip the typecheck job, and the manual ones keep their own queue, so a push at 06:00 does not cancel the daily run.
 
 ## Focus ring check
 

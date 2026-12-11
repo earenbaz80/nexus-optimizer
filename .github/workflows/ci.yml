@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   pull_request:
+  # A button in the Actions tab: the release check runs on demand, alone.
+  workflow_dispatch:
   # Once a day, so a body edited by hand shows up without waiting for a push.
   schedule:
     - cron: '0 6 * * *'
@@ -10,17 +12,19 @@ on:
 permissions:
   contents: read
 
-# One run per branch: a new push cancels the run still in flight, so a Windows
-# runner is never held by a commit that is already behind.
+# One run per branch and trigger: a new push cancels the run still in flight,
+# so a Windows runner is never held by a commit that is already behind. The
+# daily run and the manual one have their own group, so a push at 06:00 UTC
+# does not cancel them.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   checks:
     name: Typecheck, i18n, tests and build
-    # A scheduled run only looks at the releases: nothing else moved.
-    if: github.event_name != 'schedule'
+    # A scheduled or manual run only looks at the releases: nothing else moved.
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
     # Windows, not Linux: the app is a Windows tool, and its routes answer 400
     # "hostWindowsOnly" on any other system (server.ts, /api/system/dns/set and
     # friends). The route tests assert those Windows answers, so on an Ubuntu

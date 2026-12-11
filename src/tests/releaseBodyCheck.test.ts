@@ -108,6 +108,10 @@ describe('control del cuerpo del release', () => {
     expect(compare(release([PORTABLE, SETUP, SUMS], undefined, { tag: 'v1.2.0-beta' }), model).problems).toEqual([]);
   });
 
+  it('acepta una versión con metadata de build en el título', () => {
+    expect(compare(release([PORTABLE, SETUP, SUMS], undefined, { tag: 'v1.2.0+meta' }), model).problems).toEqual([]);
+  });
+
   it('dice «sin título» cuando el nombre está vacío', () => {
     const problems = compare(release([PORTABLE, SETUP, SUMS], undefined, { title: '' }), model).problems;
     expect(problems).toHaveLength(1);

@@ -31,7 +31,9 @@ const HEADINGS = ['Archivos adjuntos', 'Cambios', 'Cómo verificar los checksums
 // The workflow drops commit subjects that start with this text. In a body a
 // subject shows up as a bullet, so both forms count.
 const FILTER = /^(?:[-*]\s+)?Sube la versi[oó]n a /;
-const SIZE = /^\d{1,3}(?:\.\d{3})* bytes(?: \(\d{1,3}(?:\.\d{3})*,\d MiB\))?$/;
+// Only the words around the number: the digits, the dots and the MiB come from
+// sizeText, which is the one place that writes the format.
+const SIZE = /^\d[\d.]* bytes(?: \(\d[\d.,]* MiB\))?$/;
 const HASH = /^`[0-9a-f]{64}`$/;
 const SUMS = 'SHA256SUMS.txt';
 const MIB = 1024 * 1024;
@@ -140,10 +142,14 @@ function sections(body: string) {
   return { intro, map };
 }
 
-/** A text with versions, file names, sizes and hashes made generic, to compare. */
+/**
+ * A text with versions, file names, sizes and hashes made generic, to compare.
+ * The version is replaced as plain text: a tag such as v1.2.0+meta carries a
+ * character a RegExp would read as its own, and the section would look wrong.
+ */
 function generic(text: string, version: string): string {
   return text
-    .replace(new RegExp(version.replace(/\./g, '\\.'), 'g'), 'X.Y.Z')
+    .replaceAll(version, 'X.Y.Z')
     .replace(/Nexus\.Optimizer(?:\.Setup)?\.X\.Y\.Z\.exe/g, 'FILE')
     .replace(/\d{1,3}(?:\.\d{3})* bytes/g, 'N bytes')
     .replace(/[0-9a-f]{64}/g, 'HASH');
@@ -254,9 +260,10 @@ function checkTable(table: string, assetsOf: Asset[]): Result {
 function checkFixed(map: Map<string, string>, model: Release, version: string): string[] {
   const problems: string[] = [];
   const modelVersion = model.tag_name.replace(/^v/, '');
+  const modelSections = sections(model.body).map;
   for (const name of ['Cómo verificar los checksums', 'Requisitos']) {
     const here = generic(map.get(name) ?? '', version);
-    const there = generic(sections(model.body).map.get(name) ?? '', modelVersion);
+    const there = generic(modelSections.get(name) ?? '', modelVersion);
     if (here !== there) {
       const a = here.split('\n');
       const b = there.split('\n');
