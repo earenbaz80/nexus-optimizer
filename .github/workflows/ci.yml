@@ -3,6 +3,9 @@ name: CI
 on:
   push:
   pull_request:
+  # Once a day, so a body edited by hand shows up without waiting for a push.
+  schedule:
+    - cron: '0 6 * * *'
 
 permissions:
   contents: read
@@ -16,6 +19,8 @@ concurrency:
 jobs:
   checks:
     name: Typecheck, i18n, tests and build
+    # A scheduled run only looks at the releases: nothing else moved.
+    if: github.event_name != 'schedule'
     # Windows, not Linux: the app is a Windows tool, and its routes answer 400
     # "hostWindowsOnly" on any other system (server.ts, /api/system/dns/set and
     # friends). The route tests assert those Windows answers, so on an Ubuntu
