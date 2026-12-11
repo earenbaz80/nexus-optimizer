@@ -51,18 +51,38 @@ jobs:
         # stays the single place that touches the release.
         run: npm run electron:build:win -- --publish never
 
+      - name: Write SHA256SUMS.txt
+        # Same format as the v1.0.0 release: hash, two spaces, file name. The
+        # hashes come from the files this job just built, so they describe what
+        # the release actually carries.
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installers = @(
+            Get-ChildItem dist-electron-build -Filter '*.exe' |
+              Where-Object { $_.Name -notlike '*__uninstaller*' }
+          )
+          if ($installers.Count -eq 0) { throw 'No se genero ningun instalador en dist-electron-build' }
+          $lines = foreach ($file in $installers) {
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $file.FullName).Hash.ToLower()
+            "$hash  $($file.Name)"
+          }
+          Set-Content -Path 'dist-electron-build/SHA256SUMS.txt' -Value $lines -Encoding ascii
+          Get-Content 'dist-electron-build/SHA256SUMS.txt'
+
       - name: Publish release
-        # Creates the release if the tag has none, then attaches the installers.
-        # Re-running the job replaces the assets instead of failing.
+        # Creates the release if the tag has none, then attaches the installers
+        # and their checksums. Re-running the job replaces the assets instead of
+        # failing.
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = "${{ github.ref_name }}"
-          $files = @(
+          $installers = @(
             Get-ChildItem dist-electron-build -Filter '*.exe' |
               Where-Object { $_.Name -notlike '*__uninstaller*' } |
               ForEach-Object { $_.FullName }
           )
-          if ($files.Count -eq 0) { throw 'No se genero ningun instalador en dist-electron-build' }
+          if ($installers.Count -eq 0) { throw 'No se genero ningun instalador en dist-electron-build' }
+          $files = $installers + (Resolve-Path 'dist-electron-build/SHA256SUMS.txt').Path
           $files | ForEach-Object { Write-Host "adjunto: $_" }
 
           gh release view $tag *> $null
