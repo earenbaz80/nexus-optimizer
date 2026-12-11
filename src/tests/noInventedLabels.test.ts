@@ -155,11 +155,6 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /agiliz|aceler|accélér|acceler|beschleunig|velociz|高速化|速度向上/i
   },
   {
-    key: /^title_privacy_btn$/,
-    label: 'fingerprint shield',
-    pattern: /escudo|bouclier|scudo|schild|shield|シールド/i
-  },
-  {
     // An unread swap is not 0 MB: the panel says "not available".
     key: /^rtmSwapNone$/,
     label: 'unread swap shown as zero',
@@ -628,10 +623,17 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /inspecc|inspect|inspeção|ispezione|検査|prüfung/i
   },
   {
-    // The privacy panel lists what a page can read; it adds no shield.
-    key: /^privModalTitle$/,
+    // The privacy panel lists what a page can read; it adds no shield. The
+    // section button and the header label open the same panel.
+    key: /^(title_privacy_btn|privModalTitle|hdrAriaPrivacy)$/,
     label: 'security shield claim',
-    pattern: /shield|escudo|bouclier|scudo|schutzschild|seguridad|security|sicherheit|sicurezza|segurança|セキュリティ|盾/i
+    pattern: /shield|escudo|bouclier|scudo|schild|schutzschild|seguridad|security|sicherheit|sicurezza|segurança|セキュリティ|盾|保護/i
+  },
+  {
+    // The button opens the panel; it audits and inspects nothing.
+    key: /^title_privacy_btn$/,
+    label: 'audit or inspection claim',
+    pattern: /audit|auditor|prüf|inspecc|inspect|ispezion|検査/i
   },
   {
     // The score is a weighted index from a timed float loop; it is neither
