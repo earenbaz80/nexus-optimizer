@@ -56,13 +56,13 @@ export const DriverSoftwareUpdater: React.FC = () => {
   return (
     <div className="space-y-2.5 font-mono">
       {/* Platform Switcher Banner (Windows PC vs GNU/Linux Desktop) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-[var(--panel-sunken)] border-2 border-cyan-400">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 p-2 bg-[var(--panel-sunken)] border-2 border-cyan-400">
         <div className="flex items-center gap-2">
           <div className="p-1.5 bg-[var(--panel-btn-hover)] border border-cyan-300 text-cyan-300">
             <Monitor className="w-5 h-5 text-cyan-300" />
           </div>
           <div>
-            <div className="text-xs font-bold text-white uppercase flex items-center gap-2">
+            <div className="text-xs font-bold text-white uppercase flex flex-wrap items-center gap-2">
               <span>{t('drvEnvDetected')}</span>
               <span className="px-1.5 py-0.2 text-[10px] font-bold border bg-cyan-950 text-cyan-300 border-cyan-400">
                 {driverPlatform === 'windows' ? 'WINDOWS DESKTOP PC' : 'GNU/LINUX DESKTOP'}
@@ -75,7 +75,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
         </div>
 
         {/* Platform Selector Buttons */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
           <button
             onClick={() => setDriverPlatform('windows')}
             className={`px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 border transition-all cursor-pointer ${
@@ -104,7 +104,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
 
       {/* Hero Overview */}
       <LiquidGlassCard variant="elevated" title={t('drivers_module_title')}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           <div className="space-y-0.5">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <span>{t('drvHeroDriversCount').replace('{count}', String(drivers.length))}</span>

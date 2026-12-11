@@ -44,7 +44,7 @@ export const RegistryCleaner: React.FC = () => {
   return (
     <div className="space-y-2 font-mono">
       <LiquidGlassCard variant="elevated" title={t('registry_module_title')}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-white">
               {unfixedItems.length > 0
@@ -56,7 +56,7 @@ export const RegistryCleaner: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
             <button
               onClick={fixSelectedRegistryItems}
               disabled={selectedUnfixedCount === 0}

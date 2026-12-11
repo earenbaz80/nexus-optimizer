@@ -69,7 +69,7 @@ export const AppUninstaller: React.FC = () => {
   return (
     <div className="space-y-2 font-mono">
       <LiquidGlassCard variant="elevated" title={t('uninstaller_module_title')}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <span>
@@ -86,7 +86,7 @@ export const AppUninstaller: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
             <button
               onClick={handleRefreshInventory}
               disabled={isRefreshingInventory}
@@ -128,7 +128,7 @@ export const AppUninstaller: React.FC = () => {
       >
       {/* Filter toolbar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5">
-        <div className="flex items-center bg-[var(--panel-bar)] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
+        <div className="flex items-center bg-[var(--panel-bar)] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar md:flex-wrap md:overflow-visible">
           <button
             onClick={() => setSelectedCategory('all')}
             className={`px-2.5 py-1 min-h-[34px] font-bold cursor-pointer whitespace-nowrap ${

@@ -443,7 +443,7 @@ echo ">>> Fin del script. Revisá la salida anterior de cada paso."
   return (
     <div className="space-y-2 font-mono">
       <LiquidGlassCard variant="elevated" title={t('scriptsTitle')}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           <div className="space-y-0.5">
             <h2 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
               <Terminal className="w-4 h-4 text-cyan-300" />
@@ -454,7 +454,7 @@ echo ">>> Fin del script. Revisá la salida anterior de cada paso."
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleCopy}
               className="px-3 py-1.5 bg-[var(--panel-bar)] border border-cyan-400 text-cyan-300 hover:bg-cyan-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
@@ -475,7 +475,7 @@ echo ">>> Fin del script. Revisá la salida anterior de cada paso."
       </LiquidGlassCard>
 
       {/* Script Format Tabs */}
-      <div className="flex items-center gap-1 bg-[var(--panel-bar)] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
+      <div className="flex items-center gap-1 bg-[var(--panel-bar)] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar md:flex-wrap md:overflow-visible">
         <button
           onClick={() => { setActiveScript('custom'); if (soundBeepEnabled) soundEffects.navClick(); }}
           className={`px-3 py-1.5 font-bold cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${

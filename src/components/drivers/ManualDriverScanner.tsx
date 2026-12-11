@@ -37,13 +37,13 @@ export const ManualDriverScanner: React.FC = () => {
   return (
     <LiquidGlassCard variant="elevated" className="border-cyan-400">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-cyan-800">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-2 border-b border-cyan-800">
         <div className="flex items-center gap-2">
           <div className="p-1.5 bg-cyan-950 border border-cyan-400 text-cyan-300">
             <Scan className="w-4 h-4 animate-pulse" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+            <h3 className="text-sm font-bold text-white uppercase tracking-wider flex flex-wrap items-center gap-2">
               <span>{t('manualScanTitle')}</span>
               <span className="text-[10px] px-1.5 py-0.2 bg-cyan-900/80 text-cyan-200 border border-cyan-500 font-normal">
                 {driverPlatform === 'windows' ? 'Windows' : 'GNU/Linux'}
@@ -56,7 +56,7 @@ export const ManualDriverScanner: React.FC = () => {
         </div>
 
         {/* Scan Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
           {isScanningDrivers ? (
             <button
               onClick={cancelDriverScan}
