@@ -159,6 +159,14 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /updat|actualiz|aktualis|mise à jour|aggiorn|atualiz|アップデータ|更新/i
   },
   {
+    // The module reads the signed-driver list, the .inf, the catalog signature
+    // and installed software. It inspects no Windows subsystem, DirectX adapter,
+    // disk controller or network adapter.
+    key: /^(drvPlatformDescWindows|drvPlatformDescLinux)$/,
+    label: 'subsystem, DirectX or controller claim in the driver description',
+    pattern: /subsistemas?|subsystems?|DirectX|controladoras? de disco|disk controllers?|Festplattencontroller|contrôleurs? de disque|controller[^.]*disco|ディスク コントローラー|adaptadores? de red|network adapters?|Netzwerkadapter|adaptateurs? réseau|adattatori? di rete|adaptadores? de rede|ネットワーク アダプター/i
+  },
+  {
     key: /^scan_state_completed_heading$/,
     label: 'peak performance',
     pattern: /peak|máxim|maxim|höchst|最高/i
