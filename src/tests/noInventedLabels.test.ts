@@ -168,11 +168,11 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   },
   {
     // The module lists signed drivers and installed software. It reads no
-    // runtime list and, on Linux, no kernel module list. The quick link names
-    // no hardware categories.
-    key: /^(drivers_module_title|drivers_subtab_software|drvSoftwareHeader|helpTopicDriversTitle|drvHeroDescLinux|quick_launch_drivers_desc)$/,
+    // runtime list and, on Linux, no kernel module list or kernel version. The
+    // quick link names no hardware categories.
+    key: /^(drivers_module_title|drivers_subtab_software|drvSoftwareHeader|helpTopicDriversTitle|drvHeroDescLinux|quick_launch_drivers_desc|helpTopicShortcutsContent1)$/,
     label: 'runtime, kernel module or hardware category claim in the driver labels',
-    pattern: /runtimes?|ランタイム|módulos? que el kernel|modules? the kernel|Module, die der Kernel|modules? que (le|o) noyau|moduli riportati dal kernel|módulos? que o kernel|カーネルが示す|GPU|Chipset|チップセット|Red, Audio|Network, Audio|Réseau, Audio|Rete, Audio|Rede, Áudio|ネットワーク、オーディオ/i
+    pattern: /runtimes?|ランタイム|módulos? que (el|o) kernel|modules? the kernel|Module, die der Kernel|modules? que (le|o) noyau|moduli riportati dal kernel|カーネルが示す|versión del kernel|kernel version|Kernel-Version|version du noyau|versione del kernel|versão do kernel|カーネル ?バージョン|GPU|Chipset|チップセット|Red, Audio|Network, Audio|Réseau, Audio|Rete, Audio|Rede, Áudio|ネットワーク、オーディオ/i
   },
   {
     key: /^scan_state_completed_heading$/,
