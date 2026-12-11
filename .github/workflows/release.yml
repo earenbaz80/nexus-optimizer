@@ -25,6 +25,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check tag matches package.json version
+        # A tag v1.0.1 on a tree that still says 1.0.0 would publish an installer
+        # named 1.0.0 under the wrong release, so the job stops here instead.
+        run: |
+          node -e "const version = require('./package.json').version; const tag = process.env.GITHUB_REF_NAME; if (tag !== 'v' + version) { console.error('el tag ' + tag + ' no coincide con la version ' + version + ' de package.json'); process.exit(1); } console.log('tag ' + tag + ' coincide con la version ' + version);"
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -39,11 +45,11 @@ jobs:
         # node_modules/electron/dist empty and electronDist fails.
         run: node node_modules/electron/install.js
 
-      - name: Build
-        run: npm run build
-
-      - name: Package (NSIS installer and portable)
-        run: npx electron-builder --win --publish never
+      - name: Build and package
+        # The project script: npm run build && electron-builder --win. The extra
+        # --publish never lands on electron-builder only, so the upload below
+        # stays the single place that touches the release.
+        run: npm run electron:build:win -- --publish never
 
       - name: Publish release
         # Creates the release if the tag has none, then attaches the installers.
