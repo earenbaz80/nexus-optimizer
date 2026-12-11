@@ -73,10 +73,10 @@ function git(cwd: string, args: string[]): string {
 
 /**
  * Builds a repo that holds `commits` after the base tag, plus the upload folder
- * the previous step would leave: the two installers with dots in the name and
- * the checksum file in LF.
+ * the previous step would leave: the two installers with dots in the name, any
+ * extra file the release carries, and the checksum file in LF.
  */
-function fixture(version: string, commits: string[]) {
+function fixture(version: string, commits: string[], extra: string[] = []) {
   const repo = tempDir('nexus-notes-');
   const upload = path.join(repo, 'dist-electron-build', 'upload');
   fs.mkdirSync(upload, { recursive: true });
@@ -92,7 +92,7 @@ function fixture(version: string, commits: string[]) {
     `Nexus.Optimizer.${version}.exe`,
     `Nexus.Optimizer.Setup.${version}.exe`
   ];
-  const sums = installers.map((name) => {
+  const sums = [...installers, ...extra].map((name) => {
     const file = path.join(upload, name);
     fs.writeFileSync(file, `build ${name}`);
     return { name, size: fs.statSync(file).size, hash: sha256(file) };
@@ -234,6 +234,20 @@ describe.skipIf(process.platform !== 'win32')('notas del release', () => {
     expect(body).toContain('get-filehash -Algorithm SHA256 -LiteralPath "Nexus.Optimizer.Setup.1.2.3.exe"');
     expect(body).toContain('sha256sum -c SHA256SUMS.txt');
     expect(body).toContain('## Requisitos');
+  }, 30_000);
+
+  it('ordena las filas como el control: los .exe, los checksums y el resto', () => {
+    const version = '3.0.0';
+    const { repo } = fixture(version, ['Agrega el filtro de commits'], ['01-inicio.png']);
+
+    const rows = tableRows(runNotes(repo, `v${version}`));
+
+    expect(rows.map((cells) => cells[0])).toEqual([
+      `\`Nexus.Optimizer.${version}.exe\``,
+      `\`Nexus.Optimizer.Setup.${version}.exe\``,
+      '`SHA256SUMS.txt`',
+      '`01-inicio.png`'
+    ]);
   }, 30_000);
 
   it('deja afuera el commit que solo sube la versión', () => {

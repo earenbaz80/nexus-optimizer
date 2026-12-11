@@ -30,6 +30,7 @@ const HEADINGS = ['Archivos adjuntos', 'Cambios', 'Cómo verificar los checksums
 const FILTER = /^(?:[-*]\s+)?Sube la versi[oó]n a /;
 const SIZE = /^\d{1,3}(?:\.\d{3})* bytes(?: \([\d,]+ MiB\))?$/;
 const HASH = /^`[0-9a-f]{64}`$/;
+const SUMS = 'SHA256SUMS.txt';
 
 type Asset = { name: string; size: number };
 type Release = { tag_name: string; name: string; body: string; assets: Asset[] };
@@ -99,7 +100,7 @@ async function loadReleases(repo: string): Promise<Release[]> {
     }
   }
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
-  if (!token) fail('sin credencial: instalá gh y corré gh auth login, o poné GH_TOKEN');
+  if (!token) fail('sin credencial: instalá gh y corré gh auth login, o poné GH_TOKEN o GITHUB_TOKEN');
   return fromToken(repo, token);
 }
 
@@ -122,6 +123,17 @@ function generic(text: string, version: string): string {
     .replace(/Nexus\.Optimizer(?:\.Setup)?\.X\.Y\.Z\.exe/g, 'FILE')
     .replace(/\d{1,3}(?:\.\d{3})* bytes/g, 'N bytes')
     .replace(/[0-9a-f]{64}/g, 'HASH');
+}
+
+/**
+ * Row order the workflow writes: installers first, then the checksum file,
+ * then the rest. PowerShell compares names without case, so this does too.
+ */
+function rowRank(name: string): number {
+  const lower = name.toLowerCase();
+  if (lower.endsWith('.exe')) return 0;
+  if (lower === SUMS.toLowerCase()) return 1;
+  return 2;
 }
 
 function compare(release: Release, model: Release): string[] {
@@ -152,21 +164,22 @@ function compare(release: Release, model: Release): string[] {
   }
   const assets = release.assets.map((asset) => asset.name);
   if (rows.length < 3) problems.push(`filas de tabla: ${rows.length}, faltan filas`);
+  if (!assets.includes(SUMS)) problems.push(`el release no tiene ${SUMS}`);
   const missing = assets.filter((name) => !listed.includes(name));
   if (missing.length > 0) problems.push(`archivos sin fila: ${missing.join(', ')}`);
+  const repeated = [...new Set(listed.filter((name, index) => listed.indexOf(name) !== index))];
+  if (repeated.length > 0) problems.push(`filas repetidas: ${repeated.join(', ')}`);
   const extra = listed.filter((name) => !assets.includes(name));
   if (extra.length > 0) problems.push(`filas que no son archivos del release: ${extra.join(', ')}`);
 
   // The workflow writes the installers first, then the checksum file, then any
-  // other file the release carries, so a reader finds the downloads first.
-  const sums = 'SHA256SUMS.txt';
-  const expected = [
-    ...listed.filter((name) => name.endsWith('.exe')),
-    ...listed.filter((name) => name === sums),
-    ...listed.filter((name) => !name.endsWith('.exe') && name !== sums)
-  ];
-  if (listed.join(' | ') !== expected.join(' | ')) {
-    problems.push(`orden de las filas: ${listed.join(', ')} | el modelo pone primero los .exe, después ${sums}`);
+  // other file, so the downloads come first for the reader. Both sides follow
+  // this order, so a reordered table and a reordered build agree.
+  const ranks = listed.map(rowRank);
+  if (ranks.some((value, index) => index > 0 && value < ranks[index - 1])) {
+    problems.push(
+      `orden de las filas: ${listed.join(', ')} | se espera los .exe, después ${SUMS}, después el resto`
+    );
   }
 
   const dropped = release.body.split('\n').filter((line) => FILTER.test(line));

@@ -109,8 +109,18 @@ jobs:
           # Every row gets a hash, including SHA256SUMS.txt itself, so the table
           # has no empty cell. The sums file is not in its own list, so its hash
           # is computed here.
+          # Rows follow the same order the control checks: the installers, then
+          # the checksum file, then any other file. Alphabetical order would put
+          # a file like 01-inicio.png before the downloads.
+          $order = @{
+            Expression = {
+              if ($_.Extension -eq '.exe') { 0 }
+              elseif ($_.Name -eq 'SHA256SUMS.txt') { 1 }
+              else { 2 }
+            }
+          }
           $rows = @(
-            foreach ($file in Get-ChildItem $upload -File | Sort-Object Name) {
+            foreach ($file in Get-ChildItem $upload -File | Sort-Object $order, Name) {
               $bytes = [string]::Format([cultureinfo]'es-ES', '{0:N0}', $file.Length)
               $mib = [string]::Format([cultureinfo]'es-ES', '{0:N1}', $file.Length / 1MB)
               # Small files (the sums file itself) read better in bytes alone.
