@@ -124,6 +124,16 @@ jobs:
             }
           )
 
+          # Every row must carry three filled cells. A row with a hole is what
+          # happened to SHA256SUMS.txt before: the table looked broken and the
+          # hash was missing. Stop the job instead of publishing it again.
+          foreach ($row in $rows) {
+            $cells = @($row.Trim('|') -split '\|' | ForEach-Object { $_.Trim() })
+            if ($cells.Count -ne 3) { throw "La fila no tiene tres columnas: $row" }
+            $empty = @($cells | Where-Object { $_ -eq '' })
+            if ($empty.Count -gt 0) { throw "La fila tiene una celda vacia: $row" }
+          }
+
           # Commits since the tag before this one, taken from the history the
           # checkout fetched.
           $previous = git describe --tags --abbrev=0 "$tag^" 2>$null
