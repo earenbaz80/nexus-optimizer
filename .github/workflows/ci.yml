@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
 
+# One run per branch: a new push cancels the run still in flight, so a Windows
+# runner is never held by a commit that is already behind.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   checks:
     name: Typecheck, i18n, tests and build
