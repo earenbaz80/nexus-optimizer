@@ -128,6 +128,20 @@ const HEALTH = /salud|health|gesundheit|zustand|santé|salute|saúde|soh|ヘル�
 /** Words that claim a deep clean, which only clears temp files and app caches. */
 const DEEP_CLEAN = /profund|profond|deep|gründlich|tiefen|approfond|詳細/i;
 
+/** Words that call the timed loop IPC or FLOPS. */
+const IPC_FLOPS = /\bIPC\b|\bFLOPS?\b|instructions per cycle/i;
+
+/** Wording that presents a buffer copy as RAM speed or bandwidth. */
+const MEMORY_SPEED =
+  /velocidad (de la )?(memoria|ram)|ram speed|ram-geschwindigkeit|vitesse (de la )?m[ée]moire|velocità della memoria|velocidade da memória|メモリ速度|ancho de banda|bandwidth|bandbreite|largeur de bande|larghezza di banda|largura de banda|帯域/i;
+
+/** Words that name physical cores or a multi-core test. */
+const PHYSICAL_CORES =
+  /multi-?core|multinúcleo|multinucleo|multi-cœur|multicore|マルチコア|núcleos? físicos?|physical (cpu )?cores?|physische[rn]? (cpu-)?kerne|cœurs? physiques?|core fisici|núcleos físicos|物理コア/i;
+
+/** Wording that presents a one-shot reading as live. */
+const LIVE = /en vivo|\blive\b|echtzeit|temps réel|tempo reale|リアルタイム|tiempo real|real ?time/i;
+
 const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   {
     key: /^(cat_registry_issues_desc|helpTopicRegistryContent0)$/,
@@ -154,6 +168,7 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'speed promise',
     pattern: /agiliz|aceler|accélér|acceler|beschleunig|velociz|高速化|速度向上/i
   },
+
   {
     // An unread swap is not 0 MB: the panel says "not available".
     key: /^rtmSwapNone$/,
@@ -600,14 +615,17 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     // speed, physical cores or the hardware as a whole.
     key: /^(hwBenchStageCpu|hwBenchCpuLabel|hwBenchRamLabel|hwBenchGlobalScore|rptBmScore|rptBmCpu|rptBmRamSpeed|rptBmCores)$/,
     label: 'IPC, RAM speed, physical cores or global hardware score claim',
-    pattern: /\bIPC\b|\bFLOPS?\b|instructions per cycle|velocidad (de la )?(memoria|ram)|ram speed|ram-geschwindigkeit|vitesse (de la )?m[ée]moire|velocità della memoria|velocidade da memória|メモリ速度|puntuación global|global (hardware )?score|globale hardware|score global|punteggio globale|nexus\s*score|multi-?core|multinúcleo|multinucleo|multi-cœur|マルチコア|núcleos? físicos?|physical (cpu )?cores?|physische[rn]? (cpu-)?kerne|cœurs? physiques?|core fisici|núcleos físicos|物理コア/i
+    pattern: new RegExp(
+      `${IPC_FLOPS.source}|${MEMORY_SPEED.source}|puntuación global|global (hardware )?score|globale hardware|score global|punteggio globale|nexus\\s*score|${PHYSICAL_CORES.source}`,
+      'i'
+    )
   },
   {
     // The CPU score multiplies by the reported core count; the label says so
     // instead of claiming the test itself ran on several cores.
     key: /^hwBenchMultiCore$/,
     label: 'multi-core claim',
-    pattern: /multi-?core|multinúcleo|multinucleo|multi-cœur|multicore|マルチコア/i
+    pattern: PHYSICAL_CORES
   },
   {
     // navigator.hardwareConcurrency reports logical processors, not cores. The
@@ -629,18 +647,32 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'security shield claim',
     pattern: /shield|escudo|bouclier|scudo|schild|schutzschild|seguridad|security|sicherheit|sicurezza|segurança|セキュリティ|盾|保護/i
   },
-  {
-    // The button opens the panel; it audits and inspects nothing.
-    key: /^title_privacy_btn$/,
-    label: 'audit or inspection claim',
-    pattern: /audit|auditor|prüf|inspecc|inspect|ispezion|検査/i
-  },
+
   {
     // The score is a weighted index from a timed float loop; it is neither
     // IPC nor FLOPS, and it is no live sample.
     key: /^(rtmIpcBenchmark|rptHwIpc)$/,
     label: 'IPC, FLOPS or live claim',
-    pattern: /\bIPC\b|\bFLOPS?\b|instructions per cycle|en vivo|\blive\b|echtzeit|temps réel|tempo reale|リアルタイム/i
+    pattern: new RegExp(`${IPC_FLOPS.source}|${LIVE.source}`, 'i')
+  },
+  {
+    // The report's first section is one synthetic run, not a live stream.
+    key: /^rptBmPerfSection$/,
+    label: 'real-time claim in the benchmark section',
+    pattern: LIVE
+  },
+  {
+    // The privacy button opens a panel and the scan reads the installed lists;
+    // neither audits hardware nor inspects a bus.
+    key: /^(title_privacy_btn|manualScanDesc|manualScanHwidTitle|manualScanPlatformAudited)$/,
+    label: 'audit or direct inspection claim',
+    pattern: /audit|auditor|prüf|inspecc|inspect|ispezion|検査|buses? de datos|datenbus|bus de données|bus dati|データ バス/i
+  },
+  {
+    // The conclusion prints the score band; it gives no recommendation.
+    key: /^rptBmConclusion$/,
+    label: 'technical recommendation claim',
+    pattern: /recomend|recommend|empfehl|recommand|raccomand|推奨/i
   },
   {
     // The tier only bands this test's own score. It names no hardware class,
@@ -661,25 +693,6 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     key: /^rptBmTier$/,
     label: 'hardware category in the score band row',
     pattern: /categor|kategorie|catégorie|カテゴリ|\btier\b|ティア/i
-  },
-  {
-    // The report's first section is one synthetic run, not a live stream.
-    key: /^rptBmPerfSection$/,
-    label: 'real-time claim in the benchmark section',
-    pattern: /en vivo|\blive\b|echtzeit|temps réel|tempo reale|リアルタイム|tiempo real|real ?time/i
-  },
-  {
-    // The conclusion prints the score band; it gives no recommendation.
-    key: /^rptBmConclusion$/,
-    label: 'technical recommendation claim',
-    pattern: /recomend|recommend|empfehl|recommand|raccomand|推奨/i
-  },
-  {
-    // The scan asks the host to re-detect devices and reads the installed
-    // lists; it audits no bus and inspects no hardware.
-    key: /^(manualScanDesc|manualScanHwidTitle|manualScanPlatformAudited)$/,
-    label: 'audit or direct inspection claim',
-    pattern: /audit|auditor|prüf|inspecc|inspect|ispezion|検査|buses? de datos|datenbus|bus de données|bus dati|データ バス/i
   },
 ];
 
