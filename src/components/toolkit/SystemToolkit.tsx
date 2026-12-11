@@ -73,7 +73,7 @@ export const SystemToolkit: React.FC = () => {
         icon={<Wrench className="w-3.5 h-3.5" />}
         contentClassName="pt-2"
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 items-start gap-2">
           <LiquidGlassCard className="p-2 flex flex-col justify-between space-y-2">
             <div className="flex items-start gap-2">
               <div className="w-8 h-8 rounded bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300 shrink-0">

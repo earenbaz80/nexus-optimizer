@@ -443,7 +443,7 @@ export const RealTimeMonitor: React.FC = () => {
               </div>
 
               {/* === ROW 2: OTHER PHYSICAL HARDWARE COMPONENTS (GPU, DISPLAY, NETWORK, AUDIO, OS, STORAGE) === */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-start gap-2">
                 {/* GPU Card */}
                 <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
                   <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
@@ -732,7 +732,7 @@ export const RealTimeMonitor: React.FC = () => {
       </LiquidGlassCard>
 
       {/* Main Hardware Telemetry Grid with MS-DOS Block Progress Bars */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 items-start gap-3">
         {/* CPU Telemetry Card */}
         <LiquidGlassCard className="p-3 space-y-2">
           <div className="flex justify-between text-xs font-bold border-b border-cyan-500/40 pb-1">
