@@ -10,7 +10,11 @@ permissions:
 jobs:
   checks:
     name: Typecheck, i18n, tests and build
-    runs-on: ubuntu-latest
+    # Windows, not Linux: the app is a Windows tool, and its routes answer 400
+    # "hostWindowsOnly" on any other system (server.ts, /api/system/dns/set and
+    # friends). The route tests assert those Windows answers, so on an Ubuntu
+    # runner they check the refusal instead of the work.
+    runs-on: windows-latest
     timeout-minutes: 15
     env:
       CI: 'true'
