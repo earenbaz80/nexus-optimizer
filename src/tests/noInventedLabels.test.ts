@@ -615,10 +615,11 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /multi-?core|multinúcleo|multinucleo|multi-cœur|multicore|マルチコア/i
   },
   {
-    // navigator.hardwareConcurrency reports logical processors, not CPU cores.
-    key: /^rptHwCores$/,
-    label: 'CPU core claim',
-    pattern: /\bcpu\b|cores?|\bkerne\b|cœurs?|núcleos?|コア/i
+    // navigator.hardwareConcurrency reports logical processors, not cores. The
+    // report, the dashboard tooltip and the boot line read the same count.
+    key: /^(rptHwCores|scCpuTooltipText|appPostCpu)$/,
+    label: 'physical core claim',
+    pattern: /cores?|\bkerne\b|prozessorkerne|cœurs?|núcleos?|コア|físic|physical|physisch|physique|fisici/i
   },
   {
     // The monitor stores the time of the last report; it inspects nothing new.
