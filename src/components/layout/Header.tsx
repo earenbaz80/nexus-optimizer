@@ -169,11 +169,13 @@ export const Header: React.FC<HeaderProps> = () => {
     ? hostInfo.cpuUsagePercent
     : telemetry.cpuTotal;
 
-  const displayCpuFreq = hostInfo?.cpuSpeedMhz 
+  // No reading means no model and no frequency: the header says so instead of
+  // showing a processor that may not be the one in the machine.
+  const displayCpuFreq = hostInfo?.cpuSpeedMhz
     ? `${(hostInfo.cpuSpeedMhz / 1000).toFixed(2)} GHz`
-    : (telemetry.cpuDetails?.ghz ?? '2.70 GHz');
+    : (telemetry.cpuDetails?.ghz ?? t('measurementUnavailable'));
 
-  const displayCpuModel = hostInfo?.cpuModel || telemetry.cpuDetails?.modelName || 'Intel Core i7-7500U';
+  const displayCpuModel = hostInfo?.cpuModel || telemetry.cpuDetails?.modelName || t('measurementUnavailable');
 
   // Nothing is measured yet -> show a dash instead of an invented reading.
   const hasRamReading = telemetry.history.ram.length > 0;

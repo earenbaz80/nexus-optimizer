@@ -49,76 +49,31 @@ export function getLiveCpuMetrics() {
   return _getLiveCpuMetrics();
 }
 
-async function runKillProcess(pid) {
-  if (!Number.isInteger(pid) || pid <= 4) return false;
-  try {
-    if (isWindows) {
-      const { stdout } = await execAsync(`taskkill.exe /PID ${pid} /F`);
-      return stdout.trim().toLowerCase().includes('successfully');
-    } else {
-      process.kill(pid, 'SIGKILL');
-      return true;
-    }
-  } catch {
-    return false;
-  }
-}
-
-async function runFlushDns() {
-  if (isWindows) {
-    try {
-      await execAsync('ipconfig /flushdns');
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  try {
-    await execAsync('sudo dscacheutil -flushcache;sudo killall -m DNSResponder');
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function runTuneTcp() {
-  if (isWindows) {
-    try {
-      await execAsync('netsh int tcp set global autotuninglevel=normal');
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  try {
-    // Linux: no-op; Windows already handled above
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function scanDriversNative() {
-  if (!isWindows) return [];
-  try {
-    const { stdout } = await execAsync('pnputil /scan-devices');
-    return stdout.split('\n').filter(Boolean).map(l => l.trim());
-  } catch {
-    return [];
-  }
-}
+/* The old runKillProcess, runFlushDns, runTuneTcp and scanDriversNative helpers
+   are gone: nothing called them, and runTuneTcp returned true without doing
+   anything. The execute* functions below are the only entry points. */
 
 // Re-export shared systemScanner functions (used by main.js IPC handlers)
 export { getRealInstalledApps, getRealDrivers, getRealRegistryIssues, getRealStartupItems, executeRealUninstall, executeFixRegistryItem, executeToggleStartupItem } from '../src/shared/systemScanner.js';
 export { getRealProcesses } from '../src/shared/processes.js';
 export { getRealDisks } from '../src/shared/disks.js';
 
+/** The distribution name from /etc/os-release, or null when it cannot be read. */
+function linuxDistro() {
+  try {
+    const raw = fs.readFileSync('/etc/os-release', 'utf8');
+    const line = raw.split('\n').find((item) => item.startsWith('PRETTY_NAME='));
+    return line ? line.slice('PRETTY_NAME='.length).replace(/^"|"$/g, '') : null;
+  } catch {
+    return null;
+  }
+}
+
 // Inline getRealSystemInfo (fixed: nulls instead of fabricated 36/0.8/1.2/5)
 export async function getRealSystemInfo() {
-  const hw = _cachedWinHw;
-  if (isWindows && !hw) {
-    await _getWindowsHardwareCached().catch(() => {});
-  }
+  // Ask the cache on every read: it keeps its own 45 s TTL. Calling it only
+  // when it was empty left the temperature and disk counters at startup values.
+  if (isWindows) await _getWindowsHardwareCached().catch(() => {});
   const cached = _cachedWinHw;
   const cpus = os.cpus();
   const cpuMetrics = _getLiveCpuMetrics();
@@ -145,7 +100,7 @@ export async function getRealSystemInfo() {
     type: os.type(),
     release: os.release(),
     arch: os.arch(),
-    distro: isWindows ? `Microsoft Windows NT ${os.release()}` : 'GNU/Linux',
+    distro: isWindows ? `Microsoft Windows NT ${os.release()}` : linuxDistro(),
     hostname: os.hostname(),
     uptimeSec: os.uptime(),
     totalMemMb: ramDetails.totalMb,
@@ -158,7 +113,8 @@ export async function getRealSystemInfo() {
     cpuUsagePercent: cpuMetrics ? cpuMetrics.cpuTotal : null,
     cpuCoresUsage: cpuMetrics ? cpuMetrics.cpuCores : null,
     cpuTemp,
-    loadAvg: os.loadavg(),
+    // Node reports [0, 0, 0] on Windows, which reads as a real load.
+    loadAvg: isLinux ? os.loadavg() : null,
     networkInterfaces: os.networkInterfaces(),
     cpuDetails,
     ramDetails,
@@ -200,8 +156,26 @@ export async function executeFlushDns() {
       return { success: true, messageKey: 'hostDnsWindowsDone' };
     }
     if (isLinux) {
-      await execAsync('systemd-resolve --flush-caches 2>/dev/null || resolvectl flush-caches 2>/dev/null || true');
-      return { success: true, messageKey: 'hostDnsLinuxDone' };
+      // Each tool is tried on its own: `|| true` used to hide the case where
+      // neither exists and the app reported a flush that never happened.
+      const attempts = [
+        ['resolvectl', ['flush-caches']],
+        ['systemd-resolve', ['--flush-caches']]
+      ];
+      const errors = [];
+      for (const [binary, args] of attempts) {
+        try {
+          await execAsync([binary, ...args].join(' '));
+          return { success: true, messageKey: 'hostDnsLinuxDone' };
+        } catch (err) {
+          errors.push(`${binary}: ${(err && err.message) || String(err)}`);
+        }
+      }
+      return {
+        success: false,
+        messageKey: 'hostDnsFlushError',
+        messageParams: { message: errors.join(' | ') }
+      };
     }
     await execAsync('sudo dscacheutil -flushcache; sudo killall -m DNSResponder');
     return { success: true, messageKey: 'hostDnsMacDone' };
@@ -217,7 +191,8 @@ export async function executeTuneTcp() {
       return { success: true, messageKey: 'hostTcpWindowsDone' };
     }
     if (isLinux) {
-      await execAsync('sysctl -w net.ipv4.tcp_fastopen=3 2>/dev/null');
+      // No `2>/dev/null`: a failure must reach the caller, not end in 0.
+      await execAsync('sysctl -w net.ipv4.tcp_fastopen=3');
       return { success: true, messageKey: 'hostTcpLinuxDone' };
     }
     return { success: false, messageKey: 'hostTcpUnsupported' };

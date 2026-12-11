@@ -26,7 +26,7 @@ import {
 import { getRealProcesses } from './src/shared/processes.js';
 import { getRealDisks } from './src/shared/disks.js';
 import { readNetworkThroughput } from './src/shared/networkStats.js';
-import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw } from './src/shared/hardwareEngine.js';
+import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics } from './src/shared/hardwareEngine.js';
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 import { normalizeRegistryType } from './src/shared/registryType.js';
 import {
@@ -424,9 +424,10 @@ export async function createApp() {
 
   // 1. Real System Hardware & OS Info
   app.get('/api/system/info', async (req, res) => {
-    if (isWindows && !cachedWinHw) {
-      await getWindowsHardwareCached().catch(() => {});
-    }
+    // Refresh on every request: the cache refetches itself once 45 s have gone
+    // by, but only when it is asked. Reading the imported cache here kept the
+    // temperature and the disk counters frozen at the boot sample.
+    const winHw = isWindows ? await getWindowsHardwareCached().catch(() => null) : null;
 
     const cpus = os.cpus();
     const distro = isLinux ? getLinuxDistroName() : isWindows ? `Microsoft Windows NT ${os.release()}` : os.type();
@@ -436,15 +437,21 @@ export async function createApp() {
     const cpuMetrics = getLiveCpuMetrics();
 
     let cpuTemp: number | null = null;
-    if (cachedWinHw?.temp) {
-      const t = Math.round(cachedWinHw.temp - 273.15);
+    if (typeof winHw?.temp === 'number' && winHw.temp > 0) {
+      const t = Math.round(winHw.temp - 273.15);
       if (Number.isFinite(t)) cpuTemp = t;
     }
 
+    // 0 bytes/s is a real idle reading; only a missing number is null.
+    const perSecondToMbps = (value: unknown): number | null => {
+      const bytes = typeof value === 'number' ? value : Number(value);
+      return Number.isFinite(bytes) && bytes >= 0 ? Number((bytes / (1024 * 1024)).toFixed(1)) : null;
+    };
     const diskStats = {
-      readMbps: cachedWinHw?.disk?.DiskReadBytesPerSec ? Number((cachedWinHw.disk.DiskReadBytesPerSec / (1024 * 1024)).toFixed(1)) : null,
-      writeMbps: cachedWinHw?.disk?.DiskWriteBytesPerSec ? Number((cachedWinHw.disk.DiskWriteBytesPerSec / (1024 * 1024)).toFixed(1)) : null,
-      diskTimePercent: cachedWinHw?.disk?.PercentDiskTime ?? null
+      readMbps: perSecondToMbps(winHw?.disk?.DiskReadBytesPerSec),
+      writeMbps: perSecondToMbps(winHw?.disk?.DiskWriteBytesPerSec),
+      diskTimePercent:
+        typeof winHw?.disk?.PercentDiskTime === 'number' ? winHw.disk.PercentDiskTime : null
     };
     const netStats = await readNetworkThroughput();
 
@@ -467,7 +474,8 @@ export async function createApp() {
       cpuUsagePercent: cpuMetrics ? cpuMetrics.cpuTotal : null,
       cpuCoresUsage: cpuMetrics ? cpuMetrics.cpuCores : null,
       cpuTemp,
-      loadAvg: os.loadavg(),
+      // Node reports [0, 0, 0] on Windows, which reads as a real load of zero.
+      loadAvg: process.platform === 'linux' ? os.loadavg() : null,
       networkInterfaces: os.networkInterfaces(),
       cpuDetails,
       ramDetails,
@@ -488,7 +496,7 @@ export async function createApp() {
     }
 
     try {
-      if (isWindows && !cachedWinHw) {
+      if (isWindows) {
         await getWindowsHardwareCached().catch(() => {});
       }
 
@@ -541,7 +549,8 @@ export async function createApp() {
   // 3. Real Drivers & Hardware Controllers from Host
   app.get('/api/system/drivers', async (req, res) => {
     if (!isSupported) {
-      return res.json({ drivers: [] });
+      // An empty list reads as "this host has none"; the platform is the reason.
+      return res.status(400).json({ errorKey: 'hostOsUnsupported', drivers: [] });
     }
     const drivers = await getRealDrivers();
     res.json({ drivers });
@@ -550,7 +559,7 @@ export async function createApp() {
   // 4. Real Installed Software on Host (Windows Registry / UWP & Linux packages)
   app.get('/api/system/software', async (req, res) => {
     if (!isSupported) {
-      return res.json({ software: [] });
+      return res.status(400).json({ errorKey: 'hostOsUnsupported', software: [] });
     }
     const softwareList = await getRealInstalledApps();
     res.json({ software: softwareList });
@@ -559,7 +568,7 @@ export async function createApp() {
   // 5. Real Host Services & Startup Items
   app.get('/api/system/services', async (req, res) => {
     if (!isSupported) {
-      return res.json({ services: [] });
+      return res.status(400).json({ errorKey: 'hostOsUnsupported', services: [] });
     }
     const services = await getRealStartupItems();
     res.json({ services });
@@ -568,7 +577,7 @@ export async function createApp() {
   // 6. Real Host System Configuration & Registry Issues
   app.get('/api/system/configuration', async (req, res) => {
     if (!isSupported) {
-      return res.json({ configurations: [] });
+      return res.status(400).json({ errorKey: 'hostOsUnsupported', configurations: [] });
     }
     const issues = await getRealRegistryIssues();
     res.json({ configurations: issues });
@@ -704,6 +713,17 @@ export async function createApp() {
     try {
       if (isWindows) {
         await execAdmin('pnputil.exe', ['/scan-devices'], { timeout: 120000, windowsHide: true });
+        // Exit 0 only says pnputil ran. Read the present-device list back: a
+        // scan Windows cannot enumerate is not a completed scan.
+        const { list, error } = await readHostList(
+          hostListScript('Get-PnpDevice -PresentOnly | Select-Object -ExpandProperty InstanceId')
+        );
+        // pnputil already ran: a read that failed, or a list that came back
+        // empty, is a missing confirmation, not a failed scan. Say so and leave
+        // the machine as it is.
+        if (error || list.length === 0) {
+          return res.json({ success: true, verified: false, messageKey: 'hostScanNotVerified' });
+        }
         res.json({ success: true, messageKey: 'hostScanPnpDone' });
       } else if (isLinux) {
         // No `|| true`: a missing udevadm must not report a scan that never ran.
@@ -953,7 +973,9 @@ export async function createApp() {
         for (const s of scripts) {
           await attempt({ key: 'hostScriptStep' }, async () => {
             const psScript = wrapPowerShellScript(s);
-            if (!psScript) return;
+            // An empty wrap means nothing would run. Counting it as applied
+            // made the tweak report success without a single step.
+            if (!psScript) throw new Error('El paso no tiene comando que ejecutar.');
             const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
             fs.writeFileSync(tmpFile, psScript, 'utf8');
             try {
@@ -1333,6 +1355,27 @@ export async function createApp() {
     }
     try {
       await execAdmin('winget', ['install', '--id', wingetId, '--silent', '--accept-package-agreements', '--accept-source-agreements'], { timeout: 300000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
+      // Exit 0 is winget's own report. Read the installed list back and look for
+      // the package id, which is ASCII and stays the same in every language.
+      let listed = '';
+      try {
+        ({ stdout: listed } = await execAdmin(
+          'winget',
+          ['list', '--id', wingetId, '--exact', '--accept-source-agreements'],
+          { timeout: 120000, windowsHide: true, maxBuffer: 1024 * 1024 * 10, elevate: false }
+        ));
+      } catch {
+        // The install command ended. Without the list there is nothing to read,
+        // so the result is unverified, not a failure.
+        return res.json({ success: true, verified: false, messageKey: 'hostWingetNotVerified' });
+      }
+      if (!listed.toLowerCase().includes(wingetId.toLowerCase())) {
+        return res.status(500).json({
+          success: false,
+          messageKey: 'hostWingetNotInstalled',
+          messageParams: { id: wingetId }
+        });
+      }
       res.json({ success: true, messageKey: 'hostWingetInstalled', messageParams: { id: wingetId } });
     } catch (err) {
       res.status(500).json({ success: false, ...(await actionFailure(err)) });
@@ -1487,10 +1530,30 @@ export async function createApp() {
       fs.writeFileSync(tmpFile, psScript, 'utf8');
       try {
         await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
-        res.json({ success: true, messageKey: 'hostTaskDisabled', messageParams: { name: taskName } });
       } finally {
         try { fs.unlinkSync(tmpFile); } catch {}
       }
+      // The script prints "Done" before the state is read. Ask Windows for the
+      // task state, worded by Windows itself so no language is assumed.
+      const { list, error } = await readHostList(
+        hostListScript(
+          `(Get-ScheduledTask -TaskPath ${psLiteral(resolvedTaskPath)} -TaskName ${psLiteral(taskName)}).State`
+        )
+      );
+      // A read error is not a failed change: Windows took the request, and the
+      // state is simply unknown.
+      if (error) {
+        return res.json({ success: true, verified: false, messageKey: 'hostTaskNotVerified' });
+      }
+      const taskState = String(list[0] ?? '').trim();
+      if (taskState !== 'Disabled') {
+        return res.status(500).json({
+          success: false,
+          messageKey: 'hostTaskStateUnchanged',
+          messageParams: { name: taskName, state: taskState || '—' }
+        });
+      }
+      res.json({ success: true, messageKey: 'hostTaskDisabled', messageParams: { name: taskName } });
     } catch (err) {
       res.status(500).json({ success: false, ...(await actionFailure(err)) });
     }

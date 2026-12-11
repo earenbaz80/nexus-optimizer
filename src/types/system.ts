@@ -197,8 +197,10 @@ export interface AuditLog {
 export interface TelemetryPoint {
   timeOffset: number;
   label: string;
-  cpu: number;
-  ram: number;
+  /** null when no measurement had arrived for that sample: 0 would read as a fall. */
+  cpu: number | null;
+  /** null when no measurement had arrived for that sample. */
+  ram: number | null;
   /** null when the host did not report disk throughput for that sample. */
   disk: number | null;
   net: number | null;
@@ -239,16 +241,19 @@ export interface RealRamDetailed {
   availableMb: number;
   usedMb: number;
   usedPercentage: number;
-  cachedMb: number;
-  buffersMb: number;
-  activeMb: number;
-  inactiveMb: number;
-  sharedMb: number;
+  /** Linux-only readings; null on Windows, where there is nothing to read. */
+  cachedMb: number | null;
+  buffersMb: number | null;
+  activeMb: number | null;
+  inactiveMb: number | null;
+  sharedMb: number | null;
   swapTotalMb: number;
   swapFreeMb: number;
-  pageSizeBytes: number;
-  pageSizeKb: number;
-  busWidth: string;
+  /** Page size read from the OS; null when it could not be read. */
+  pageSizeBytes: number | null;
+  pageSizeKb: number | null;
+  /** Module bus width is not read anywhere, so it stays null. */
+  busWidth: string | null;
   architecture: string;
   allocator: string;
 }

@@ -18,6 +18,9 @@ import { COMMAND_IDS } from '../shared/commandCatalog.js';
 
 const STUB_STDOUT = 'stub-output';
 
+/** Set by one test: the verification read fails while the command still runs. */
+const stubState = vi.hoisted(() => ({ failReads: false }));
+
 /**
  * `powercfg /list` is the one call whose output the handler parses before it
  * answers, so the stub feeds it a real-looking scheme list instead of the
@@ -68,7 +71,15 @@ vi.mock('child_process', () => {
                   ? 'Enabled'
                   : script.includes('Get-Service')
                     ? 'Manual'
-                    : 'stub-output';
+                    : script.includes('Get-PnpDevice')
+                      ? stubState.failReads
+                        ? JSON.stringify({ list: [], error: 'stub read failure' })
+                        : JSON.stringify({ list: ['PCI\\VEN_1234&DEV_5678'], error: '' })
+                      : script.includes('Get-ScheduledTask')
+                        ? JSON.stringify({ list: ['Disabled'], error: '' })
+                        : command.includes('winget') && commandArgs.includes('list')
+                          ? 'Google.Chrome  Google.Chrome  1.0.0  1.0.0'
+                          : 'stub-output';
     const callback = args[args.length - 1];
     if (typeof callback === 'function') {
       (callback as (error: Error | null, result: unknown) => void)(null, {
@@ -244,6 +255,24 @@ describe('gate de origen y sesión sobre todas las rutas mutantes', () => {
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it('informa «no verificado» cuando la relectura falla, no un fallo', async () => {
+    stubState.failReads = true;
+    try {
+      const res = await fetch(base + '/api/system/drivers/scan', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: base, cookie: COOKIE },
+        body: '{}'
+      });
+      const payload = (await res.json()) as { success?: boolean; verified?: boolean; messageKey?: string };
+
+      // pnputil ran; only the read of the device list failed.
+      expect(res.status).toBe(200);
+      expect(payload).toMatchObject({ success: true, verified: false, messageKey: 'hostScanNotVerified' });
+    } finally {
+      stubState.failReads = false;
+    }
   });
 
   it('responde 200 en todas con cookie y origen propio', async () => {

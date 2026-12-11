@@ -37,6 +37,20 @@ describe('coerceActionResult', () => {
       message: 'ok'
     });
   });
+
+  it('keeps a missing re-read apart from a failure', () => {
+    // The command ran and only the confirmation is missing: the caller must be
+    // able to tell this from a failed action.
+    expect(coerceActionResult({ success: true, verified: false, message: 'sin confirmar' }, 'ok', 'fail')).toEqual({
+      success: true,
+      verified: false,
+      message: 'sin confirmar'
+    });
+    expect(coerceActionResult({ success: true, message: 'ok' }, 'ok', 'fail')).toEqual({
+      success: true,
+      message: 'ok'
+    });
+  });
 });
 
 describe('partitionByResult', () => {

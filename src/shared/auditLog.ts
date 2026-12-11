@@ -27,7 +27,8 @@ export type AuditTextRecord =
       clean: CleanResultLike | null;
       categories: OptimizationCategoryLike[];
       afterHost: HostReading | null;
-      beforeRamUsedGb: number;
+      /** Read before the run; null when no reading had arrived yet. */
+      beforeRamUsedGb: number | null;
       /** null when the host did not report a percentage before the run. */
       beforeRamPct: number | null;
     }
@@ -76,10 +77,10 @@ function optimizationTexts(
   const ramLine =
     summary.afterRamUsedGb === null
       ? t('auditRamBeforeUnread')
-          .replace('{before}', String(record.beforeRamUsedGb))
-          .replace('{pct}', String(record.beforeRamPct ?? '?'))
+          .replace('{before}', record.beforeRamUsedGb === null ? t('measurementUnavailable') : String(record.beforeRamUsedGb))
+          .replace('{pct}', record.beforeRamPct === null ? t('measurementUnavailable') : String(record.beforeRamPct))
       : t('auditRamLine')
-          .replace('{before}', String(record.beforeRamUsedGb))
+          .replace('{before}', record.beforeRamUsedGb === null ? t('measurementUnavailable') : String(record.beforeRamUsedGb))
           .replace('{beforePct}', String(record.beforeRamPct ?? '?'))
           .replace('{after}', String(summary.afterRamUsedGb))
           .replace('{afterPct}', String(summary.afterRamPct));

@@ -45,7 +45,13 @@ export const AppInstallerPanel: React.FC = () => {
         body: JSON.stringify({ wingetId }),
       });
       const data = await res.json();
-      showToast(data.message || (data.success ? t('appInstInstalled') : t('appInstError')));
+      // The command may have run while the installed list could not be read:
+      // say that instead of claiming the install.
+      showToast(
+        data.verified === false
+          ? t('changeNotVerified')
+          : data.message || (data.success ? t('appInstInstalled') : t('appInstError'))
+      );
     } catch {
       showToast(t('appInstErrConnection'));
     } finally {
@@ -74,8 +80,10 @@ export const AppInstallerPanel: React.FC = () => {
         if (data.success) succeeded += 1;
         else failed.push(app.name);
         showToast(
-          data.message ||
-            (data.success ? t('appInstAppInstalled').replace('{name}', app.name) : t('appInstAppError').replace('{name}', app.name))
+          data.verified === false
+            ? `${app.name}: ${t('changeNotVerified')}`
+            : data.message ||
+                (data.success ? t('appInstAppInstalled').replace('{name}', app.name) : t('appInstAppError').replace('{name}', app.name))
         );
       } catch {
         failed.push(app.name);

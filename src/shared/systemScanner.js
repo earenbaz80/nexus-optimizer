@@ -763,17 +763,49 @@ export async function executeFixRegistryItem(data) {
 }
 /**
  * 7. TOGGLE STARTUP ITEM TRIGGER EXECUTION
+ *
+ * Disabling copies the Run value (name, type, command) to a backup file before
+ * it deletes it, so enabling can put it back. Nothing is deleted without that
+ * copy: a Run value that is gone cannot be restored from anywhere else.
  */
+const STARTUP_BACKUP_FILE = path.join(
+    process.env.APPDATA || path.join(os.homedir(), '.config'),
+    'NexusOptimizer',
+    'startup-backup.json'
+);
+
+/** The value `reg query` printed, or null when it printed none. */
+function parseRegValue(stdout) {
+    for (const line of String(stdout || '').split(/\r?\n/)) {
+        const match = /^\s{4}(.+?)\s{4}(REG_[A-Z_]+)\s{4}(.*)$/.exec(line);
+        if (match) return { name: match[1], type: match[2], data: match[3] };
+    }
+    return null;
+}
+
+function readStartupBackup() {
+    try {
+        const parsed = JSON.parse(fs.readFileSync(STARTUP_BACKUP_FILE, 'utf8'));
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    }
+    catch {
+        return {};
+    }
+}
+
+function writeStartupBackup(entries) {
+    fs.mkdirSync(path.dirname(STARTUP_BACKUP_FILE), { recursive: true });
+    fs.writeFileSync(STARTUP_BACKUP_FILE, JSON.stringify(entries, null, 2), 'utf8');
+}
+
+/** One entry per key and value name: the same name can live in two keys. */
+function startupBackupId(regKey, valueName) {
+    return `${regKey}\\${valueName}`.toLowerCase();
+}
+
 export async function executeToggleStartupItem(data) {
     if (!isWindows) {
         return { success: false, messageKey: 'hostStartupWindowsOnly', message: 'Startup management through the registry applies to Windows only.' };
-    }
-    if (data.enabled) {
-        return {
-            success: false,
-            messageKey: 'hostStartupEnableUnsupported',
-            message: 'Re-enabling a startup item requires restoring its original value; not supported yet.'
-        };
     }
     if (!data.regKey || !isValidRegistryKey(data.regKey)) {
         return { success: false, messageKey: 'hostStartupKeyInvalid', message: 'Invalid startup key.' };
@@ -781,9 +813,46 @@ export async function executeToggleStartupItem(data) {
     if (!data.valueName || !isValidRegistryValue(data.valueName)) {
         return { success: false, messageKey: 'hostStartupValueInvalid', message: 'Invalid startup value name.' };
     }
+    const id = startupBackupId(data.regKey, data.valueName);
     try {
+        if (data.enabled) {
+            const entries = readStartupBackup();
+            const entry = entries[id];
+            if (!entry) {
+                return {
+                    success: false,
+                    messageKey: 'hostStartupNoBackup'
+                };
+            }
+            await runPrivileged('reg.exe', ['add', entry.key, '/v', entry.name, '/t', entry.type, '/d', entry.data, '/f'], { timeout: 10000, windowsHide: true });
+            delete entries[id];
+            try { writeStartupBackup(entries); } catch { /* the value is back; a leftover copy is harmless */ }
+            return { success: true, message: `Startup entry ${entry.name} restored in ${entry.key}.` };
+        }
+
+        // Read the value first: the delete below cannot be undone without it.
+        const { stdout } = await execFileAsync('reg.exe', ['query', data.regKey, '/v', data.valueName], { timeout: 5000, windowsHide: true });
+        const value = parseRegValue(stdout);
+        if (!value) {
+            return { success: false, messageKey: 'hostStartupUnreadable' };
+        }
+        const entries = readStartupBackup();
+        entries[id] = {
+            key: data.regKey,
+            name: data.valueName,
+            type: value.type,
+            data: value.data,
+            disabledAt: new Date().toISOString()
+        };
+        try {
+            writeStartupBackup(entries);
+        }
+        catch (err) {
+            // No copy, no delete: stopping here keeps the entry working.
+            return { success: false, messageKey: 'hostStartupError', messageParams: { message: (err && err.message) || String(err) }, message: `Startup error: ${err.message}` };
+        }
         await runPrivileged('reg.exe', ['delete', data.regKey, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
-        return { success: true, messageKey: 'hostStartupDisabled', messageParams: { name: data.valueName }, message: `Startup entry ${data.valueName} disabled in the registry.` };
+        return { success: true, messageKey: 'hostStartupDisabled', messageParams: { name: data.valueName }, message: `Startup entry ${data.valueName} disabled in the registry. A copy was saved and can be restored from the app.` };
     }
     catch (err) {
         return { success: false, messageKey: 'hostStartupError', messageParams: { message: await permissionDetail(err) }, message: `Startup error: ${err.message}` };

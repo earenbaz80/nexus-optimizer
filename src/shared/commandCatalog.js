@@ -130,6 +130,17 @@ export const COMMAND_CATALOG = [
     label: 'Memory usage',
     aliases: ['free', 'free -h', 'mem'],
     exec: {
+      // The Windows values come from the same WMI class the hardware panel
+      // reads, in KB, so the output names its unit.
+      win32: {
+        bin: 'powershell.exe',
+        args: [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          "Get-CimInstance Win32_OperatingSystem | ForEach-Object { 'Total (KB): ' + $_.TotalVisibleMemorySize; 'Free  (KB): ' + $_.FreePhysicalMemory }"
+        ]
+      },
       linux: { bin: 'free', args: ['-h'] }
     }
   },

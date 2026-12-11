@@ -2,12 +2,20 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { downloadAsciiReport, reportTexts } from '../../utils/reportExporter';
-import { executeRealCommand } from '../../utils/realSystemEngine';
+import {
+  executeRealCommand,
+  executeRealFlushDns,
+  executeRealHostMemoryPurge,
+  executeRealPurge,
+  fetchRealHostInfo,
+  measureRealPing
+} from '../../utils/realSystemEngine';
+import { summarizeRamPurge } from '../../shared/ramPurge';
 import { COMMAND_IDS, resolveCommandId } from '../../shared/commandCatalog.js';
 import { readHealthScore } from '../../shared/healthReading';
 import { buildSysInfoText } from '../../shared/sysinfoReport';
 import { readTotalRam } from '../../shared/ramReading';
-import { Terminal as TerminalIcon, X, Play, RefreshCw, Download, Sparkles } from 'lucide-react';
+import { Terminal as TerminalIcon, X, Play, RefreshCw, Download } from 'lucide-react';
 
 interface CliTerminalModalProps {
   isOpen: boolean;
@@ -31,10 +39,8 @@ export const CliTerminalModal: React.FC<CliTerminalModalProps> = ({ isOpen, onCl
     totalCleanFreedMb,
     totalIssuesRepaired,
     lastOptimizationDate,
-    purgeRamNow,
     startSystemScan,
     executeOptimization,
-    flushDnsCache,
     t
   } = useSystem();
 
@@ -117,19 +123,43 @@ ${buildSysInfoText({
         type: 'output',
         text: t('cliTermChkdsk')
       });
-    } else if (lowerCmd === 'ping' || lowerCmd === 'flushdns') {
-      flushDnsCache();
+    } else if (lowerCmd === 'ping') {
+      // The only latency this app can measure is the round trip to its own
+      // service: the result shows that, not a ping to the internet.
+      const { latencyMs } = await measureRealPing();
       newLogs.push({
         id: (Date.now() + 1).toString(),
-        type: 'output',
-        text: t('cliTermPing')
+        type: latencyMs === null ? 'error' : 'output',
+        text:
+          latencyMs === null
+            ? t('cliTermPingFailed')
+            : t('cliTermPingResult').replace('{ms}', String(latencyMs))
+      });
+    } else if (lowerCmd === 'flushdns') {
+      const result = await executeRealFlushDns();
+      newLogs.push({
+        id: (Date.now() + 1).toString(),
+        type: result.success ? 'output' : 'error',
+        text: result.success
+          ? t('cliTermFlushDone').replace('{detail}', result.message ?? t('hostDnsDone'))
+          : t('cliTermFlushFailed').replace('{detail}', result.message ?? t('hostDnsFailed'))
       });
     } else if (lowerCmd === 'purge' || lowerCmd === 'ram') {
-      purgeRamNow();
+      // Same measurement the dashboard runs, so the line carries the MB that
+      // the app really freed, not a fixed text.
+      const beforeHost = await fetchRealHostInfo();
+      const [purge, hostPurge] = await Promise.all([executeRealPurge(), executeRealHostMemoryPurge()]);
+      const afterHost = await fetchRealHostInfo();
+      const summary = summarizeRamPurge({ purge, hostPurge, beforeHost, afterHost });
       newLogs.push({
         id: (Date.now() + 1).toString(),
-        type: 'output',
-        text: t('cliTermPurge')
+        type: summary.success ? 'output' : 'error',
+        text: summary.success
+          ? t('cliTermPurgeDone').replace('{mb}', String(summary.freedMb))
+          : t('cliTermPurgeFailed').replace(
+              '{detail}',
+              summary.failed.join('; ') || t('measurementUnavailable')
+            )
       });
     } else if (lowerCmd === 'scan' || lowerCmd === 'evaluar') {
       startSystemScan();
@@ -152,17 +182,8 @@ ${buildSysInfoText({
       newLogs.push({
         id: (Date.now() + 1).toString(),
         type: 'output',
-        text: t('cliTermReport')
+        text: t('cliTermReportDone')
       });
-    } else if (lowerCmd === 'matrix') {
-      newLogs.push({
-        id: (Date.now() + 1).toString(),
-        type: 'output',
-        text: `01001110 01000101 01011000 01010101 01010011 :: MATRIX SYS ACTIVE`
-      });
-      setHistory(newLogs);
-      setInputVal('');
-      return;
     } else {
       // Host execution is restricted to the shared whitelist: unknown input
       // never reaches a shell, it is rejected before leaving the app.

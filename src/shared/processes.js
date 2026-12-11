@@ -32,7 +32,7 @@ const isLinux = process.platform === 'linux';
  * @property {number|null} cpuPercentage
  * @property {number|null} memoryPercentage
  * @property {number|null} memoryMb
- * @property {string} status
+ * @property {string|null} status
  * @property {number|null} threads
  * @property {number|null} diskMbps
  * @property {number|null} networkKbps
@@ -149,7 +149,6 @@ $result = foreach ($p in Get-CimInstance Win32_PerfFormattedData_PerfProc_Proces
     cpuPercentage = $cpuPct
     memoryPercentage = $memPct
     memoryMb = $memMb
-    status = 'running'
     threads = if ($null -ne $p.ThreadCount) { [int]$p.ThreadCount } else { $null }
     sessionId = $null
     basePriority = if ($null -ne $p.PriorityBase) { [int]$p.PriorityBase } else { $null }
@@ -188,7 +187,8 @@ $result | Sort-Object -Property @{Expression={ if ($null -eq $_.cpuPercentage) {
         cpuPercentage: toNum(p.cpuPercentage),
         memoryPercentage: toNum(p.memoryPercentage),
         memoryMb: toNum(p.memoryMb),
-        status: p.status ? String(p.status) : 'running',
+        // Win32_Process has no reliable run state: null, not 'running'.
+        status: p.status ? String(p.status) : null,
         threads: toInt(p.threads),
         diskMbps: toNum(p.diskMbps),
         networkKbps: null,
@@ -244,16 +244,20 @@ async function getLinuxProcesses() {
     if (parts.length < 8) continue;
     const pid = toInt(parts[0]);
     if (pid === null) continue;
+    // A process with no name from `ps` is not shown: an empty row tells nothing.
+    const comm = parts.slice(7).join(' ').trim();
+    if (!comm) continue;
     rows.push({
       pid,
-      user: parts[1] || 'root',
+      // `ps` prints the account name; an unreadable one stays null, not 'root'.
+      user: parts[1] || null,
       cpu: toNum(parts[2]),
       mem: toNum(parts[3]),
       threads: toInt(parts[4]),
       nice: toInt(parts[5]),
       // ps STAT: R running, S/D sleeping, T stopped, Z zombie, I idle.
       state: linuxState(parts[6]),
-      comm: parts.slice(7).join(' ') || 'unknown'
+      comm
     });
     if (rows.length >= 40) break;
   }

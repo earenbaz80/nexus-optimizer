@@ -1,6 +1,6 @@
 import os from 'os';
 import fs from 'fs';
-import { exec } from 'child_process';
+import { exec, execFileSync } from 'child_process';
 import { promisify } from 'util';
 import { runPowerShellSlot, POWER_SHELL_PRIORITY } from './powerShellGate.js';
 
@@ -200,6 +200,29 @@ export function getRealCpuDetails() {
  * Real RAM details. Uses cached WMI data on Windows, /proc/meminfo on Linux.
  * No fabricated ramType/architecture/cachedKb/activeKb fallbacks.
  */
+/**
+ * Page size in bytes, read from the system with `getconf PAGESIZE` on Linux and
+ * macOS. Windows has no such command and only x64/ia32 use 4 KiB pages, so any
+ * other architecture stays null. Read once: it does not change at runtime.
+ */
+let pageSizeBytes;
+function readPageSizeBytes() {
+  if (pageSizeBytes !== undefined) return pageSizeBytes;
+  if (process.platform === 'win32') {
+    const arch = os.arch();
+    pageSizeBytes = arch === 'x64' || arch === 'ia32' ? 4096 : null;
+    return pageSizeBytes;
+  }
+  try {
+    const out = execFileSync('getconf', ['PAGESIZE'], { encoding: 'utf8', timeout: 2000 }).trim();
+    const value = Number.parseInt(out, 10);
+    pageSizeBytes = Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    pageSizeBytes = null;
+  }
+  return pageSizeBytes;
+}
+
 export function getRealRamDetails() {
   const totalMem = os.totalmem();
   let ramType = null;
@@ -215,11 +238,13 @@ export function getRealRamDetails() {
   let memTotalKb = Math.round(totalMem / 1024);
   let memFreeKb = Math.round(freeMem / 1024);
   let memAvailableKb = memFreeKb;
-  let cachedKb = 0;
-  let buffersKb = 0;
-  let activeKb = 0;
-  let inactiveKb = 0;
-  let shmemKb = 0;
+  // Linux-only readings: on Windows these stay null instead of a 0 that reads
+  // as a measured "nothing cached".
+  let cachedKb = null;
+  let buffersKb = null;
+  let activeKb = null;
+  let inactiveKb = null;
+  let shmemKb = null;
   let swapTotalKb = 0;
   let swapFreeKb = 0;
 
@@ -270,6 +295,7 @@ export function getRealRamDetails() {
   const freeMb = Math.round(memFreeKb / 1024);
   const availableMb = Math.round(memAvailableKb / 1024);
   const usedPercentage = Math.round((usedKb / (memTotalKb || 1)) * 100);
+  const pageBytes = readPageSizeBytes();
 
   return {
     ramType,
@@ -281,16 +307,18 @@ export function getRealRamDetails() {
     availableMb,
     usedMb,
     usedPercentage,
-    cachedMb: Math.round(cachedKb / 1024),
-    buffersMb: Math.round(buffersKb / 1024),
-    activeMb: Math.round(activeKb / 1024),
-    inactiveMb: Math.round(inactiveKb / 1024),
-    sharedMb: Math.round(shmemKb / 1024),
+    cachedMb: cachedKb === null ? null : Math.round(cachedKb / 1024),
+    buffersMb: buffersKb === null ? null : Math.round(buffersKb / 1024),
+    activeMb: activeKb === null ? null : Math.round(activeKb / 1024),
+    inactiveMb: inactiveKb === null ? null : Math.round(inactiveKb / 1024),
+    sharedMb: shmemKb === null ? null : Math.round(shmemKb / 1024),
     swapTotalMb: Math.round(swapTotalKb / 1024),
     swapFreeMb: Math.round(swapFreeKb / 1024),
-    pageSizeBytes: 4096,
-    pageSizeKb: 4,
-    busWidth: os.arch() === 'x64' ? '64-bit' : os.arch(),
+    pageSizeBytes: pageBytes,
+    pageSizeKb: pageBytes === null ? null : Math.round(pageBytes / 1024),
+    // The bus width of the memory modules is not read anywhere: null, not the
+    // width of the process architecture.
+    busWidth: null,
     architecture: null,
     allocator: process.platform === 'win32' ? 'Windows NT Virtual Memory Manager (Paging)' : 'Linux Kernel Slub/Buddy Allocator'
   };

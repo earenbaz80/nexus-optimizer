@@ -72,6 +72,11 @@ export interface RealHostInfo {
 export type ActionResult = {
   success: boolean;
   message: string;
+  /**
+   * False when the action ran but the host could not be read back to confirm
+   * it. The action is not a failure, and nothing was undone to "fix" it.
+   */
+  verified?: boolean;
   /** The host sent a key, not text: the audit log can rebuild it later. */
   messageKey?: string;
   messageParams?: Record<string, string | number>;
@@ -89,7 +94,8 @@ export interface RealHostProcess {
   memoryPercentage: number | null;
   memoryMb: number | null;
   name: string;
-  status: string;
+  /** Host state of the process; null when the host does not report one. */
+  status: string | null;
   threads: number | null;
   diskMbps?: number | null;
   networkKbps?: number | null;
@@ -231,7 +237,9 @@ export async function auditRealClientStorage(): Promise<RealStorageAudit> {
     sessionStorageBytes,
     resourceEntriesCount,
     resourceTransferBytes,
-    usedEstimated: usedBytes !== null
+    // True only when the figure was built from readable bytes: a real
+    // estimate says so, and the exact quota does not.
+    usedEstimated: usedBytes === null
   };
 }
 
@@ -556,24 +564,27 @@ function localizeEntries<T extends Record<string, any>>(items: T[]): T[] {
  * Turns a host result with a message key into text in the active language.
  * The scanner cannot translate: it does not know the active language.
  */
-function localizeHostResult(raw: unknown): { success: boolean; message: string } {
+function localizeHostResult(raw: unknown): { success: boolean; message: string; verified?: boolean } {
   const value = raw as {
     success?: unknown;
+    verified?: unknown;
     messageKey?: unknown;
     messageParams?: unknown;
     message?: unknown;
   } | null;
   const success = value?.success === true;
+  const unverified = value?.verified === false ? { verified: false } : {};
   if (typeof value?.messageKey === 'string' && value.messageKey) {
     return {
       success,
+      ...unverified,
       message: hostMessageText({
         key: value.messageKey,
         params: value.messageParams as Record<string, string | number> | undefined
       })
     };
   }
-  return { success, message: typeof value?.message === 'string' ? value.message : '' };
+  return { success, ...unverified, message: typeof value?.message === 'string' ? value.message : '' };
 }
 
 /**
@@ -627,7 +638,9 @@ export async function executeRealFixRegistry(registryData: unknown): Promise<{ s
 /**
  * Trigger real startup item toggle
  */
-export async function executeRealToggleStartup(startupData: unknown): Promise<{ success: boolean; message: string }> {
+export async function executeRealToggleStartup(
+  startupData: unknown
+): Promise<{ success: boolean; message: string; verified?: boolean }> {
   if (typeof window !== 'undefined' && window.electronAPI?.toggleStartupItem) {
     try {
       return localizeHostResult(await window.electronAPI.toggleStartupItem(startupData));
@@ -790,10 +803,14 @@ export function coerceActionResult(raw: unknown, successFallback: string, failur
   if (raw && typeof raw === 'object') {
     const value = raw as {
       success?: unknown;
+      verified?: unknown;
       message?: unknown;
       messageKey?: unknown;
       messageParams?: unknown;
     };
+    // A missing re-read travels with the result: callers must not claim the
+    // change as confirmed.
+    const unverified = value.verified === false ? { verified: false } : {};
     if (typeof value.success === 'boolean') {
       if (typeof value.messageKey === 'string' && value.messageKey) {
         const params =
@@ -802,15 +819,17 @@ export function coerceActionResult(raw: unknown, successFallback: string, failur
             : undefined;
         return {
           success: value.success,
+          ...unverified,
           message: hostMessageText({ key: value.messageKey, params }),
           messageKey: value.messageKey,
           messageParams: params
         };
       }
       const message = typeof value.message === 'string' ? value.message : '';
-      if (message) return { success: value.success, message };
+      if (message) return { success: value.success, ...unverified, message };
       return {
         success: value.success,
+        ...unverified,
         message: value.success ? successFallback : failureFallback
       };
     }

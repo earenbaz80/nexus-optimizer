@@ -76,9 +76,9 @@ powercfg -setactive scheme_current`,
 echo [*] Desaparcando núcleos de CPU...
 powercfg -setacvalueindex scheme_current sub_processor CPMINCORES 100
 powercfg -setactive scheme_current`,
-      bashSnippet: `# Desactivar estados de suspensión profunda en hilos de ejecución
-echo "[*] Desactivando reposo profundo de núcleos en Linux..."
-sysctl -w kernel.sched_autogroup_enabled=0 > /dev/null 2>&1`
+      // No safe Linux equivalent: the module stays out of the .sh script instead
+      // of running a setting that does not unpark cores.
+      bashSnippet: `# Desaparcar núcleos no tiene un comando seguro en Linux: este módulo solo se aplica en .ps1 y .bat.`
     },
     {
       id: 'updateCache',
@@ -102,7 +102,7 @@ net start bits >nul 2>&1`,
       bashSnippet: `# Limpiar caché de gestor de paquetes apt/dnf/pacman
 echo "[*] Limpiando caché de paquetes del sistema..."
 if command -v apt-get &> /dev/null; then
-  sudo apt-get clean && sudo apt-get autoremove -y
+  sudo apt-get clean
 elif command -v dnf &> /dev/null; then
   sudo dnf clean all
 elif command -v pacman &> /dev/null; then
@@ -310,37 +310,59 @@ echo ">>> Iniciando Optimización Personalizada Nexus Optimizer..."
       title: 'PowerShell (.ps1)',
       filename: 'Nexus_System_Optimization.ps1',
       ext: '.ps1',
-      description: 'Script completo estándar: purga profunda, reparación DISM y desactivación de telemetría.',
+      description: 'Script completo estándar: purga profunda, limpieza de componentes con DISM y desactivación de telemetría.',
       content: `# ==============================================================================
 # Nexus Optimizer - Script Completo de Optimización Nativa
 # Ejecutar en PowerShell como Administrador
 # ==============================================================================
 
+$failed = @()
+
 Write-Host ">>> Iniciando Suite de Mantenimiento Nexus Optimizer..." -ForegroundColor Cyan
 
 # 1. Purgar DNS
-Clear-DnsClientCache
-ipconfig /flushdns
+try { Clear-DnsClientCache -ErrorAction Stop } catch { $failed += "DNS (Clear-DnsClientCache): $($_.Exception.Message)" }
+ipconfig /flushdns | Out-Null
+if ($LASTEXITCODE -ne 0) { $failed += "DNS (ipconfig $LASTEXITCODE)" }
 
-# 2. Archivos Temporales
+# 2. Archivos temporales: se informan las carpetas que dejaron archivos en uso
 $TempDirs = @("$env:TEMP", "C:\\Windows\\Temp", "C:\\Windows\\Prefetch")
+$busy = @()
 foreach ($dir in $TempDirs) {
     if (Test-Path $dir) {
-        Get-ChildItem -Path $dir -Recurse -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+        # SilentlyContinue: one locked file must not stop the rest of the folder.
+        Get-ChildItem -Path $dir -Recurse -Force -ErrorAction SilentlyContinue |
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -ErrorVariable +busy
     }
 }
+if ($busy.Count -gt 0) { $failed += "Temporales: $($busy.Count) archivo(s) con error" }
 
 # 3. Vaciar Papelera
-Clear-RecycleBin -Force -ErrorAction SilentlyContinue
+try {
+    Clear-RecycleBin -Force -ErrorAction Stop
+} catch {
+    $failed += "Papelera: $($_.Exception.Message)"
+}
 
 # 4. Desactivar Telemetría DiagTrack
-Stop-Service -Name "DiagTrack" -Force -ErrorAction SilentlyContinue
-Set-Service -Name "DiagTrack" -StartupType Disabled -ErrorAction SilentlyContinue
+try {
+    Stop-Service -Name "DiagTrack" -Force -ErrorAction Stop
+    Set-Service -Name "DiagTrack" -StartupType Disabled -ErrorAction Stop
+} catch {
+    $failed += "DiagTrack: $($_.Exception.Message)"
+}
 
-# 5. ComponentCleanup DISM
+# 5. Limpieza de componentes con DISM (no es una reparación)
 dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase
+if ($LASTEXITCODE -ne 0) { $failed += "DISM (código $LASTEXITCODE)" }
 
-Write-Host ">>> ¡Mantenimiento Completado con Éxito!" -ForegroundColor Green
+if ($failed.Count -eq 0) {
+    Write-Host ">>> Mantenimiento terminado: los 5 pasos corrieron sin error." -ForegroundColor Green
+} else {
+    Write-Host ">>> Mantenimiento terminado con $($failed.Count) paso(s) con error:" -ForegroundColor Red
+    $failed | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+    exit 1
+}
 `
     },
     batch: {
@@ -351,21 +373,32 @@ Write-Host ">>> ¡Mantenimiento Completado con Éxito!" -ForegroundColor Green
       content: `@echo off
 title Nexus Optimizer Optimizer
 color 0b
+set FAILED=0
+set BUSY=0
 echo ========================================================
 echo       NEXUS OPTIMIZER - LIMPIEZA RAPIDA
 echo ========================================================
 echo [*] Vaciando caché de resolución DNS...
-ipconfig /flushdns
+ipconfig /flushdns >nul 2>&1
+if errorlevel 1 set FAILED=1
 echo [*] Purgando temporales...
-del /s /f /q "%temp%\\*.*" 2>nul
-del /s /f /q "C:\\Windows\\Temp\\*.*" 2>nul
+del /s /f /q "%temp%\\*.*" >nul 2>&1
+if errorlevel 1 set BUSY=1
+del /s /f /q "C:\\Windows\\Temp\\*.*" >nul 2>&1
+if errorlevel 1 set BUSY=1
 echo [*] Vaciando papelera...
-rd /s /q %systemdrive%\\$Recycle.bin 2>nul
+rd /s /q %systemdrive%\\$Recycle.bin >nul 2>&1
+if errorlevel 1 set BUSY=1
 echo [*] Desactivando telemetría...
 sc stop "DiagTrack" >nul 2>&1
 sc config "DiagTrack" start=disabled >nul 2>&1
+if errorlevel 1 set FAILED=1
 echo.
-echo [*] Optimización finalizada.
+if "%FAILED%%BUSY%"=="00" (
+  echo [*] Limpieza terminada sin errores en los pasos anteriores.
+) else (
+  echo [!] Terminó con pasos que no se pudieron completar: revisá los mensajes de arriba.
+)
 pause
 `
     },
@@ -381,13 +414,21 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
-echo "[1/4] Vaciando cachés DNS..."
+echo "[1/3] Vaciando cachés DNS..."
 systemd-resolve --flush-caches 2>/dev/null || resolvectl flush-caches 2>/dev/null
 
-echo "[2/4] Purgando archivos temporales y cachés..."
-rm -rf /tmp/* /var/tmp/* ~/.cache/* 2>/dev/null
+echo "[2/3] Purgando archivos temporales y cachés..."
+# Con sudo, ~ es la carpeta de root: se limpia la caché del usuario que llamó.
+if [ -n "$SUDO_USER" ] && command -v getent >/dev/null 2>&1; then
+  USER_HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+else
+  USER_HOME="$HOME"
+fi
+# An empty USER_HOME would turn the line below into /.cache/*
+[ -n "$USER_HOME" ] || USER_HOME="$HOME"
+rm -rf /tmp/* /var/tmp/* "$USER_HOME/.cache/"* 2>/dev/null
 
-echo "[3/4] Limpiando paquetes huerfanos..."
+echo "[3/3] Limpiando paquetes huerfanos..."
 if command -v apt-get &> /dev/null; then
   apt-get clean && apt-get autoremove -y
 elif command -v dnf &> /dev/null; then

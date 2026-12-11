@@ -627,6 +627,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const config = JSON.parse(text);
       if (config.theme) setTheme(config.theme);
       if (typeof config.soundBeepEnabled === 'boolean') setSoundBeepEnabled(config.soundBeepEnabled);
+      // The export carries the run history, so the import puts it back instead
+      // of silently dropping a field the file brings.
+      if (Array.isArray(config.optimizationHistory)) {
+        localStorage.setItem('nexus_optimization_history', JSON.stringify(config.optimizationHistory));
+      }
       showToast(t('toastConfigImported'));
     } catch {
       showToast(t('toastConfigImportFailed'));
@@ -711,7 +716,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     uninstallString: s.uninstallString,
     isUwp: s.isUwp,
     packageName: s.packageName,
-    isBloatware: s.isBloatware || s.category?.toLowerCase().includes('game') || s.sizeMb > 800,
+    // Only the host's label marks bloatware: a large install or a game category
+    // is not a measurement of it.
+    isBloatware: Boolean(s.isBloatware),
     residualFiles: [],
     residualRegistry: [],
     uninstallStatus: 'idle'
@@ -873,7 +880,6 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       // Update Telemetry with REAL metrics
       setTelemetry((prev) => {
-        const coresCount = host?.cpuCoresCount || report.hardware.cpuCores;
         const detectedDeviceMemoryGb = report.hardware.deviceMemoryGb;
         const ramTotalGb = host ? Math.round(host.totalMemMb / 1024) : (typeof detectedDeviceMemoryGb === 'number' ? detectedDeviceMemoryGb : 0);
         const ramUsedGb = host ? Number((host.usedMemMb / 1024).toFixed(1)) : 0;
@@ -886,11 +892,12 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ? Math.min(100, Math.max(0, host.cpuUsagePercent))
           : prev.cpuTotal;
 
+        // Only the host reports per-core usage. Without it the array keeps the
+        // last real reading: copying the total into every core drew a flat
+        // "per-core" panel that was never measured.
         const coresArray = host?.cpuCoresUsage && host.cpuCoresUsage.length > 0
           ? host.cpuCoresUsage
-          : cpuLoad !== null
-            ? Array.from({ length: coresCount }).map(() => cpuLoad)
-            : prev.cpuCores;
+          : prev.cpuCores;
 
         const realCpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : prev.cpuTemp;
         const realGpuTemp = prev.gpuTemp;
@@ -1003,16 +1010,12 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
           // Boost profiles are a UI preference only; they must not alter measured CPU usage.
 
-          // Use real per-core CPU usage if available
-          const coresCount = host?.cpuCoresCount || prev.cpuCores.length || 4;
-          let newCores: number[];
-          if (host?.cpuCoresUsage && host.cpuCoresUsage.length > 0) {
-            newCores = host.cpuCoresUsage;
-          } else if (cpuLoad !== null) {
-            newCores = Array.from({ length: coresCount }).map(() => cpuLoad);
-          } else {
-            newCores = prev.cpuCores;
-          }
+          // Only the host reports per-core usage. Copying the total into every
+          // core drew a flat "per-core" panel that was never measured.
+          const newCores: number[] =
+            host?.cpuCoresUsage && host.cpuCoresUsage.length > 0
+              ? host.cpuCoresUsage
+              : prev.cpuCores;
 
           const realCpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : prev.cpuTemp;
           const realGpuTemp = prev.gpuTemp;
@@ -1025,10 +1028,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               : null;
 
           const nextTimeSeries = appendTelemetryPoint(prev.historyTimeSeries, {
-            // A gap in the series is not a 0% CPU reading, but the chart needs a
-            // number to keep its time axis; the textual value stays "no disponible".
-            cpu: cpuLoad ?? 0,
-            ram: ramPct ?? 0,
+            // A gap stays a gap: the point records null, so the series shows a
+            // hole instead of a 0% reading nobody measured.
+            cpu: cpuLoad,
+            ram: ramPct,
             disk: diskTotalMbps === null ? null : Math.round(diskTotalMbps),
             net: pingRes?.latencyMs ?? null
           });
@@ -1039,7 +1042,12 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             if (now - lastAlertTimeRef.current > 40000) {
               lastAlertTimeRef.current = now;
               soundEffects.telemetryWarning();
-              const alertText = `${t('alertOverloadToast')} ${ramPct}% (CPU: ${cpuLoad}%).`;
+              // Only the readings that exist go in the notice: a missing one is
+              // not a zero and must not print as "null".
+              const alertParts: string[] = [];
+              if (ramPct !== null) alertParts.push(`RAM: ${ramPct}%`);
+              if (cpuLoad !== null) alertParts.push(`CPU: ${cpuLoad}%`);
+              const alertText = `${t('alertOverloadToast')} ${alertParts.join(' · ')}.`;
               showToast(alertText);
 
               try {
@@ -1245,7 +1253,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setScanProgress(0);
     setCurrentScanningCategory(t('scanPhasePurge'));
 
-    const beforeRamUsedGb = telemetry.ramUsedGb;
+    // With no reading yet, the audit line says "no disponible" instead of 0 GB.
+    const beforeRamUsedGb = telemetry.ramPercentage === null ? null : telemetry.ramUsedGb;
     const beforeRamPct = telemetry.ramPercentage;
 
     const [purge, clean] = await Promise.all([
@@ -1314,14 +1323,16 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       localStorage.setItem('nexus_optimization_history', JSON.stringify(history.slice(0, 20)));
     } catch { /* ignore */ }
 
+    const beforeText = beforeRamUsedGb === null ? t('measurementUnavailable') : String(beforeRamUsedGb);
+    const beforePctText = beforeRamPct === null ? t('measurementUnavailable') : String(beforeRamPct);
     const ramLine =
       summary.afterRamUsedGb === null
         ? t('auditRamBeforeUnread')
-            .replace('{before}', String(beforeRamUsedGb))
-            .replace('{pct}', String(beforeRamPct ?? '?'))
+            .replace('{before}', beforeText)
+            .replace('{pct}', beforePctText)
         : t('auditRamLine')
-            .replace('{before}', String(beforeRamUsedGb))
-            .replace('{beforePct}', String(beforeRamPct ?? '?'))
+            .replace('{before}', beforeText)
+            .replace('{beforePct}', beforePctText)
             .replace('{after}', String(summary.afterRamUsedGb))
             .replace('{afterPct}', String(summary.afterRamPct));
 
@@ -1409,12 +1420,6 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setDriverScanResults(null);
     if (soundBeepEnabled) soundEffects.scanTick();
 
-    // Trigger real hardware bus scan on host; report a real failure instead of
-    // swallowing it (the inventory below is refreshed from its own fetch).
-    void executeRealHardwareDriverScan().then((res) => {
-      if (!res.success) showToast(res.message || t('toastScanHwFailed'));
-    });
-
     const runId = ++driverScanRunRef.current;
     setDriverScanProgress(15);
     setDriverScanCurrentDevice(t('scanPhaseHwBus'));
@@ -1422,6 +1427,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const scan = await executeRealHardwareDriverScan();
     if (driverScanRunRef.current !== runId) return;
     if (!scan.success) showToast(scan.message || t('toastScanHwFailed'));
+    else if (scan.verified === false) showToast(scan.message || t('changeNotVerified'));
 
     setDriverScanProgress(55);
     setDriverScanCurrentDevice(t('scanPhaseDrivers'));
@@ -1730,6 +1736,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         result.message ||
           t(newEnabled ? 'toastStartupFailedEnable' : 'toastStartupFailedDisable').replace('{name}', item.name)
       );
+      return;
+    }
+
+    // The change ran but the state could not be read back: report that and
+    // leave the list as it is, instead of showing a state nobody confirmed.
+    if (result.verified === false) {
+      showToast(result.message || t('changeNotVerified'));
       return;
     }
 
