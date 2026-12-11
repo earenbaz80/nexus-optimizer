@@ -79,8 +79,6 @@ const PROMISE_PATTERNS: Array<{ label: string; pattern: RegExp }> = [
     pattern: /(ningún|ningun|aucune|nessuna|keine|nenhum|sem|no)\s+(tipo de\s+)?(simulación|simulation|simulazione|simulação)/i
   },
   { label: 'no simulation policy (ja)', pattern: /シミュレーション.{0,20}許可されません/ },
-  // The benchmark tiers name score ranges, not hardware classes nobody tested.
-  { label: 'invented tier', pattern: /tier\s*1|ultra\s+tier/i },
   // The gaming profile only switches the Windows plan; it does not boost anything.
   { label: 'invented turbo profile', pattern: /turbo gaming|gaming pro/i }
 ];
@@ -640,6 +638,26 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     key: /^(rtmIpcBenchmark|rptHwIpc)$/,
     label: 'IPC, FLOPS or live claim',
     pattern: /\bIPC\b|\bFLOPS?\b|instructions per cycle|en vivo|\blive\b|echtzeit|temps réel|tempo reale|リアルタイム/i
+  },
+  {
+    // The tier only bands this test's own score. It names no hardware class,
+    // no use case and no rank above anything the user did not buy.
+    key: /^hwBenchTier(?!Unmeasured$)/,
+    label: 'hardware class in a score band',
+    pattern: /gamer|gaming|ultra|enterprise|workstation|high performance|alto rendimiento|hohe leistung|hautes performances|\bhigh\b|basic|básic|basique|basis|standard|estándar|oficina|office|büro|bureau|multitarea|multitasking|premium|extreme|ahorro|power saving|energiespar|économie|\btier\b/i
+  },
+  {
+    // Each band has to state the numeric range the code applies.
+    key: /^hwBenchTier(?!Unmeasured$)/,
+    label: 'score band without a numeric range',
+    pattern: /^[^\d]*$/i
+  },
+  {
+    // The value is a band of this test's score, so the row names a band and
+    // not a category of hardware.
+    key: /^rptBmTier$/,
+    label: 'hardware category in the score band row',
+    pattern: /categor|kategorie|catégorie|カテゴリ|\btier\b|ティア/i
   },
 ];
 
