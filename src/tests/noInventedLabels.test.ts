@@ -616,6 +616,12 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'multi-core claim',
     pattern: /multi-?core|multinúcleo|multinucleo|multi-cœur|multicore|マルチコア/i
   },
+  {
+    // navigator.hardwareConcurrency reports logical processors, not CPU cores.
+    key: /^rptHwCores$/,
+    label: 'CPU core claim',
+    pattern: /\bcpu\b|cores?|\bkerne\b|cœurs?|núcleos?|コア/i
+  },
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */

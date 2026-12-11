@@ -103,7 +103,7 @@ describe('generateAsciiReport', () => {
 
     for (const label of [
       '* Procesador (CPU)',
-      '* Núcleos CPU',
+      '* Procesadores lógicos',
       '* Arquitectura',
       '* Rendimiento IPC',
       '* Procesador Gráfico',
@@ -160,7 +160,7 @@ describe('generateAsciiReport', () => {
 
     expect(lineWith(text, 'Índice de registro y arranque')).toContain('92%');
     expect(lineWith(text, '* Procesador (CPU)')).toContain('AMD Ryzen 9 7950X');
-    expect(lineWith(text, '* Núcleos CPU')).toContain('16 núcleos');
+    expect(lineWith(text, '* Procesadores lógicos')).toContain('16 núcleos');
     expect(lineWith(text, '* Arquitectura')).toContain('x86_64');
     expect(lineWith(text, '* Rendimiento IPC')).toContain('4210 FLOPS/ms');
     expect(lineWith(text, '* Procesador Gráfico')).toContain('NVIDIA GeForce RTX 4070');
@@ -293,7 +293,7 @@ describe('generateAsciiReport', () => {
     const text = generateAsciiReport({ ...baseData, report: fallback, hostInfo: {} });
     const hardwareArchLine = text.split('\n').filter((line) => line.includes('* Arquitectura'))[0];
 
-    expect(lineWith(text, '* Núcleos CPU')).toContain('no disponible');
+    expect(lineWith(text, '* Procesadores lógicos')).toContain('no disponible');
     expect(hardwareArchLine).toContain('no disponible');
     expect(text).not.toContain('x86_64');
   });
