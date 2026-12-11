@@ -24,6 +24,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history and tags: the notes list the commits since the tag
+          # before this one.
+          fetch-depth: 0
 
       - name: Check tag matches package.json version
         # A tag v1.0.1 on a tree that still says 1.0.0 would publish an installer
@@ -84,10 +88,92 @@ jobs:
           [System.IO.File]::WriteAllText($sums, $text, [System.Text.Encoding]::ASCII)
           Get-Content $sums
 
+      - name: Write release notes
+        # Builds the notes instead of using --generate-notes. The file table and
+        # the checksums come from the files and the SHA256SUMS.txt this job just
+        # made, so the page cannot describe a file that was not uploaded.
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $upload = (Resolve-Path 'dist-electron-build/upload').Path
+          $sumsPath = Join-Path $upload 'SHA256SUMS.txt'
+
+          $hashByName = @{}
+          foreach ($line in Get-Content $sumsPath) {
+            if ($line.Trim() -eq '') { continue }
+            $parts = $line -split '  ', 2
+            $hashByName[$parts[1]] = $parts[0]
+          }
+
+          $rows = @(
+            foreach ($file in Get-ChildItem $upload -File | Sort-Object Name) {
+              if ($file.Name -eq 'SHA256SUMS.txt') { continue }
+              $bytes = [string]::Format([cultureinfo]'es-ES', '{0:N0}', $file.Length)
+              $mib = [string]::Format([cultureinfo]'es-ES', '{0:N1}', $file.Length / 1MB)
+              "| ``$($file.Name)`` | $bytes bytes ($mib MiB) | ``$($hashByName[$file.Name])`` |"
+            }
+          )
+
+          # Commits since the tag before this one, taken from the history the
+          # checkout fetched.
+          $previous = git describe --tags --abbrev=0 "$tag^" 2>$null
+          if ($LASTEXITCODE -eq 0 -and $previous) {
+            $changes = @(('Cambios desde ' + $previous + ':')) + @('') + @(
+              git log --no-merges --pretty=format:'- %s' "$previous..$tag"
+            )
+          } else {
+            $changes = @('- Primera version publicada.')
+          }
+
+          $setupName = (Get-ChildItem $upload -Filter '*Setup*.exe' | Select-Object -First 1).Name
+
+          $body = @()
+          $body += ('Version ' + $version + ' de Nexus Optimizer para Windows 10 u 11, 64 bits.')
+          $body += ''
+          $body += '## Archivos adjuntos'
+          $body += ''
+          $body += '| Archivo | Tamaño | SHA-256 |'
+          $body += '|---|---|---|'
+          $body += $rows
+          $body += '| `SHA256SUMS.txt` | SHA-256 de los archivos de arriba. |  |'
+          $body += ''
+          $body += '## Cambios'
+          $body += ''
+          $body += $changes
+          $body += ''
+          $body += '## Cómo verificar los checksums'
+          $body += ''
+          $body += '1. Bajá `SHA256SUMS.txt` junto con el `.exe` que vas a usar, a la misma carpeta.'
+          $body += '2. Calculá el hash del archivo que bajaste.'
+          $body += '   - En Windows, con PowerShell:'
+          $body += '     ```powershell'
+          $body += ('     get-filehash -Algorithm SHA256 -LiteralPath "' + $setupName + '"')
+          $body += '     ```'
+          $body += '   - En Linux o macOS:'
+          $body += '     ```bash'
+          $body += ('     sha256sum ' + $setupName)
+          $body += '     ```'
+          $body += '3. Compará el valor con la línea de `SHA256SUMS.txt` que tiene el mismo nombre de archivo. Tienen que ser iguales.'
+          $body += ''
+          $body += 'En Linux o macOS podés hacer los dos pasos de una vez: `sha256sum -c SHA256SUMS.txt`. El archivo usa el formato de `sha256sum`: el hash, dos espacios y el nombre del archivo.'
+          $body += ''
+          $body += 'Si el valor no coincide, no ejecutes el archivo y bajalo de nuevo.'
+          $body += ''
+          $body += '## Requisitos'
+          $body += ''
+          $body += 'Windows 10 u 11, 64 bits. Las acciones que tocan el sistema piden confirmación de administrador; si se cancela, la app lo informa y no aplica el cambio.'
+
+          $notesPath = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText($notesPath, (($body -join "`n") + "`n"), $utf8)
+          Write-Host "notas escritas en $notesPath"
+          Get-Content $notesPath
+
       - name: Publish release
         # Creates the release if the tag has none, then attaches the installers
-        # and their checksums. Re-running the job replaces the assets instead of
-        # failing.
+        # and their checksums. Re-running the job replaces the notes and the
+        # assets instead of failing.
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = "${{ github.ref_name }}"
@@ -105,8 +191,13 @@ jobs:
 
           $files | ForEach-Object { Write-Host "adjunto: $_" }
 
+          $version = $tag.TrimStart('v')
+          $notesPath = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "Nexus Optimizer $tag" --generate-notes
+            gh release create $tag --title "Nexus Optimizer $version" --notes-file $notesPath
+          } else {
+            gh release edit $tag --title "Nexus Optimizer $version" --notes-file $notesPath
           }
           gh release upload $tag @files --clobber
