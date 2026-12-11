@@ -674,6 +674,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'technical recommendation claim',
     pattern: /recomend|recommend|empfehl|recommand|raccomand|推奨/i
   },
+  {
+    // The scan asks the host to re-detect devices and reads the installed
+    // lists; it audits no bus and inspects no hardware.
+    key: /^(manualScanDesc|manualScanHwidTitle|manualScanPlatformAudited)$/,
+    label: 'audit or direct inspection claim',
+    pattern: /audit|auditor|prüf|inspecc|inspect|ispezion|検査|buses? de datos|datenbus|bus de données|bus dati|データ バス/i
+  },
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */
