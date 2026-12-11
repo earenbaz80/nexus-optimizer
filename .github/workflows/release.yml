@@ -51,23 +51,34 @@ jobs:
         # stays the single place that touches the release.
         run: npm run electron:build:win -- --publish never
 
-      - name: Write SHA256SUMS.txt
-        # Same format as the v1.0.0 release: hash, two spaces, file name. The
-        # hashes come from the files this job just built, so they describe what
-        # the release actually carries.
+      - name: Prepare upload names and SHA256SUMS.txt
+        # electron-builder names the files with spaces ("Nexus Optimizer
+        # Setup 1.0.2.exe"). GitHub turns those spaces into dots on upload, so
+        # the asset ends up with a name nobody wrote down. Copy them to
+        # "upload/" with dots already in place, hash those copies, and upload
+        # exactly these names: the asset, the checksum line and the notes all
+        # say the same thing.
         run: |
           $ErrorActionPreference = 'Stop'
+          $out = 'dist-electron-build/upload'
+          Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $out | Out-Null
+
           $installers = @(
             Get-ChildItem dist-electron-build -Filter '*.exe' |
               Where-Object { $_.Name -notlike '*__uninstaller*' }
           )
           if ($installers.Count -eq 0) { throw 'No se genero ningun instalador en dist-electron-build' }
+
           $lines = foreach ($file in $installers) {
-            $hash = (Get-FileHash -Algorithm SHA256 -Path $file.FullName).Hash.ToLower()
-            "$hash  $($file.Name)"
+            $name = $file.Name -replace ' ', '.'
+            $target = Join-Path $out $name
+            Copy-Item -Path $file.FullName -Destination $target
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $target).Hash.ToLower()
+            "$hash  $name"
           }
-          Set-Content -Path 'dist-electron-build/SHA256SUMS.txt' -Value $lines -Encoding ascii
-          Get-Content 'dist-electron-build/SHA256SUMS.txt'
+          Set-Content -Path (Join-Path $out 'SHA256SUMS.txt') -Value $lines -Encoding ascii
+          Get-Content (Join-Path $out 'SHA256SUMS.txt')
 
       - name: Publish release
         # Creates the release if the tag has none, then attaches the installers
@@ -76,13 +87,18 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = "${{ github.ref_name }}"
-          $installers = @(
-            Get-ChildItem dist-electron-build -Filter '*.exe' |
-              Where-Object { $_.Name -notlike '*__uninstaller*' } |
-              ForEach-Object { $_.FullName }
-          )
-          if ($installers.Count -eq 0) { throw 'No se genero ningun instalador en dist-electron-build' }
-          $files = $installers + (Resolve-Path 'dist-electron-build/SHA256SUMS.txt').Path
+          $files = @(Get-ChildItem 'dist-electron-build/upload' -File | ForEach-Object { $_.FullName })
+          if ($files.Count -eq 0) { throw 'No hay archivos para subir en dist-electron-build/upload' }
+
+          # A release without its checksums is not published: stop before the
+          # upload instead of noticing after the files are out.
+          $sums = @($files | Where-Object { (Split-Path $_ -Leaf) -eq 'SHA256SUMS.txt' })
+          if ($sums.Count -ne 1) { throw 'SHA256SUMS.txt no quedo entre los archivos a subir' }
+
+          # Asset names must match the notes and the checksum lines: no spaces.
+          $spaced = @($files | Where-Object { (Split-Path $_ -Leaf) -match ' ' })
+          if ($spaced.Count -gt 0) { throw ('Nombres con espacios: ' + ($spaced -join ', ')) }
+
           $files | ForEach-Object { Write-Host "adjunto: $_" }
 
           gh release view $tag *> $null
