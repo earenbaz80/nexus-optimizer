@@ -1,0 +1,66 @@
+name: Release
+
+# A tag is the only trigger: the installer that gets published is the one this
+# job builds from that commit, not an .exe made on a developer machine.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      # No code-signing certificate in CI: electron-builder must not look for one.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Electron binary
+        # electron 44 no longer ships a postinstall, so npm ci leaves
+        # node_modules/electron/dist empty and electronDist fails.
+        run: node node_modules/electron/install.js
+
+      - name: Build
+        run: npm run build
+
+      - name: Package (NSIS installer and portable)
+        run: npx electron-builder --win --publish never
+
+      - name: Publish release
+        # Creates the release if the tag has none, then attaches the installers.
+        # Re-running the job replaces the assets instead of failing.
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ github.ref_name }}"
+          $files = @(
+            Get-ChildItem dist-electron-build -Filter '*.exe' |
+              Where-Object { $_.Name -notlike '*__uninstaller*' } |
+              ForEach-Object { $_.FullName }
+          )
+          if ($files.Count -eq 0) { throw 'No se genero ningun instalador en dist-electron-build' }
+          $files | ForEach-Object { Write-Host "adjunto: $_" }
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Nexus Optimizer $tag" --generate-notes
+          }
+          gh release upload $tag @files --clobber
