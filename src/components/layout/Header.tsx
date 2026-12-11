@@ -417,7 +417,7 @@ export const Header: React.FC<HeaderProps> = () => {
                 <HelpTooltip
                   title={t('tooltip_ram_purge_title')}
                   text={t('tooltip_ram_purge_text')}
-                  position="bottom"
+                  position="bottom-end"
                 />
               </div>
             </div>
