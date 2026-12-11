@@ -206,14 +206,25 @@ export async function executeScanDrivers() {
     return { success: false, messageKey: 'hostScanWindowsOnly' };
   }
   try {
-    const { stdout } = await execAsync('pnputil /scan-devices');
-    const output = stdout.split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
-    return output
-      ? { success: true, message: output }
-      : { success: true, messageKey: 'hostScanPnpQuiet' };
+    await execAsync('pnputil /scan-devices', { timeout: 120000 });
   } catch (err) {
     return { success: false, messageKey: 'hostScanFailedDetail', messageParams: { message: await permissionDetail(err) } };
   }
+  // Exit 0 only says pnputil ran. Read the present devices back, as the local
+  // API does: a scan the host cannot enumerate is not a completed scan, and a
+  // failed read is a missing confirmation, not a failed scan.
+  try {
+    const { stdout } = await execAsync(
+      'powershell.exe -NoProfile -NonInteractive -Command "(Get-PnpDevice -PresentOnly | Measure-Object).Count"'
+    );
+    const devices = Number.parseInt(stdout.trim(), 10);
+    if (!Number.isFinite(devices) || devices === 0) {
+      return { success: true, verified: false, messageKey: 'hostScanNotVerified' };
+    }
+  } catch {
+    return { success: true, verified: false, messageKey: 'hostScanNotVerified' };
+  }
+  return { success: true, messageKey: 'hostScanPnpDone' };
 }
 
 // All exports are declared above via `export function` or `export { ... } from`.

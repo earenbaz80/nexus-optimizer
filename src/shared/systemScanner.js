@@ -659,6 +659,19 @@ export async function executeRealUninstall(data) {
         if (isWindows) {
             try {
                 await runPowerShell(`Remove-AppxPackage -Package "${data.packageName}" -ErrorAction Stop`, { strict: true });
+                // Exit 0 only says the cmdlet returned. Read the package back for
+                // this user: one that is still listed was not removed.
+                const left = await runPowerShell(
+                    `if (Get-AppxPackage -Package "${data.packageName}") { 'STILL' } else { 'GONE' }`
+                );
+                if (left.includes('STILL')) {
+                    return {
+                        success: false,
+                        messageKey: 'hostUwpStillInstalled',
+                        messageParams: { name: data.packageName },
+                        message: `Windows Store app (${data.packageName}) is still installed for this user.`
+                    };
+                }
                 return { success: true, messageKey: 'hostUwpUninstalled', messageParams: { name: data.packageName }, message: `Windows Store app (${data.packageName}) uninstalled.` };
             }
             catch (err) {

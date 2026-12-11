@@ -1677,10 +1677,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       afterGb === null
         ? t('auditRamAfterUnread')
         : t('auditRamLine')
-            .replace('{before}', String(summary.beforeRamUsedGb ?? '?'))
-            .replace('{beforePct}', String(summary.beforeRamPct ?? '?'))
+            .replace('{before}', summary.beforeRamUsedGb === null ? t('measurementUnavailable') : String(summary.beforeRamUsedGb))
+            .replace('{beforePct}', summary.beforeRamPct === null ? t('measurementUnavailable') : String(summary.beforeRamPct))
             .replace('{after}', String(afterGb))
-            .replace('{afterPct}', String(summary.afterRamPct ?? '?'));
+            .replace('{afterPct}', summary.afterRamPct === null ? t('measurementUnavailable') : String(summary.afterRamPct));
 
     const run: AuditTextRecord = {
       kind: 'ramPurge',

@@ -62,6 +62,11 @@ function failureLine(failed: string[], t: (key: string) => string): string[] {
   return failed.length > 0 ? [t('auditFailures').replace('{list}', failed.join(' '))] : [];
 }
 
+/** A reading, or "no disponible" when the host did not report it. */
+function reading(value: number | null, t: (key: string) => string): string {
+  return value === null ? t('measurementUnavailable') : String(value);
+}
+
 function optimizationTexts(
   record: Extract<AuditTextRecord, { kind: 'optimization' }>,
   t: (key: string) => string
@@ -77,13 +82,13 @@ function optimizationTexts(
   const ramLine =
     summary.afterRamUsedGb === null
       ? t('auditRamBeforeUnread')
-          .replace('{before}', record.beforeRamUsedGb === null ? t('measurementUnavailable') : String(record.beforeRamUsedGb))
-          .replace('{pct}', record.beforeRamPct === null ? t('measurementUnavailable') : String(record.beforeRamPct))
+          .replace('{before}', reading(record.beforeRamUsedGb, t))
+          .replace('{pct}', reading(record.beforeRamPct, t))
       : t('auditRamLine')
-          .replace('{before}', record.beforeRamUsedGb === null ? t('measurementUnavailable') : String(record.beforeRamUsedGb))
-          .replace('{beforePct}', String(record.beforeRamPct ?? '?'))
+          .replace('{before}', reading(record.beforeRamUsedGb, t))
+          .replace('{beforePct}', reading(record.beforeRamPct, t))
           .replace('{after}', String(summary.afterRamUsedGb))
-          .replace('{afterPct}', String(summary.afterRamPct));
+          .replace('{afterPct}', reading(summary.afterRamPct, t));
 
   return {
     action: summary.success ? t('auditCleanDone') : t('auditCleanErrors'),
@@ -116,10 +121,10 @@ function ramPurgeTexts(
     summary.afterRamUsedGb === null
       ? t('auditRamAfterUnread')
       : t('auditRamLine')
-          .replace('{before}', String(summary.beforeRamUsedGb ?? '?'))
-          .replace('{beforePct}', String(summary.beforeRamPct ?? '?'))
+          .replace('{before}', reading(summary.beforeRamUsedGb, t))
+          .replace('{beforePct}', reading(summary.beforeRamPct, t))
           .replace('{after}', String(summary.afterRamUsedGb))
-          .replace('{afterPct}', String(summary.afterRamPct ?? '?'));
+          .replace('{afterPct}', reading(summary.afterRamPct, t));
 
   return {
     action: summary.success ? t('auditRamPurgeDone') : t('auditRamPurgeIncomplete'),

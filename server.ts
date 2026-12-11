@@ -217,6 +217,22 @@ async function readHostList(psScript: string): Promise<{ list: unknown[]; error:
   };
 }
 
+/**
+ * Reads a host list back after a change. A read that failed, or a list that
+ * came back empty when the caller needs items, means the change could not be
+ * confirmed; that is not a failed change.
+ */
+async function readBack(psScript: string, requireItems = false): Promise<unknown[] | null> {
+  const { list, error } = await readHostList(psScript);
+  if (error || (requireItems && list.length === 0)) return null;
+  return list;
+}
+
+/** The answer for a change the host ran but could not be read back. */
+function unverified(messageKey: string) {
+  return { success: true, verified: false, messageKey };
+}
+
 /** Wraps a query so the script itself reports the first error it hit. */
 function hostListScript(command: string): string {
   return [
@@ -714,15 +730,15 @@ export async function createApp() {
       if (isWindows) {
         await execAdmin('pnputil.exe', ['/scan-devices'], { timeout: 120000, windowsHide: true });
         // Exit 0 only says pnputil ran. Read the present-device list back: a
-        // scan Windows cannot enumerate is not a completed scan.
-        const { list, error } = await readHostList(
-          hostListScript('Get-PnpDevice -PresentOnly | Select-Object -ExpandProperty InstanceId')
+        // scan Windows cannot enumerate is not a completed scan. pnputil
+        // already ran, so a missing list is a missing confirmation, not a
+        // failed scan: say so and leave the machine as it is.
+        const devices = await readBack(
+          hostListScript('Get-PnpDevice -PresentOnly | Select-Object -ExpandProperty InstanceId'),
+          true
         );
-        // pnputil already ran: a read that failed, or a list that came back
-        // empty, is a missing confirmation, not a failed scan. Say so and leave
-        // the machine as it is.
-        if (error || list.length === 0) {
-          return res.json({ success: true, verified: false, messageKey: 'hostScanNotVerified' });
+        if (devices === null) {
+          return res.json(unverified('hostScanNotVerified'));
         }
         res.json({ success: true, messageKey: 'hostScanPnpDone' });
       } else if (isLinux) {
@@ -1367,7 +1383,7 @@ export async function createApp() {
       } catch {
         // The install command ended. Without the list there is nothing to read,
         // so the result is unverified, not a failure.
-        return res.json({ success: true, verified: false, messageKey: 'hostWingetNotVerified' });
+        return res.json(unverified('hostWingetNotVerified'));
       }
       if (!listed.toLowerCase().includes(wingetId.toLowerCase())) {
         return res.status(500).json({
@@ -1535,15 +1551,15 @@ export async function createApp() {
       }
       // The script prints "Done" before the state is read. Ask Windows for the
       // task state, worded by Windows itself so no language is assumed.
-      const { list, error } = await readHostList(
+      // A read error is not a failed change: Windows took the request, and the
+      // state is simply unknown.
+      const list = await readBack(
         hostListScript(
           `(Get-ScheduledTask -TaskPath ${psLiteral(resolvedTaskPath)} -TaskName ${psLiteral(taskName)}).State`
         )
       );
-      // A read error is not a failed change: Windows took the request, and the
-      // state is simply unknown.
-      if (error) {
-        return res.json({ success: true, verified: false, messageKey: 'hostTaskNotVerified' });
+      if (list === null) {
+        return res.json(unverified('hostTaskNotVerified'));
       }
       const taskState = String(list[0] ?? '').trim();
       if (taskState !== 'Disabled') {
