@@ -15,8 +15,8 @@ node scripts/measure-working-set.mjs \
 - `--runs 3`: tres lanzamientos independientes; se informa la mediana de las
   medianas de cada corrida.
 - Sin warmup fijo: el arnés lanza la app con `--remote-debugging-port` y espera
-  a que el DOM del renderer deje de contener `NEXUS BIOS` y muestre
-  `SALUD DEL SISTEMA`. Ese es el momento en que el dashboard está montado, dure
+  a que el DOM del renderer deje de contener `NEXUS BIOS` y muestre el índice
+  del encabezado (`ÍNDICE`). Ese es el momento en que el dashboard está montado, dure
   el POST 50 s o 90 s. Si DevTools no abre en 20 s, cae a un fallback: espera al
   menos 60 s y seis muestras consecutivas con el mismo número de procesos y una
   dispersión menor a 10 MB. El método y el tiempo de cada corrida quedan en
@@ -98,5 +98,6 @@ correcta:
 - No mide memoria privada ni commit; para eso habría que cambiar la métrica en
   el script y en el presupuesto.
 - La señal de arranque sale del DOM vía DevTools, no de un marcador propio de
-  la app; si un cambio de UI deja de mostrar `SALUD DEL SISTEMA`, el arnés cae
-  al fallback de muestras estabilizadas y lo registra como `stabilized`.
+  la app; si un cambio de UI deja de mostrar el índice del encabezado (`ÍNDICE`,
+  que antes decía `SALUD DEL SISTEMA`), el arnés cae al fallback de muestras
+  estabilizadas y lo registra como `stabilized`.

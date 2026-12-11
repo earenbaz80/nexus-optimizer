@@ -11,7 +11,8 @@
  *
  * Readiness: the app is launched with `--remote-debugging-port` and the harness
  * polls the renderer DOM until it no longer shows `NEXUS BIOS` and shows the
- * dashboard (`SALUD DEL SISTEMA`). If Chromium never exposes that port, it
+ * dashboard (`ÍNDICE`; las builds viejas decían `SALUD DEL SISTEMA`). If
+ * Chromium never exposes that port, it
  * falls back to waiting for a stable working set: at least `--min-wait` seconds
  * and `stable-window` consecutive samples within `--stable-tolerance` MB, with
  * a constant process count. The method used is recorded in the JSON.
@@ -185,7 +186,7 @@ const DASHBOARD_PROBE = `(() => {
   const text = document.body ? document.body.innerText : '';
   return {
     bios: text.includes('NEXUS BIOS'),
-    dashboard: text.includes('SALUD DEL SISTEMA'),
+    dashboard: text.includes('ÍNDICE') || text.includes('SALUD DEL SISTEMA'),
     preview: text.replace(/\\s+/g, ' ').slice(0, 120)
   };
 })()`;
