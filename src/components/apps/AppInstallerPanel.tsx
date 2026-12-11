@@ -68,6 +68,9 @@ export const AppInstallerPanel: React.FC = () => {
     const selectedApps = apps.filter((a) => selected.has(a.id));
     let succeeded = 0;
     const failed: string[] = [];
+    // The command ran but the installed list could not be read: neither a
+    // success nor a failure.
+    const unverified: string[] = [];
     for (const app of selectedApps) {
       showToast(t('appInstInstallingApp').replace('{name}', app.name));
       try {
@@ -77,7 +80,8 @@ export const AppInstallerPanel: React.FC = () => {
           body: JSON.stringify({ wingetId: app.wingetId }),
         });
         const data = await res.json();
-        if (data.success) succeeded += 1;
+        if (data.verified === false) unverified.push(app.name);
+        else if (data.success) succeeded += 1;
         else failed.push(app.name);
         showToast(
           data.verified === false
@@ -92,11 +96,19 @@ export const AppInstallerPanel: React.FC = () => {
     }
     setBatchInstalling(false);
     setSelected(new Set());
-    showToast(
-      failed.length === 0
-        ? t('appInstBatchDone').replace('{count}', String(succeeded))
-        : t('appInstBatchPartial').replace('{ok}', String(succeeded)).replace('{failed}', String(failed.length))
-    );
+    let summaryText = t('appInstBatchDone').replace('{count}', String(succeeded));
+    if (unverified.length > 0) {
+      const key = failed.length === 0 ? 'appInstBatchUnverified' : 'appInstBatchUnverifiedFailed';
+      summaryText = t(key)
+        .replace('{ok}', String(succeeded))
+        .replace('{unverified}', String(unverified.length))
+        .replace('{failed}', String(failed.length));
+    } else if (failed.length > 0) {
+      summaryText = t('appInstBatchPartial')
+        .replace('{ok}', String(succeeded))
+        .replace('{failed}', String(failed.length));
+    }
+    showToast(summaryText);
   };
 
   const categories = [...new Set(apps.map((a) => a.category))];
