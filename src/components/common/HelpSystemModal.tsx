@@ -203,7 +203,7 @@ export const HelpSystemModal: React.FC<HelpSystemModalProps> = ({ isOpen, onClos
                   }`}
                 >
                   {top.icon}
-                  <span className="truncate">{top.title}</span>
+                  <span className="break-words leading-snug">{top.title}</span>
                 </button>
               );
             })}
