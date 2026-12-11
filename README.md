@@ -42,6 +42,8 @@ The list copies each commit subject as written, with two rules:
 - **The version commit does not appear.** A commit whose subject starts with `Sube la version a `, with or without the accent, only raises the version, so the notes leave it out. When it is the only commit since the previous tag, the list says `Solo el cambio de versión.`
 - **An English subject shows in Spanish only if the table has it.** `.github/release-notes-es.json` maps a subject to its Spanish text. A subject that is not in the table stays in English, so a missing line is visible instead of passing as a translation. Add one entry per English subject, for example `"Add MIT License to the project": "Agrega la licencia MIT al proyecto"`.
 
+`npm run check:releases` reads the published bodies and stops with exit code 1 when one differs: the four sections, one filled row per file in the order the workflow writes them (the two `.exe`, then `SHA256SUMS.txt`, then any other file), and no line that the version filter would drop. It needs `gh` logged in, or a token in `GH_TOKEN` or `GITHUB_TOKEN`.
+
 To check a download, put `SHA256SUMS.txt` next to the `.exe` you got and run one of these:
 
 ```powershell
