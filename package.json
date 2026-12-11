@@ -1,7 +1,7 @@
 {
   "name": "nexus-optimizer",
   "private": true,
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Next-generation liquid glass system optimizer and telemetry monitor",
   "author": "Nexus Team",
   "type": "module",
