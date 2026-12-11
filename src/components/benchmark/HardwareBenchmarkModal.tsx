@@ -353,7 +353,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
                 <div className="border border-cyan-500 bg-[var(--panel-bar)] p-2">
                   <span className="text-slate-300 text-[10px] block">{t('hwBenchCpuLabel')}</span>
                   <span className="text-yellow-300 font-bold text-sm block">
-                    {cpuIpcScore !== null ? `${cpuIpcScore} FLOPS` : t('measurementUnavailable')}
+                    {cpuIpcScore !== null ? `${cpuIpcScore} pts` : t('measurementUnavailable')}
                   </span>
                   <span className="text-slate-400 text-[10px]">{t('hwBenchMultiCore')}</span>
                 </div>

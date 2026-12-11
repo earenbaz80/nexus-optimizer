@@ -609,6 +609,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'IPC, RAM speed, physical cores or global hardware score claim',
     pattern: /\bIPC\b|\bFLOPS?\b|instructions per cycle|velocidad (de la )?(memoria|ram)|ram speed|ram-geschwindigkeit|vitesse (de la )?m[ée]moire|velocità della memoria|velocidade da memória|メモリ速度|puntuación global|global (hardware )?score|globale hardware|score global|punteggio globale|nexus\s*score|multi-?core|multinúcleo|multinucleo|multi-cœur|マルチコア|núcleos? físicos?|physical (cpu )?cores?|physische[rn]? (cpu-)?kerne|cœurs? physiques?|core fisici|núcleos físicos|物理コア/i
   },
+  {
+    // The CPU score multiplies by the reported core count; the label says so
+    // instead of claiming the test itself ran on several cores.
+    key: /^hwBenchMultiCore$/,
+    label: 'multi-core claim',
+    pattern: /multi-?core|multinúcleo|multinucleo|multi-cœur|multicore|マルチコア/i
+  },
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */
