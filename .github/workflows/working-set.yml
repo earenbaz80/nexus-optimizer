@@ -19,7 +19,7 @@ jobs:
       CI: 'true'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # Idle working set budget for the packaged app. The last measured median
-      # was 407.6 MB (runs: 410.4, 407.6, 407.2) after waiting for the renderer
+      # was 373.4 MB (runs: 373.4, 373.1, 373.6) after waiting for the renderer
       # dashboard signal; the step fails above 550 MB. See docs/working-set.md.
       WORKING_SET_BUDGET_MB: '550'
 
