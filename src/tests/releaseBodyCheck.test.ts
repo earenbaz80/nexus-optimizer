@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { compare, sizeText } from '../../scripts/check-release-bodies';
+import { compare, published, sizeText } from '../../scripts/check-release-bodies';
 
 /**
  * Feeds `compare` releases built here, so the checks on the table run without
@@ -28,6 +28,8 @@ type Options = {
   digest?: string | null;
   /** Title of the release, when it differs from the one the workflow writes. */
   title?: string;
+  /** Tag of the release, when it is not v1.0.0. */
+  tag?: string;
 };
 
 /**
@@ -36,13 +38,15 @@ type Options = {
  * option breaks one of them.
  */
 function release(rows: string[], assets: string[] = rows, options: Options = {}) {
+  const tag = options.tag ?? 'v1.0.0';
+  const version = tag.replace(/^v/, '');
   const hash = options.hash ?? HASH;
   const size = options.size ?? '1.024 bytes';
   const fileSize = options.fileSize ?? SIZE;
   const digest = options.digest === undefined ? `sha256:${HASH}` : options.digest;
 
   const body = [
-    'Versión 1.0.0 de Nexus Optimizer para Windows 10 u 11, 64 bits.',
+    `Versión ${version} de Nexus Optimizer para Windows 10 u 11, 64 bits.`,
     '',
     '## Archivos adjuntos',
     '',
@@ -64,8 +68,8 @@ function release(rows: string[], assets: string[] = rows, options: Options = {})
   ].join('\n');
 
   return {
-    tag_name: 'v1.0.0',
-    name: options.title ?? 'Nexus Optimizer 1.0.0',
+    tag_name: tag,
+    name: options.title ?? `Nexus Optimizer ${version}`,
     body,
     assets: assets.map((name) => ({ name, size: fileSize, digest }))
   };
@@ -98,6 +102,25 @@ describe('tamaño de una fila', () => {
 describe('control del cuerpo del release', () => {
   it('acepta el orden del workflow: los .exe, los checksums y el resto', () => {
     expect(compare(release([PORTABLE, SETUP, SUMS, SHOT]), model)).toEqual({ problems: [], notes: [] });
+  });
+
+  it('acepta una versión con sufijo en el título', () => {
+    expect(compare(release([PORTABLE, SETUP, SUMS], undefined, { tag: 'v1.2.0-beta' }), model).problems).toEqual([]);
+  });
+
+  it('dice «sin título» cuando el nombre está vacío', () => {
+    const problems = compare(release([PORTABLE, SETUP, SUMS], undefined, { title: '' }), model).problems;
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('sin título');
+  });
+
+  it('descarta los drafts y completa el texto nulo al cargar', () => {
+    const loaded = published([
+      { tag_name: 'v9.0.0', name: null, body: null, draft: true, assets: [] },
+      { tag_name: 'v1.0.0', name: null, body: null, assets: [] }
+    ]);
+    expect(loaded).toEqual([{ tag_name: 'v1.0.0', name: '', body: '', assets: [] }]);
+    expect(() => compare(loaded[0], model)).not.toThrow();
   });
 
   it('marca un título que no es «Nexus Optimizer» y la versión', () => {

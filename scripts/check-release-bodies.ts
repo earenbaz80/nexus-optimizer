@@ -35,10 +35,10 @@ const SIZE = /^\d{1,3}(?:\.\d{3})* bytes(?: \(\d{1,3}(?:\.\d{3})*,\d MiB\))?$/;
 const HASH = /^`[0-9a-f]{64}`$/;
 const SUMS = 'SHA256SUMS.txt';
 const MIB = 1024 * 1024;
-// The two installers plus the checksum file: fewer rows means a gap.
-const LEAST_ROWS = 3;
 
 type Asset = { name: string; size: number; digest?: string | null };
+// What the API returns: a draft is not published, and the text can be null.
+type ApiRelease = { tag_name: string; name?: string | null; body?: string | null; draft?: boolean; assets: Asset[] };
 type Release = { tag_name: string; name: string; body: string; assets: Asset[] };
 type Row = { name: string; size: string; hash: string };
 type Result = { problems: string[]; notes: string[] };
@@ -75,14 +75,14 @@ function repoFromArgs(args: string[]): string {
   return fail('no repo: pass --repo owner/name or run this inside the clone');
 }
 
-async function fromGh(repo: string): Promise<Release[]> {
+async function fromGh(repo: string): Promise<ApiRelease[]> {
   // --slurp keeps every page an array, so the result is an array of arrays.
   const out = run('gh', ['api', `repos/${repo}/releases?per_page=100`, '--paginate', '--slurp']);
-  return (JSON.parse(out) as Release[][]).flat();
+  return (JSON.parse(out) as ApiRelease[][]).flat();
 }
 
-async function fromToken(repo: string, token: string): Promise<Release[]> {
-  const all: Release[] = [];
+async function fromToken(repo: string, token: string): Promise<ApiRelease[]> {
+  const all: ApiRelease[] = [];
   for (let page = 1; page <= 20; page += 1) {
     const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, {
       headers: {
@@ -92,24 +92,40 @@ async function fromToken(repo: string, token: string): Promise<Release[]> {
       }
     });
     if (!response.ok) fail(`la API respondió ${response.status} ${response.statusText}`);
-    const releases = (await response.json()) as Release[];
+    const releases = (await response.json()) as ApiRelease[];
     all.push(...releases);
     if (releases.length < 100) break;
   }
   return all;
 }
 
+/**
+ * Drafts are not published, so they stay out: a draft with the highest version
+ * would become the model and make every published release look wrong. The API
+ * allows null text, and a release without notes must not stop the run.
+ */
+function published(releases: ApiRelease[]): Release[] {
+  return releases
+    .filter((release) => !release.draft)
+    .map((release) => ({
+      tag_name: release.tag_name,
+      name: release.name ?? '',
+      body: release.body ?? '',
+      assets: release.assets
+    }));
+}
+
 async function loadReleases(repo: string): Promise<Release[]> {
   if (has('gh')) {
     try {
-      return await fromGh(repo);
+      return published(await fromGh(repo));
     } catch (error) {
       console.error(`[check:releases] gh falló (${(error as Error).message.trim()}), pruebo con el token`);
     }
   }
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
   if (!token) fail('sin credencial: instalá gh y corré gh auth login, o poné GH_TOKEN o GITHUB_TOKEN');
-  return fromToken(repo, token);
+  return published(await fromToken(repo, token));
 }
 
 function sections(body: string) {
@@ -164,40 +180,25 @@ function rowRank(name: string): number {
   return 2;
 }
 
-function compare(release: Release, model: Release): Result {
-  const version = release.tag_name.replace(/^v/, '');
-  const { intro, map } = sections(release.body);
+/** The checks on the table in "Archivos adjuntos": rows, files, order, values. */
+function checkTable(table: string, assetsOf: Asset[]): Result {
   const problems: string[] = [];
   const notes: string[] = [];
 
-  const expectedTitle = `Nexus Optimizer ${version}`;
-  if (release.name !== expectedTitle) {
-    problems.push(`título: ${JSON.stringify(release.name)} | se espera ${JSON.stringify(expectedTitle)}`);
-  }
-
-  const expectedIntro = `Versión ${version} de Nexus Optimizer para Windows 10 u 11, 64 bits.`;
-  if (intro !== expectedIntro) problems.push(`primera línea: ${JSON.stringify(intro)}`);
-
-  const names = release.body.split(/^## /m).slice(1).map((part) => part.split('\n')[0].trim());
-  if (names.join(' | ') !== HEADINGS.join(' | ')) {
-    problems.push(`secciones: ${names.length > 0 ? names.join(', ') : 'ninguna'}`);
-  }
-
-  const table = map.get('Archivos adjuntos') ?? '';
   if (table.split('\n')[0] !== '| Archivo | Tamaño | SHA-256 |') {
     problems.push(`encabezado de tabla: ${JSON.stringify(table.split('\n')[0] ?? '')}`);
   }
-  const rows = table.split('\n').filter((line) => line.startsWith('| `'));
+  const lines = table.split('\n').filter((line) => line.startsWith('| `'));
   const entries: Row[] = [];
-  for (const row of rows) {
-    const cells = row.slice(1, -1).split('|').map((cell) => cell.trim());
+  for (const line of lines) {
+    const cells = line.slice(1, -1).split('|').map((cell) => cell.trim());
     // A name with a pipe in it breaks the row apart. Report that row once and
     // move on, so one bad line does not fill the output with its pieces.
     if (cells.length !== 3) {
-      problems.push(`fila con ${cells.length} columnas: ${row}`);
+      problems.push(`fila con ${cells.length} columnas: ${line}`);
       continue;
     }
-    if (cells.some((cell) => cell === '')) problems.push(`fila con celda vacía: ${row}`);
+    if (cells.some((cell) => cell === '')) problems.push(`fila con celda vacía: ${line}`);
     if (cells[1] && !SIZE.test(cells[1])) problems.push(`tamaño con otro formato: ${cells[1]}`);
     if (cells[2] && !HASH.test(cells[2])) problems.push(`hash con otro formato: ${cells[2]}`);
     entries.push({
@@ -206,34 +207,31 @@ function compare(release: Release, model: Release): Result {
       hash: cells[2].replace(/`/g, '').toLowerCase()
     });
   }
-  const listed = entries.map((entry) => entry.name);
-  const assets = release.assets.map((asset) => asset.name);
-  if (entries.length < LEAST_ROWS) problems.push(`filas de tabla: ${entries.length}, faltan filas`);
+
+  const names = entries.map((entry) => entry.name);
+  const assets = assetsOf.map((asset) => asset.name);
   if (!assets.includes(SUMS)) problems.push(`el release no tiene ${SUMS}`);
   const installers = assets.filter((name) => name.toLowerCase().endsWith('.exe'));
   if (installers.length < 2) problems.push(`instaladores .exe: ${installers.length}, se esperan dos`);
-  const missing = assets.filter((name) => !listed.includes(name));
+  const missing = assets.filter((name) => !names.includes(name));
   if (missing.length > 0) problems.push(`archivos sin fila: ${missing.join(', ')}`);
-  const repeated = [...new Set(listed.filter((name, index) => listed.indexOf(name) !== index))];
+  const repeated = [...new Set(names.filter((name, index) => names.indexOf(name) !== index))];
   if (repeated.length > 0) problems.push(`filas repetidas: ${repeated.join(', ')}`);
-  const extra = listed.filter((name) => !assets.includes(name));
+  const extra = names.filter((name) => !assets.includes(name));
   if (extra.length > 0) problems.push(`filas que no son archivos del release: ${extra.join(', ')}`);
 
   // The workflow writes the installers first, then the checksum file, then any
   // other file, so the downloads come first for the reader. Both sides follow
   // this order, so a reordered table and a reordered build agree.
-  const ranks = listed.map(rowRank);
+  const ranks = names.map(rowRank);
   if (ranks.some((value, index) => index > 0 && value < ranks[index - 1])) {
-    problems.push(
-      `orden de las filas: ${listed.join(', ')} | se espera los .exe, después ${SUMS}, después el resto`
-    );
+    problems.push(`orden de las filas: ${names.join(', ')} | se espera los .exe, después ${SUMS}, después el resto`);
   }
 
   // A row that shows a size or a hash the file does not have is a stale body:
   // the file was replaced and the notes still point at the old build.
-  const files = new Map(release.assets.map((asset) => [asset.name, asset]));
   for (const entry of entries) {
-    const asset = files.get(entry.name);
+    const asset = assetsOf.find((item) => item.name === entry.name);
     if (!asset) continue;
     const expectedSize = sizeText(asset.size);
     if (entry.size !== expectedSize) {
@@ -249,6 +247,50 @@ function compare(release: Release, model: Release): Result {
     }
   }
 
+  return { problems, notes };
+}
+
+/** The two sections the workflow writes word for word, apart from the version. */
+function checkFixed(map: Map<string, string>, model: Release, version: string): string[] {
+  const problems: string[] = [];
+  const modelVersion = model.tag_name.replace(/^v/, '');
+  for (const name of ['Cómo verificar los checksums', 'Requisitos']) {
+    const here = generic(map.get(name) ?? '', version);
+    const there = generic(sections(model.body).map.get(name) ?? '', modelVersion);
+    if (here !== there) {
+      const a = here.split('\n');
+      const b = there.split('\n');
+      const at = a.findIndex((line, index) => line !== b[index]);
+      problems.push(
+        `sección ${name} distinta de ${model.tag_name} en la línea ${at + 1}: ` +
+          `${JSON.stringify(a[at] ?? '')} vs ${JSON.stringify(b[at] ?? '')}`
+      );
+    }
+  }
+  return problems;
+}
+
+function compare(release: Release, model: Release): Result {
+  const version = release.tag_name.replace(/^v/, '');
+  const { intro, map } = sections(release.body);
+  const problems: string[] = [];
+
+  const expectedTitle = `Nexus Optimizer ${version}`;
+  if (release.name !== expectedTitle) {
+    problems.push(`título: ${JSON.stringify(release.name || 'sin título')} | se espera ${JSON.stringify(expectedTitle)}`);
+  }
+
+  const expectedIntro = `Versión ${version} de Nexus Optimizer para Windows 10 u 11, 64 bits.`;
+  if (intro !== expectedIntro) problems.push(`primera línea: ${JSON.stringify(intro)}`);
+
+  const names = release.body.split(/^## /m).slice(1).map((part) => part.split('\n')[0].trim());
+  if (names.join(' | ') !== HEADINGS.join(' | ')) {
+    problems.push(`secciones: ${names.length > 0 ? names.join(', ') : 'ninguna'}`);
+  }
+
+  const table = checkTable(map.get('Archivos adjuntos') ?? '', release.assets);
+  problems.push(...table.problems);
+
   const dropped = release.body.split('\n').filter((line) => FILTER.test(line));
   if (dropped.length > 0) problems.push(`línea que el filtro sacaría: ${dropped.join(' / ')}`);
 
@@ -261,21 +303,9 @@ function compare(release: Release, model: Release): Result {
   }
   if (!changes.some((line) => line.startsWith('- '))) problems.push('lista de cambios vacía');
 
-  for (const name of ['Cómo verificar los checksums', 'Requisitos']) {
-    const here = generic(map.get(name) ?? '', version);
-    const there = generic(sections(model.body).map.get(name) ?? '', model.tag_name.replace(/^v/, ''));
-    if (here !== there) {
-      const a = here.split('\n');
-      const b = there.split('\n');
-      const at = a.findIndex((line, index) => line !== b[index]);
-      problems.push(
-        `sección ${name} distinta de ${model.tag_name} en la línea ${at + 1}: ` +
-          `${JSON.stringify(a[at] ?? '')} vs ${JSON.stringify(b[at] ?? '')}`
-      );
-    }
-  }
+  problems.push(...checkFixed(map, model, version));
 
-  return { problems, notes };
+  return { problems, notes: table.notes };
 }
 
 function byVersion(a: Release, b: Release): number {
@@ -290,7 +320,7 @@ async function main(): Promise<void> {
   const only = args.filter((arg, index) => !arg.startsWith('--') && args[index - 1] !== '--repo' && args[index - 1] !== '--model');
 
   const releases = (await loadReleases(repo)).sort(byVersion);
-  if (releases.length === 0) fail(`el repo ${repo} no tiene releases`);
+  if (releases.length === 0) fail(`el repo ${repo} no tiene releases publicados`);
 
   const model = modelTag
     ? releases.find((release) => release.tag_name === modelTag)
@@ -321,9 +351,9 @@ async function main(): Promise<void> {
   console.log(`[check:releases] ok: los ${targets.length} release(s) siguen el modelo`);
 }
 
-// The comparison is exported so a test can feed it a broken body without
-// touching a published release.
-export { compare, sizeText };
+// Exported so a test can feed the checks a broken release without touching a
+// published one.
+export { compare, published, sizeText };
 
 const entry = process.argv[1] ? pathToFileURL(process.argv[1]).href : '';
 if (import.meta.url === entry) main().catch((error: unknown) => fail((error as Error).message));
