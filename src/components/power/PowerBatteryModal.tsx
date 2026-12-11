@@ -210,7 +210,7 @@ export const PowerBatteryModal: React.FC<PowerBatteryModalProps> = ({ isOpen, on
           </LiquidGlassCard>
 
           {/* Metrics Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 items-start gap-2 text-xs">
             <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 text-center">
               <span className="text-[10px] text-slate-300 block">{t('batteryStatus')}</span>
               <span className="text-sm font-bold text-yellow-300 block">

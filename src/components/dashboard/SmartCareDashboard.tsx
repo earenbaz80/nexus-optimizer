@@ -537,7 +537,7 @@ export const SmartCareDashboard: React.FC = () => {
       </div>
 
       {/* Quick Launchpad to dedicated modules */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
+      <div className="grid grid-cols-1 md:grid-cols-3 items-start gap-2.5 pt-1">
         <LiquidGlassCard
           hoverEffect={true}
           onClick={() => setActiveTab('drivers')}

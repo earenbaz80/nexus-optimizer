@@ -234,7 +234,7 @@ export const RealTimeMonitor: React.FC = () => {
           {realReport && (
             <div className="space-y-3 pt-1 text-xs">
               {/* === ROW 1: DEEP HARDWARE INSPECTION - EXACT CPU & EXACT RAM === */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 lg:grid-cols-2 items-start gap-3">
                 {/* 1. EXACT CPU DETAILED SPECIFICATIONS */}
                 <div className="border border-cyan-400 bg-[var(--panel-bar)] p-3 space-y-2 shadow-lg min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-cyan-400/60 pb-1.5">
@@ -589,7 +589,7 @@ export const RealTimeMonitor: React.FC = () => {
         badge={boostProfile.toUpperCase()}
         contentClassName="pt-2"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-start gap-2">
           {profiles.map((p) => {
             const isActive = boostProfile === p.id;
             return (
