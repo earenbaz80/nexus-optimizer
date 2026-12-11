@@ -1,8 +1,8 @@
 /**
- * Checks the published release bodies against the shape the Release workflow
- * writes today: four sections in order, a table with one filled row per asset
- * and the size and hash that file has, and no line that the version filter
- * would drop.
+ * Checks the published releases against the shape the Release workflow writes
+ * today: the title, four sections in order, a table with one filled row per
+ * asset and the size and hash that file has, and no line that the version
+ * filter would drop.
  *
  * It runs as its own command (`npm run check:releases`) instead of a vitest
  * test: it reads published releases from GitHub, so it needs the network and a
@@ -169,6 +169,11 @@ function compare(release: Release, model: Release): Result {
   const { intro, map } = sections(release.body);
   const problems: string[] = [];
   const notes: string[] = [];
+
+  const expectedTitle = `Nexus Optimizer ${version}`;
+  if (release.name !== expectedTitle) {
+    problems.push(`título: ${JSON.stringify(release.name)} | se espera ${JSON.stringify(expectedTitle)}`);
+  }
 
   const expectedIntro = `Versión ${version} de Nexus Optimizer para Windows 10 u 11, 64 bits.`;
   if (intro !== expectedIntro) problems.push(`primera línea: ${JSON.stringify(intro)}`);

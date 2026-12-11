@@ -247,7 +247,7 @@ describe.skipIf(process.platform !== 'win32')('notas del release', () => {
       ...sums.map((file) => ({ name: file.name, size: file.size, digest: `sha256:${file.hash}` })),
       { name: 'SHA256SUMS.txt', size: fs.statSync(sumsPath).size, digest: `sha256:${sha256(sumsPath)}` }
     ];
-    const release = { tag_name: `v${version}`, name: `v${version}`, body, assets };
+    const release = { tag_name: `v${version}`, name: `Nexus Optimizer ${version}`, body, assets };
 
     // The row shows the size and the hash the control reads from the file.
     for (const file of assets) {

@@ -26,6 +26,8 @@ type Options = {
   fileSize?: number;
   /** Digest the files carry. `null` is a file GitHub computed none for. */
   digest?: string | null;
+  /** Title of the release, when it differs from the one the workflow writes. */
+  title?: string;
 };
 
 /**
@@ -63,7 +65,7 @@ function release(rows: string[], assets: string[] = rows, options: Options = {})
 
   return {
     tag_name: 'v1.0.0',
-    name: 'v1.0.0',
+    name: options.title ?? 'Nexus Optimizer 1.0.0',
     body,
     assets: assets.map((name) => ({ name, size: fileSize, digest }))
   };
@@ -96,6 +98,13 @@ describe('tamaño de una fila', () => {
 describe('control del cuerpo del release', () => {
   it('acepta el orden del workflow: los .exe, los checksums y el resto', () => {
     expect(compare(release([PORTABLE, SETUP, SUMS, SHOT]), model)).toEqual({ problems: [], notes: [] });
+  });
+
+  it('marca un título que no es «Nexus Optimizer» y la versión', () => {
+    const { problems } = compare(release([PORTABLE, SETUP, SUMS], undefined, { title: 'Nexus Optimizer beta' }), model);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('título');
+    expect(problems[0]).toContain('Nexus Optimizer 1.0.0');
   });
 
   it('acepta un .EXE en mayúsculas, como el workflow de Windows', () => {
