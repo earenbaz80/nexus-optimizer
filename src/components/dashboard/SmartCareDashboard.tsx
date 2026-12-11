@@ -326,7 +326,7 @@ export const SmartCareDashboard: React.FC = () => {
             )}
 
             {/* Metrics grid with tooltips */}
-            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 border-2 border-cyan-400 bg-[var(--panel-btn)] p-2.5 text-xs sm:text-[13px]">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 border-2 border-cyan-400 bg-[var(--panel-btn)] p-2.5 text-xs sm:text-[13px]">
               <div>
                 <div className="flex items-center gap-1">
                   <span className="text-slate-200 text-xs font-bold">{t('purgeFreedLabel')}</span>
