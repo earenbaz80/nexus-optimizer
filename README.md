@@ -37,7 +37,10 @@ A tag publishes a release. The Release workflow, on `windows-latest`, builds the
 
 The release gets three files: `Nexus.Optimizer.1.0.7.exe` (portable), `Nexus.Optimizer.Setup.1.0.7.exe` (installer) and `SHA256SUMS.txt`. The workflow writes the release notes: a table with each file, its size and its SHA-256, the commits since the previous tag, and the steps to check the downloads. Names use dots, not spaces, so the table, the checksum lines and the downloaded files say the same thing.
 
-The list copies each commit subject as written, with two rules. The commit that only raises the version is left out. A subject written in English shows in Spanish when `.github/release-notes-es.json` has its line, a JSON object of subject to Spanish text; anything not in that table stays in the language it was written, so a missing line is visible instead of passing as a translation. Add one entry per English subject, for example `"Add MIT License to the project": "Agrega la licencia MIT al proyecto"`.
+The list copies each commit subject as written, with two rules:
+
+- **The version commit does not appear.** A commit whose subject starts with `Sube la version a `, with or without the accent, only raises the version, so the notes leave it out. When it is the only commit since the previous tag, the list says `Solo el cambio de versión.`
+- **An English subject shows in Spanish only if the table has it.** `.github/release-notes-es.json` maps a subject to its Spanish text. A subject that is not in the table stays in English, so a missing line is visible instead of passing as a translation. Add one entry per English subject, for example `"Add MIT License to the project": "Agrega la licencia MIT al proyecto"`.
 
 To check a download, put `SHA256SUMS.txt` next to the `.exe` you got and run one of these:
 
