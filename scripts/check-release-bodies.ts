@@ -31,9 +31,6 @@ const HEADINGS = ['Archivos adjuntos', 'Cambios', 'Cómo verificar los checksums
 // The workflow drops commit subjects that start with this text. In a body a
 // subject shows up as a bullet, so both forms count.
 const FILTER = /^(?:[-*]\s+)?Sube la versi[oó]n a /;
-// Only the words around the number: the digits, the dots and the MiB come from
-// sizeText, which is the one place that writes the format.
-const SIZE = /^\d[\d.]* bytes(?: \(\d[\d.,]* MiB\))?$/;
 const HASH = /^`[0-9a-f]{64}`$/;
 const SUMS = 'SHA256SUMS.txt';
 const MIB = 1024 * 1024;
@@ -205,7 +202,6 @@ function checkTable(table: string, assetsOf: Asset[]): Result {
       continue;
     }
     if (cells.some((cell) => cell === '')) problems.push(`fila con celda vacía: ${line}`);
-    if (cells[1] && !SIZE.test(cells[1])) problems.push(`tamaño con otro formato: ${cells[1]}`);
     if (cells[2] && !HASH.test(cells[2])) problems.push(`hash con otro formato: ${cells[2]}`);
     entries.push({
       name: cells[0].replace(/`/g, ''),
@@ -235,7 +231,9 @@ function checkTable(table: string, assetsOf: Asset[]): Result {
   }
 
   // A row that shows a size or a hash the file does not have is a stale body:
-  // the file was replaced and the notes still point at the old build.
+  // the file was replaced and the notes still point at the old build. The size
+  // text has one owner, sizeText: the row must carry exactly what it writes, so
+  // a wrong format fails here with the expected text in the message.
   for (const entry of entries) {
     const asset = assetsOf.find((item) => item.name === entry.name);
     if (!asset) continue;

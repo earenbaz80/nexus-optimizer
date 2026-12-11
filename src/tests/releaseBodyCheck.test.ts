@@ -61,6 +61,9 @@ function release(rows: string[], assets: string[] = rows, options: Options = {})
     '## Cómo verificar los checksums',
     '',
     'Bajá `SHA256SUMS.txt` junto con el `.exe` que vas a usar.',
+    // The real section names the setup file, so the version appears in the text
+    // the control makes generic: a tag the substitution misses shows up here.
+    `get-filehash -Algorithm SHA256 -LiteralPath "Nexus.Optimizer.Setup.${version}.exe"`,
     '',
     '## Requisitos',
     '',
