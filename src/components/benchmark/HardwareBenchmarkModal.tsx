@@ -191,7 +191,7 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
   const [cpuIpcScore, setCpuIpcScore] = useState<number | null>(null);
   const [ramSpeedMb, setRamSpeedMb] = useState<number | null>(null);
   const [totalScore, setTotalScore] = useState<number | null>(null);
-  const [tierLabel, setTierLabel] = useState(t('hwBenchTierUnmeasured'));
+  const [tierLabel, setTierLabel] = useState('');
 
   const runFullBenchmark = async () => {
     if (isRunning) return;
@@ -252,12 +252,15 @@ export const HardwareBenchmarkModal: React.FC<HardwareBenchmarkModalProps> = ({ 
 
     if (finalTotal !== null) {
       // The tier names the band of this test's own score, not a hardware class.
-      let tier = t('hwBenchTierUnmeasured');
-      if (finalTotal > 12000) tier = t('hwBenchTierOver12000');
-      else if (finalTotal > 8000) tier = t('hwBenchTier8001to12000');
-      else if (finalTotal > 5000) tier = t('hwBenchTier5001to8000');
-      else tier = t('hwBenchTierUpTo5000');
-      setTierLabel(tier);
+      const band =
+        finalTotal > 12000
+          ? 'hwBenchTierOver12000'
+          : finalTotal > 8000
+            ? 'hwBenchTier8001to12000'
+            : finalTotal > 5000
+              ? 'hwBenchTier5001to8000'
+              : 'hwBenchTierUpTo5000';
+      setTierLabel(t(band));
     }
 
     setStage('completed');

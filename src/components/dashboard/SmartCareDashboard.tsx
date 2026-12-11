@@ -368,7 +368,10 @@ export const SmartCareDashboard: React.FC = () => {
               <div>
                 <div className="flex items-center gap-1">
                   <span className="text-slate-200 text-xs font-bold">{t('ramUsage')}</span>
-                  <HelpTooltip title={t('tooltip_ram_title')} text={t('tooltip_ram_text')} />
+                  <HelpTooltip
+                    title={t('tooltip_ram_title')}
+                    text={t(hostInfo?.platform === 'linux' ? 'tooltip_ram_text_linux' : 'tooltip_ram_text')}
+                  />
                 </div>
                 <span className="text-cyan-300 font-extrabold text-sm sm:text-base font-orbitron crt-glow-cyan block mt-0.5">
                   {telemetry.ramPercentage === null ? t('measurementUnavailable') : `${telemetry.ramPercentage}%`}

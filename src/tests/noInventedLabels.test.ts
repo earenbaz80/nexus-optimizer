@@ -218,10 +218,69 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   },
   {
     // The button writes one TCP autotuning value and reads it back, so no text
-    // in this path can name an optimization or a speed gain.
-    key: /^(tcp_tune_btn|hostTcpDone|hostTcpWindowsDone|hostTcpLinuxDone|hostTcpFailed|hostTcpFlushError|hostTcpIpcError|hostTcpUnsupported)$/,
+    // in this path, help included, can name an optimization or a speed gain.
+    key: /^(tcp_tune_btn|hostTcpDone|hostTcpWindowsDone|hostTcpLinuxDone|hostTcpFailed|hostTcpFlushError|hostTcpIpcError|hostTcpUnsupported|helpTopicToolkitContent1)$/,
     label: 'tcp optimization',
     pattern: /optimiz|optimis|otimiz|optimier|ottimizz|最適化|aceler|acceler|beschleunig|veloc/i
+  },
+  {
+    // The audit entry for the same TCP action: one autotuning value is written
+    // and read back. No text in the log can name an optimization or a gain.
+    key: /^auditTcpOptimized$/,
+    label: 'tcp optimization in the audit log',
+    pattern: OPTIMIZATION
+  },
+  {
+    // The power entry activates an existing plan with `powercfg /setactive`.
+    // It changes no setting inside the plan, so it is not an update.
+    key: /^auditPowerUpdated$/,
+    label: 'power plan update claim',
+    pattern: /actualiz|update|aktualisier|mis à jour|aggiorn|更新/i
+  },
+  {
+    // The process entry prints the memory read before the stop. Nothing reads
+    // the memory again after the kill, so the log cannot claim it was freed.
+    key: /^auditMemoryFreed$/,
+    label: 'memory freed claim in the audit log',
+    pattern: /liberad|liberat|freed|freigegeben|libér|解放/i
+  },
+  {
+    // On Linux the card type comes from the kernel. No SMBIOS reading and no
+    // module speed exist on that path, so the note and tooltip name neither.
+    key: /^(rtmRamLinuxSource|tooltip_ram_text_linux)$/,
+    label: 'SMBIOS or module speed claim on Linux',
+    pattern: /SMBIOS|velocidad|speed|Geschwindigkeit|vitesse|velocità|velocidade|速度/i
+  },
+  {
+    // The section lists the actions the app ran: cleanup, power, DNS, TCP and
+    // process stops. It audits no system, so its title names the app actions.
+    key: /^audit_logs_title$/,
+    label: 'system audit claim in the log title',
+    pattern: /audit|auditor|auditoría|auditoria|監査/i
+  },
+  {
+    // The button opens the Windows System Restore tool. The app lists no
+    // points and creates none, so the title names the tool it opens.
+    key: /^restore_points_title$/,
+    label: 'restore point list or creation claim',
+    pattern: /puntos?|points?|punti|\bpunkte?\b|復元ポイント/i
+  },
+  {
+    // The registry fix deletes one stale value and keeps the key; the KPI adds
+    // every applied step, cleanup included. None of these keys name a repair.
+    key: /^(registry_module_title|helpTopicRegistryTitle|registry_status_repaired|registry_status_unrepaired|btn_optimized_label|btn_tweaks_singular|btn_tweaks_plural)$/,
+    label: 'correction or repair claim',
+    pattern: /correcc|correç|correct|\bfix|repar|répar|ripar|reparo|修復|修正/i
+  },
+  {
+    // The tooltip covers the cache purge and the temp cleanup. It measures no
+    // performance gain, so its title names the app actions.
+    key: /^tooltip_perf_title$/,
+    label: 'performance gain claim',
+    pattern: new RegExp(
+      `${OPTIMIZATION.source}|rendimiento|performance|leistung|prestazioni|desempenho|パフォーマンス`,
+      'i'
+    )
   },
   {
     // The main flow scans, deletes temp files and app storage, and repairs
@@ -241,11 +300,14 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     )
   },
   {
-    // The run clears app buffers, deletes temp files and repairs registry
-    // values. It measures no speed gain, so the toast cannot promise one.
+    // The toast reports app buffers and file sizes, not system RAM. The run may
+    // only clean files, so the toast cannot name a repair.
     key: /^toastOptDone$/,
-    label: 'optimization promise',
-    pattern: OPTIMIZATION
+    label: 'optimization, system RAM or repair claim',
+    pattern: new RegExp(
+      `${OPTIMIZATION.source}|memoria|memory|speicher|mémoire|memória|メモリ|repar|répar|ripar|reparo|修復`,
+      'i'
+    )
   },
   {
     // Only the renderer's JS buffers are measured; the host purge is not run.
@@ -603,6 +665,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /DDR|GDDR|SDRAM/i
   },
   {
+    // The card and the tooltip show OS usage. The module type and speed are
+    // separate SMBIOS readings, so the usage cannot pass as a physical reading.
+    key: /^(rtmRamCard|hdrRamTitle|tooltip_ram_text|tooltip_ram_text_linux)$/,
+    label: 'physical memory claim for usage',
+    pattern: /físic|fisic|physical|physisch|physique/i
+  },
+  {
     // The benchmark times a JavaScript float loop and a buffer copy; it does
     // not measure CPU compute capacity, RAM speed or memory bandwidth.
     key: /^(hwBenchIdleDesc|hwBenchStageRam)$/,
@@ -677,13 +746,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   {
     // The tier only bands this test's own score. It names no hardware class,
     // no use case and no rank above anything the user did not buy.
-    key: /^hwBenchTier(?!Unmeasured$)/,
+    key: /^hwBenchTier/,
     label: 'hardware class in a score band',
     pattern: /gamer|gaming|ultra|enterprise|workstation|high performance|alto rendimiento|hohe leistung|hautes performances|\bhigh\b|basic|básic|basique|basis|standard|estándar|oficina|office|büro|bureau|multitarea|multitasking|premium|extreme|ahorro|power saving|energiespar|économie|\btier\b/i
   },
   {
     // Each band has to state the numeric range the code applies.
-    key: /^hwBenchTier(?!Unmeasured$)/,
+    key: /^hwBenchTier/,
     label: 'score band without a numeric range',
     pattern: /^[^\d]*$/i
   },

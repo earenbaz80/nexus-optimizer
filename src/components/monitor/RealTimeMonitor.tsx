@@ -780,6 +780,9 @@ export const RealTimeMonitor: React.FC = () => {
           </div>
 
           <div className="space-y-0.5">
+            <span className="text-[9px] text-slate-400 block">
+              {t(hostInfo?.platform === 'linux' ? 'rtmRamLinuxSource' : 'rtmRamSmbios')}
+            </span>
             <MarqueeText text={resolvedRam.ramType || '—'} className="text-xs text-white font-bold" />
             <div className="flex justify-between text-xs text-slate-300">
               <span>{t('rtmFreeLabel')} <strong className="text-emerald-300 font-orbitron">{resolvedRam.freeMb} MB</strong></span>

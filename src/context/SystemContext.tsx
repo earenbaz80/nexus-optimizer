@@ -1348,7 +1348,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (soundBeepEnabled) soundEffects.actionSuccess();
       showToast(
         t('toastOptDone')
-          .replace('{memory}', String(summary.purgeFreedMb ?? 0))
+          .replace('{appMb}', String(summary.purgeFreedMb ?? 0))
           .replace('{files}', String(summary.cleanFreedMb ?? 0))
           .replace(
             '{actions}',
