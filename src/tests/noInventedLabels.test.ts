@@ -628,6 +628,12 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'inspection claim',
     pattern: /inspecc|inspect|inspeção|ispezione|検査|prüfung/i
   },
+  {
+    // The privacy panel lists what a page can read; it adds no shield.
+    key: /^privModalTitle$/,
+    label: 'security shield claim',
+    pattern: /shield|escudo|bouclier|scudo|schutzschild|seguridad|security|sicherheit|sicurezza|segurança|セキュリティ|盾/i
+  },
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */
