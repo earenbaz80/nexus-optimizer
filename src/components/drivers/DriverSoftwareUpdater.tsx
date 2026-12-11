@@ -146,7 +146,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
       <div className="space-y-1.5">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-1.5">
           {/* Sub-tabs */}
-          <div className="flex items-center bg-[var(--panel-bar)] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar">
+          <div className="flex items-center bg-[var(--panel-bar)] border border-cyan-400 p-0.5 text-xs overflow-x-auto touch-pan-x no-scrollbar md:flex-wrap md:overflow-visible">
             <button
               onClick={() => setActiveSubTab('all')}
               className={`px-2.5 py-1 min-h-[32px] font-bold cursor-pointer whitespace-nowrap ${
