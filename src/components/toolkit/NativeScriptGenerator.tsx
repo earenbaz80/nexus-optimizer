@@ -517,7 +517,7 @@ echo ">>> Fin del script. Revisá la salida anterior de cada paso."
       {/* Custom Script Builder Checkboxes (Feature 1) */}
       {activeScript === 'custom' && (
         <LiquidGlassCard className="space-y-3 p-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-cyan-500/40 pb-2">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 border-b border-cyan-500/40 pb-2">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-yellow-300">
                 {t('nscriptSelectModules')}
@@ -527,7 +527,7 @@ echo ">>> Fin del script. Revisá la salida anterior de cada paso."
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
               <button
                 onClick={() => selectAllTweaks(true)}
                 className="text-[11px] text-yellow-300 hover:underline cursor-pointer font-bold"
@@ -542,10 +542,10 @@ echo ">>> Fin del script. Revisá la salida anterior de cada paso."
                 {t('deselectAll')}
               </button>
 
-              <div className="w-[1px] h-4 bg-cyan-500/40 mx-1" />
+              <div className="hidden lg:block w-[1px] h-4 bg-cyan-500/40 mx-1" />
 
-              {/* Format Switcher */}
-              <div className="flex items-center gap-1 bg-[var(--panel-deep)] border border-cyan-400 px-1 py-0.5 text-[10px]">
+              {/* Format Switcher: own row below lg so the select links keep their line */}
+              <div className="flex basis-full lg:basis-auto items-center gap-1 bg-[var(--panel-deep)] border border-cyan-400 px-1 py-0.5 text-[10px]">
                 <span className="text-slate-400">{t('scriptFormatLabel')}:</span>
                 {(['powershell', 'batch', 'bash'] as const).map(fmt => (
                   <button
