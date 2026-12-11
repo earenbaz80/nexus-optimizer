@@ -659,6 +659,18 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     label: 'hardware category in the score band row',
     pattern: /categor|kategorie|catégorie|カテゴリ|\btier\b|ティア/i
   },
+  {
+    // The report's first section is one synthetic run, not a live stream.
+    key: /^rptBmPerfSection$/,
+    label: 'real-time claim in the benchmark section',
+    pattern: /en vivo|\blive\b|echtzeit|temps réel|tempo reale|リアルタイム|tiempo real|real ?time/i
+  },
+  {
+    // The conclusion prints the score band; it gives no recommendation.
+    key: /^rptBmConclusion$/,
+    label: 'technical recommendation claim',
+    pattern: /recomend|recommend|empfehl|recommand|raccomand|推奨/i
+  },
 ];
 
 /** The uninstaller runs the app's own uninstaller; it deletes no leftovers. */
