@@ -106,12 +106,21 @@ jobs:
             $hashByName[$parts[1]] = $parts[0]
           }
 
+          # Every row gets a hash, including SHA256SUMS.txt itself, so the table
+          # has no empty cell. The sums file is not in its own list, so its hash
+          # is computed here.
           $rows = @(
             foreach ($file in Get-ChildItem $upload -File | Sort-Object Name) {
-              if ($file.Name -eq 'SHA256SUMS.txt') { continue }
               $bytes = [string]::Format([cultureinfo]'es-ES', '{0:N0}', $file.Length)
               $mib = [string]::Format([cultureinfo]'es-ES', '{0:N1}', $file.Length / 1MB)
-              "| ``$($file.Name)`` | $bytes bytes ($mib MiB) | ``$($hashByName[$file.Name])`` |"
+              # Small files (the sums file itself) read better in bytes alone.
+              $sizeText = if ($file.Length -ge 1MB) { "$bytes bytes ($mib MiB)" } else { "$bytes bytes" }
+              $hash = if ($file.Name -eq 'SHA256SUMS.txt') {
+                (Get-FileHash -Algorithm SHA256 -Path $file.FullName).Hash.ToLower()
+              } else {
+                $hashByName[$file.Name]
+              }
+              "| ``$($file.Name)`` | $sizeText | ``$hash`` |"
             }
           )
 
@@ -136,7 +145,6 @@ jobs:
           $body += '| Archivo | Tamaño | SHA-256 |'
           $body += '|---|---|---|'
           $body += $rows
-          $body += '| `SHA256SUMS.txt` | SHA-256 de los archivos de arriba. |  |'
           $body += ''
           $body += '## Cambios'
           $body += ''
