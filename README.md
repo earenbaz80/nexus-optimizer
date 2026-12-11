@@ -19,6 +19,36 @@ View your app in AI Studio: https://ai.studio/apps/61c6a2c5-84b6-4f33-93aa-d4845
 3. Run the app:
    `npm run dev`
 
+## Releases
+
+A tag publishes a release. The Release workflow, on `windows-latest`, builds the app, checks that the tag matches the `package.json` version, uploads the installers and stops if the checksums are missing.
+
+1. Raise the version and commit it:
+   ```bash
+   npm version 1.0.7 --no-git-tag-version
+   git commit -m "Sube la version a 1.0.7 para el release del tag" package.json package-lock.json
+   ```
+2. Push the commit and the tag:
+   ```bash
+   git push origin main
+   git tag v1.0.7
+   git push origin v1.0.7
+   ```
+
+The release gets three files: `Nexus.Optimizer.1.0.7.exe` (portable), `Nexus.Optimizer.Setup.1.0.7.exe` (installer) and `SHA256SUMS.txt`. The workflow writes the release notes: a table with each file, its size and its SHA-256, the commits since the previous tag, and the steps to check the downloads. Names use dots, not spaces, so the table, the checksum lines and the downloaded files say the same thing.
+
+To check a download, put `SHA256SUMS.txt` next to the `.exe` you got and run one of these:
+
+```powershell
+get-filehash -Algorithm SHA256 '.\Nexus.Optimizer.Setup.1.0.7.exe'
+```
+
+```bash
+sha256sum -c SHA256SUMS.txt
+```
+
+The value must equal the line with the same file name. `SHA256SUMS.txt` uses LF line endings, so `sha256sum -c` works on Linux and macOS without changing anything.
+
 ## Focus ring check
 
 `npm run audit:focus` measures the keyboard focus ring in real pixels, in the dark and the light theme. It opens an offscreen window and reads a line of pixels across all four edges of each control: top, left, right and bottom. The four controls are:
