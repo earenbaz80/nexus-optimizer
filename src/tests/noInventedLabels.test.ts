@@ -308,6 +308,13 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     )
   },
   {
+    // The scan adds the sizes of the files it found. It measures no recoverable
+    // space, so the toast names the found files.
+    key: /^toastDiagDone$/,
+    label: 'recoverable space claim',
+    pattern: /recuperab|récupérab|wiederherstellbar|rückgewinnbar|recuperabil|復元可能|回収/i
+  },
+  {
     // The toast reports app buffers and file sizes, not system RAM. The run may
     // only clean files, so the toast cannot name a repair.
     key: /^toastOptDone$/,
