@@ -30,6 +30,31 @@ El job falla si la mediana supera `WORKING_SET_BUDGET_MB` (hoy 550 MB) mediante
 `scripts/check-working-set-budget.mjs`, que lee el mismo `working-set.json` que
 se sube como artifact.
 
+## Qué lleva el JSON
+
+El archivo se sube como artefacto del repo, así que lleva solo lo necesario
+para comparar mediciones:
+
+| Campo | Contenido |
+| --- | --- |
+| `exe` | Solo el nombre del ejecutable (`Nexus Optimizer.exe`), sin la ruta |
+| `processName` | Nombre del proceso que se suma |
+| `runs` | Mediana de cada corrida, en MB |
+| `medianMb` | Mediana de las medianas |
+| `readiness` | Una entrada por corrida con `mode` (`renderer` o `stabilized`) y `afterSec` |
+| `samplesPerRun`, `intervalSec`, `settleSec` | Parámetros usados |
+| `startedAt`, `finishedAt` | Fechas en ISO 8601 |
+
+Quedan afuera la ruta completa del ejecutable y el avance del arranque
+(`preview`, los primeros 120 caracteres del texto del dashboard). La ruta
+puede mostrar el nombre de usuario de quien corre el arnés fuera de CI, y el
+texto puede mostrar el hardware de esa máquina. El `preview` sigue saliendo en
+la consola, pero no se guarda en el JSON.
+
+El artefacto `working-set` se guarda 7 días (`retention-days: 7` en
+`.github/workflows/working-set.yml`): después de esa fecha el enlace de
+descarga deja de servir.
+
 ## Resultados
 
 Medición del 8 de diciembre de 2026, ejecutable

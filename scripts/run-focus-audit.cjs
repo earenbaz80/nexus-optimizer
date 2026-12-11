@@ -500,7 +500,10 @@ app.whenReady().then(async () => {
           const r = el.getBoundingClientRect();
           if (${JSON.stringify(insetRing)}) {
             el.setAttribute('data-clip-test', '1');
-            el.style.clipPath = 'inset(0 ' + ${JSON.stringify(CLIP_SIDES.includes('right') ? 8 : 0)} + 'px 0 0)';
+            // Un anillo por dentro lo recorta el propio control: hay que cortar
+            // cada lado pedido, no solo el derecho.
+            el.style.clipPath = 'inset(0 ' + ${JSON.stringify(CLIP_SIDES.includes('right') ? 8 : 0)} +
+              'px ' + ${JSON.stringify(CLIP_SIDES.includes('bottom') ? 8 : 0)} + 'px 0)';
             el.focus();
             return { ok: true, method: 'clip-path' };
           }
