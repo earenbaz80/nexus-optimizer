@@ -158,6 +158,37 @@ afterEach(() => {
   }
 });
 
+/**
+ * The table only helps while it names subjects somebody wrote. An entry that
+ * matches no commit is a leftover: the workflow passes it through untouched, so
+ * nothing else fails, and the next reader trusts a word that never came up.
+ */
+describe('tabla de asuntos en inglés', () => {
+  const tablePath = path.join(ROOT, '.github/release-notes-es.json');
+
+  it('tiene una entrada por cada asunto real, sin traducciones muertas', () => {
+    const shallow = execFileSync('git', ['rev-parse', '--is-shallow-repository'], {
+      cwd: ROOT,
+      encoding: 'utf8'
+    }).trim();
+    if (shallow === 'true') {
+      throw new Error(
+        'el clon es superficial y no tiene los commits viejos: pedí el historial completo (fetch-depth: 0)'
+      );
+    }
+
+    const table = JSON.parse(fs.readFileSync(tablePath, 'utf8')) as Record<string, string>;
+    const subjects = new Set(
+      git(ROOT, ['log', '--no-merges', '--pretty=format:%s'])
+        .split(/\r?\n/)
+        .filter((subject) => subject !== '')
+    );
+
+    const dead = Object.keys(table).filter((subject) => !subjects.has(subject));
+    expect(dead, 'estas entradas no corresponden a ningún asunto de commit').toEqual([]);
+  }, 30_000);
+});
+
 describe.skipIf(process.platform !== 'win32')('notas del release', () => {
   it('arma la portada, la tabla y los pasos de verificación', () => {
     const version = '1.2.3';

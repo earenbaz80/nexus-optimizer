@@ -29,6 +29,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history: releaseNotes.test.ts checks the subject table against
+          # the commits that exist, and a shallow clone fails that check.
+          fetch-depth: 0
 
       - name: Set up Node
         uses: actions/setup-node@v4
