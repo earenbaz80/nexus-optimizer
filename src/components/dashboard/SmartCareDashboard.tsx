@@ -30,6 +30,7 @@ import { formatFreedAmount, formatMeasurement, isAvailable } from '../../shared/
 import { readTotalRam } from '../../shared/ramReading';
 import { readCpuIdentity } from '../../shared/cpuReading';
 import { describeActions, incompleteRunMessage } from '../../shared/actions';
+import { ramSourceKeys } from '../../shared/ramSource';
 
 export const SmartCareDashboard: React.FC = () => {
   const {
@@ -370,7 +371,8 @@ export const SmartCareDashboard: React.FC = () => {
                   <span className="text-slate-200 text-xs font-bold">{t('ramUsage')}</span>
                   <HelpTooltip
                     title={t('tooltip_ram_title')}
-                    text={t(hostInfo?.platform === 'linux' ? 'tooltip_ram_text_linux' : 'tooltip_ram_text')}
+                    text={t(ramSourceKeys(hostInfo?.platform).tooltip)}
+                    position="left"
                   />
                 </div>
                 <span className="text-cyan-300 font-extrabold text-sm sm:text-base font-orbitron crt-glow-cyan block mt-0.5">

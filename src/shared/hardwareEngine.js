@@ -210,8 +210,6 @@ export function getRealRamDetails() {
     if (ramType && cachedWinHw && cachedWinHw.physMem && cachedWinHw.physMem.Speed) {
       ramType += ` @ ${cachedWinHw.physMem.Speed} MHz`;
     }
-  } else if (process.platform === 'linux') {
-    ramType = 'Linux Kernel Unified Physical Memory';
   }
   const freeMem = os.freemem();
   let memTotalKb = Math.round(totalMem / 1024);

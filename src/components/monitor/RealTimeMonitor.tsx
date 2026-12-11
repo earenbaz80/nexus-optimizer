@@ -5,6 +5,7 @@ import { CollapsibleSection, readStoredSectionOpen } from '../common/Collapsible
 import { MemoryPanel } from './MemoryPanel';
 import { DosProgressBar } from '../common/DosProgressBar';
 import { MarqueeText } from '../common/MarqueeText';
+import { ramSourceKeys } from '../../shared/ramSource';
 import { 
   AreaChart, 
   Area, 
@@ -356,7 +357,7 @@ export const RealTimeMonitor: React.FC = () => {
                   <div className="bg-[var(--panel-deep)] p-2 border border-cyan-500/40 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-slate-300 text-[10px]">{t('rtmMemoryType')}</span>
-                      <span className="text-yellow-300 font-bold">{resolvedRam.ramType}</span>
+                      <span className="text-yellow-300 font-bold">{resolvedRam.ramType ?? t('measurementUnavailable')}</span>
                     </div>
                     {resolvedRam.usedPercentage !== null && (
                       <DosProgressBar
@@ -781,7 +782,7 @@ export const RealTimeMonitor: React.FC = () => {
 
           <div className="space-y-0.5">
             <span className="text-[9px] text-slate-400 block">
-              {t(hostInfo?.platform === 'linux' ? 'rtmRamLinuxSource' : 'rtmRamSmbios')}
+              {t(ramSourceKeys(hostInfo?.platform).note)}
             </span>
             <MarqueeText text={resolvedRam.ramType || '—'} className="text-xs text-white font-bold" />
             <div className="flex justify-between text-xs text-slate-300">

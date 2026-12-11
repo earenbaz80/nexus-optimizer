@@ -253,11 +253,11 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /liberad|liberat|freed|freigegeben|libér|解放/i
   },
   {
-    // On Linux the card type comes from the kernel. No SMBIOS reading and no
-    // module speed exist on that path, so the note and tooltip name neither.
+    // Linux reads totals from /proc/meminfo only. It reads no type or speed, so
+    // the note and tooltip cannot name SMBIOS, the kernel or a module speed.
     key: /^(rtmRamLinuxSource|tooltip_ram_text_linux)$/,
-    label: 'SMBIOS or module speed claim on Linux',
-    pattern: /SMBIOS|velocidad|speed|Geschwindigkeit|vitesse|velocità|velocidade|速度/i
+    label: 'SMBIOS, kernel or module speed claim on Linux',
+    pattern: /SMBIOS|kernel|noyau|カーネル|velocidad|speed|Geschwindigkeit|vitesse|velocità|velocidade|速度/i
   },
   {
     // The section lists the actions the app ran: cleanup, power, DNS, TCP and
