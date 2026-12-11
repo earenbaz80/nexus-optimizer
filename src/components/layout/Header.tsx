@@ -18,7 +18,8 @@ import {
   Battery,
   MemoryStick,
   Cpu,
-  Activity
+  Activity,
+  ChevronLeft
 } from 'lucide-react';
 import { BoostProfile } from '../../types/system';
 import { formatHealthCoverage, readHealthScore } from '../../shared/healthReading';
@@ -73,7 +74,15 @@ export const Header: React.FC<HeaderProps> = () => {
   const [isSecurityOpen, setIsSecurityOpen] = useState(false);
   const [isBatteryOpen, setIsBatteryOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [actionsScrolled, setActionsScrolled] = useState(false);
   const headerActionsRef = useRef<HTMLDivElement>(null);
+
+  // Marca si la fila quedó desplazada para mostrar la flecha de "hay más a la
+  // izquierda".
+  const updateActionsScrolled = () => {
+    const el = headerActionsRef.current;
+    setActionsScrolled(!!el && el.scrollLeft > 2);
+  };
 
   // Un contenedor con scroll solo horizontal no se mueve con la rueda: el delta
   // vertical (rueda) y el horizontal (trackpad) se aplican a scrollLeft. En los
@@ -105,6 +114,7 @@ export const Header: React.FC<HeaderProps> = () => {
     const stopAuto = () => { auto = false; };
     const alignToEnd = () => {
       if (auto && el.scrollWidth > el.clientWidth + 1) el.scrollLeft = el.scrollWidth;
+      updateActionsScrolled();
     };
     alignToEnd();
     const observer = new ResizeObserver(alignToEnd);
@@ -264,10 +274,22 @@ export const Header: React.FC<HeaderProps> = () => {
         {/* Una sola fila: el título y los botones de ventana quedan fijos y los
             controles restantes se desplazan en horizontal, sin envolver ni
             recortarse (el body tiene overflow-x: hidden). */}
-        <div
-          ref={headerActionsRef}
-          className="flex items-center gap-2 py-1 window-no-drag flex-1 min-w-0 overflow-x-auto whitespace-nowrap"
-        >
+        <div className="relative flex items-center flex-1 min-w-0">
+          {/* Cuando la fila está desplazada, un degradado con flecha marca que a
+              la izquierda hay más controles y tapa el corte a mitad de botón. */}
+          {actionsScrolled && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 flex items-center bg-[linear-gradient(to_right,var(--table-head)_0,var(--table-head)_50%,transparent_100%)]"
+            >
+              <ChevronLeft className="w-4 h-4 text-black/80 -ml-1.5" />
+            </div>
+          )}
+          <div
+            ref={headerActionsRef}
+            onScroll={updateActionsScrolled}
+            className="flex items-center gap-2 py-1 window-no-drag flex-1 min-w-0 overflow-x-auto whitespace-nowrap"
+          >
           
           {/* Cluster 1: System Audit, Network & Diagnostic Tools.
               `ml-auto` lo alinea a la derecha cuando sobra lugar y se anula solo
@@ -510,6 +532,7 @@ export const Header: React.FC<HeaderProps> = () => {
             </button>
           </div>
 
+          </div>
         </div>
       </header>
 
