@@ -77,8 +77,12 @@ jobs:
             $hash = (Get-FileHash -Algorithm SHA256 -Path $target).Hash.ToLower()
             "$hash  $name"
           }
-          Set-Content -Path (Join-Path $out 'SHA256SUMS.txt') -Value $lines -Encoding ascii
-          Get-Content (Join-Path $out 'SHA256SUMS.txt')
+          # LF, not CRLF. sha256sum reads the whole line, so a trailing CR makes
+          # it look for "name.exe\r" and fail on files that are right there.
+          $sums = (Resolve-Path $out).Path + '/SHA256SUMS.txt'
+          $text = ($lines -join "`n") + "`n"
+          [System.IO.File]::WriteAllText($sums, $text, [System.Text.Encoding]::ASCII)
+          Get-Content $sums
 
       - name: Publish release
         # Creates the release if the tag has none, then attaches the installers
