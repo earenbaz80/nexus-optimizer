@@ -123,13 +123,13 @@ jobs:
               git log --no-merges --pretty=format:'- %s' "$previous..$tag"
             )
           } else {
-            $changes = @('- Primera version publicada.')
+            $changes = @('- Primera versión publicada.')
           }
 
           $setupName = (Get-ChildItem $upload -Filter '*Setup*.exe' | Select-Object -First 1).Name
 
           $body = @()
-          $body += ('Version ' + $version + ' de Nexus Optimizer para Windows 10 u 11, 64 bits.')
+          $body += ('Versión ' + $version + ' de Nexus Optimizer para Windows 10 u 11, 64 bits.')
           $body += ''
           $body += '## Archivos adjuntos'
           $body += ''
