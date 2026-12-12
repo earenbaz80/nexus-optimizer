@@ -99,12 +99,15 @@ function hasNoFiles(dir) {
 /**
  * The script that runs once with administrator rights: it installs every .inf
  * of the list and writes one JSON line per package. A line per package keeps
- * the count even when the run stops in the middle.
+ * the count even when the run stops in the middle. A stop file ends the loop
+ * between packages: the elevated process cannot be killed from here, so it
+ * looks for the file and leaves on its own.
  * @param {string} listFile
  * @param {string} logFile
+ * @param {string} [stopFile]
  * @returns {string}
  */
-export function restoreScript(listFile, logFile) {
+export function restoreScript(listFile, logFile, stopFile) {
   // The list is read with .NET, because Get-Content hands back wrapped objects
   // that ended up inside the JSON line. Each line carries the package name and
   // the Windows text, so a failure can be shown with its reason.
@@ -114,12 +117,13 @@ export function restoreScript(listFile, logFile) {
     `$log = ${psQuote(logFile)}`,
     '$utf8 = New-Object System.Text.UTF8Encoding $false',
     'foreach ($inf in $items) {',
+    ...(stopFile ? [`  if ([System.IO.File]::Exists(${psQuote(stopFile)})) { break }`] : []),
     '  if (-not $inf) { continue }',
     '  $text = (& pnputil.exe /add-driver $inf /install 2>&1 | Out-String)',
     '  $code = $LASTEXITCODE',
     '  if ($null -eq $code) { $code = 1 }',
     '  $reason = ($text -replace "\\s+", " ").Trim()',
-    '  if ($reason.Length -gt 300) { $reason = $reason.Substring(0, 300) }',
+    '  if ($reason.Length -gt 2000) { $reason = $reason.Substring(0, 2000) }',
     '  $name = [System.IO.Path]::GetFileName([string]$inf)',
     '  $line = [pscustomobject]@{ code = [int]$code; name = $name; reason = $reason } | ConvertTo-Json -Compress',
     '  [System.IO.File]::AppendAllText($log, $line + "`r`n", $utf8)',
@@ -147,12 +151,15 @@ export function readRestoreLog(logFile) {
     if (!line.trim()) continue;
     try {
       const row = JSON.parse(line);
-      const code = Number(row?.code);
+      const reason = typeof row.reason === 'string' ? row.reason : '';
+      // pnputil returns a non-zero code for a package that is already installed
+      // and still says it was added: that package is installed, not failed.
+      const code = /added successfully|is up-to-date/i.test(reason) ? 0 : Number(row?.code);
       if (Number.isFinite(code)) {
         rows.push({
           code,
           name: typeof row.name === 'string' ? row.name : '',
-          reason: typeof row.reason === 'string' ? row.reason : ''
+          reason
         });
       }
     } catch {
@@ -164,6 +171,21 @@ export function readRestoreLog(logFile) {
 
 /** The restore that is running now, so the panel can show its progress. */
 let activeRestore = null;
+
+/**
+ * Asks the running batch to stop. The elevated process reads the file before
+ * each package, so the wait is one package at most.
+ * @returns {{ success: boolean, running: boolean }}
+ */
+export function stopRestore() {
+  if (!activeRestore) return { success: false, running: false };
+  try {
+    fs.writeFileSync(activeRestore.stopFile, 'stop', 'utf8');
+    return { success: true, running: true };
+  } catch {
+    return { success: false, running: true };
+  }
+}
 
 /**
  * Counts of the running restore, read from the log the batch writes one line at
@@ -263,16 +285,57 @@ export async function exportDrivers() {
 }
 
 /**
+ * Deletes a backup folder. Only a folder this app created, below its own backup
+ * directory, is accepted, and never while a restore runs.
+ * @param {string} folder
+ * @returns {Promise<{ success: boolean, error?: string, errorKey?: string }>}
+ */
+export async function deleteDriverBackup(folder) {
+  if (typeof folder !== 'string' || !folder.trim()) {
+    return { success: false, errorKey: 'advInvalidBackupFolder' };
+  }
+
+  const root = path.resolve(folder.trim());
+  const inside = path.relative(path.resolve(defaultBackupDir()), root);
+  if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
+    return { success: false, errorKey: 'advInvalidBackupFolder' };
+  }
+  if (activeRestore) {
+    // A delete during a restore would pull the files from under it.
+    return { success: false, errorKey: 'advDrvBackupErrDeleteBusy' };
+  }
+
+  try {
+    const stat = fs.statSync(root);
+    if (!stat.isDirectory()) return { success: false, errorKey: 'advInvalidBackupFolder' };
+  } catch {
+    return { success: false, errorKey: 'advInvalidBackupFolder' };
+  }
+
+  try {
+    fs.rmSync(root, { recursive: true, force: false });
+    return { success: true };
+  } catch (err) {
+    return permissionFailure(err);
+  }
+}
+
+/**
  * Installs every .inf in a backup folder. Only a folder this app created,
  * below its own backup directory, is accepted.
  * `runner` replaces the elevated call: the tests use it to write the log
  * without a Windows prompt.
  * @param {string} folder
  * @param {{ runner?: (batch: { listFile: string, logFile: string, scriptFile: string, total: number }) => Promise<void> }} [options]
- * @returns {Promise<{ success: boolean, added: number, failed: number, failures?: Array<{ name: string, reason: string }>, canceled?: boolean, error?: string, errorKey?: string }>}
+ * @returns {Promise<{ success: boolean, added: number, failed: number, failures?: Array<{ name: string, reason: string }>, stopped?: boolean, canceled?: boolean, error?: string, errorKey?: string }>}
  */
 export async function restoreDrivers(folder, { runner } = {}) {
   if (!isWindows) return { success: false, added: 0, failed: 0, errorKey: 'hostWindowsOnly' };
+  if (activeRestore) {
+    // Two batches at once would fight over the driver store and over the
+    // progress state, and the stop button could not tell which one to stop.
+    return { success: false, added: 0, failed: 0, errorKey: 'advDrvRestoreBusy' };
+  }
   if (typeof folder !== 'string' || !folder.trim()) {
     return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
   }
@@ -320,12 +383,13 @@ export async function restoreDrivers(folder, { runner } = {}) {
   const listFile = path.join(dir, 'list.txt');
   const logFile = path.join(dir, 'log.jsonl');
   const scriptFile = path.join(dir, 'restore.ps1');
+  const stopFile = path.join(dir, 'stop.txt');
 
   let failure = null;
   try {
     fs.writeFileSync(listFile, infFiles.join('\r\n'), 'utf8');
-    fs.writeFileSync(scriptFile, restoreScript(listFile, logFile), 'utf8');
-      activeRestore = { logFile, total: infFiles.length };
+    fs.writeFileSync(scriptFile, restoreScript(listFile, logFile, stopFile), 'utf8');
+    activeRestore = { logFile, stopFile, total: infFiles.length };
     if (runner) {
       await runner({ listFile, logFile, scriptFile, total: infFiles.length });
     } else {
@@ -343,6 +407,7 @@ export async function restoreDrivers(folder, { runner } = {}) {
   }
 
   const rows = readRestoreLog(logFile);
+  const stopped = fs.existsSync(stopFile);
   activeRestore = null;
   try {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -351,14 +416,14 @@ export async function restoreDrivers(folder, { runner } = {}) {
   }
 
   const added = rows.filter((row) => row.code === 0).length;
-  // A long batch can fail many times: the panel gets the first 50 with the
-  // Windows text, which is what the person needs to fix them.
+  // Every failure travels with its Windows text: the panel shows the first 50
+  // and can save the full list to a file.
   const failures = rows
     .filter((row) => row.code !== 0)
-    .slice(0, 50)
     .map((row) => ({ name: row.name, reason: row.reason }));
   const failed = rows.filter((row) => row.code !== 0).length;
 
+  if (stopped) return { success: false, added, failed, failures, stopped: true };
   if (!failure) return { success: failed === 0, added, failed, failures };
   // Packages that did run keep their count even when the batch failed later.
   if (rows.length > 0) return { success: false, added, failed, failures };

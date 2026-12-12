@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  deleteLeftoverBackup,
   deleteLeftovers,
   isInsideLeftoverRoots,
   isOwnAppFolder,
@@ -246,6 +247,31 @@ describe('respaldos de restos', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('deleteLeftoverBackup', () => {
+  it('borra una copia guardada con su contenido', async () => {
+    const root = leftoverBackupRoot();
+    fs.mkdirSync(root, { recursive: true });
+    const dir = fs.mkdtempSync(path.join(root, 'nexus-test-borrar-'));
+    fs.writeFileSync(path.join(dir, 'dato.txt'), 'x');
+
+    const result = await deleteLeftoverBackup(dir);
+
+    expect(result.success).toBe(true);
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it('rechaza una carpeta que no está en la carpeta de respaldos', async () => {
+    const dir = path.join(outsideDir, 'copia-falsa');
+    fs.mkdirSync(dir, { recursive: true });
+
+    const result = await deleteLeftoverBackup(dir);
+
+    expect(result.success).toBe(false);
+    expect(result.errorKey).toBe('advLeftoversBackupInvalid');
+    expect(fs.existsSync(dir)).toBe(true);
   });
 });
 

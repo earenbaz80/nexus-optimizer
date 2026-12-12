@@ -42,18 +42,24 @@ export const DriverBackupPanel: React.FC = () => {
   const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [confirmPath, setConfirmPath] = useState<string | null>(null);
+  const [confirmDeletePath, setConfirmDeletePath] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [lastRestore, setLastRestore] = useState<{
     added: number;
     failed: number;
     canceled: boolean;
+    stopped: boolean;
     failures: Array<{ name: string; reason: string }>;
   } | null>(null);
   const [progress, setProgress] = useState<{ total: number; done: number } | null>(null);
+  const [stopping, setStopping] = useState(false);
   const [lastExport, setLastExport] = useState<string | null>(null);
   const [leftovers, setLeftovers] = useState<SavedLeftoverBackup[]>([]);
   const [loadingLeftovers, setLoadingLeftovers] = useState(false);
   const [confirmLeftovers, setConfirmLeftovers] = useState<string | null>(null);
   const [restoringLeftovers, setRestoringLeftovers] = useState<string | null>(null);
+  const [confirmDeleteLeftovers, setConfirmDeleteLeftovers] = useState<string | null>(null);
+  const [deletingLeftovers, setDeletingLeftovers] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -94,19 +100,19 @@ export const DriverBackupPanel: React.FC = () => {
   }, [load, loadLeftovers]);
 
   // While the batch runs, ask how many packages are done. 144 take minutes,
-  // and a silent screen looks like a stuck app.
+  // and a silent screen looks like a stuck app. The read also runs on mount:
+  // after a reload the batch is still installing, and the panel must show it.
   useEffect(() => {
-    if (!restoring) {
-      setProgress(null);
-      return;
-    }
     let stopped = false;
     const read = async () => {
       try {
         const res = await apiFetch('/api/system/drivers/backup/restore/progress');
         const data = await res.json();
-        if (!stopped && data?.running) {
+        if (stopped) return;
+        if (data?.running) {
           setProgress({ total: Number(data.total) || 0, done: Number(data.done) || 0 });
+        } else if (!restoring) {
+          setProgress(null);
         }
       } catch {
         // A missed poll does not stop the restore.
@@ -119,6 +125,29 @@ export const DriverBackupPanel: React.FC = () => {
       window.clearInterval(timer);
     };
   }, [restoring]);
+
+  const removeLeftoverBackup = async (folder: string) => {
+    setDeletingLeftovers(folder);
+    setConfirmDeleteLeftovers(null);
+    try {
+      const res = await apiFetch('/api/system/apps/leftovers/backup/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(t('advLbDeleted'), true);
+      } else {
+        showToast(responseText(data, t, t('advLbErrDelete')));
+      }
+      await loadLeftovers();
+    } catch {
+      showToast(t('advLbErrDelete'));
+    } finally {
+      setDeletingLeftovers(null);
+    }
+  };
 
   const restoreLeftovers = async (backup: SavedLeftoverBackup) => {
     setRestoringLeftovers(backup.path);
@@ -178,6 +207,77 @@ export const DriverBackupPanel: React.FC = () => {
     }
   };
 
+  // The batch asks before each package: the stop lands within one package.
+  const stopCurrentRestore = async () => {
+    setStopping(true);
+    try {
+      await apiFetch('/api/system/drivers/backup/restore/stop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+    } catch {
+      showToast(t('advDrvBackupErrRestore'));
+    } finally {
+      setStopping(false);
+    }
+  };
+
+  const removeBackup = async (folder: string) => {
+    setDeleting(folder);
+    setConfirmDeletePath(null);
+    try {
+      const res = await apiFetch('/api/system/drivers/backup/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(t('advDrvBackupDeleted'), true);
+      } else {
+        showToast(responseText(data, t, t('advDrvBackupErrDelete')));
+      }
+      await load();
+    } catch {
+      showToast(t('advDrvBackupErrDelete'));
+    } finally {
+      setDeleting(null);
+    }
+  };
+
+  // The panel lists the first 50 failures; the file keeps every one of them.
+  const exportFailures = () => {
+    if (!lastRestore || lastRestore.failures.length === 0) return;
+    const lines = [
+      t('advDrvFailuresTitle'),
+      hostText({ key: 'advDrvRestoreCounts', params: { added: lastRestore.added, failed: lastRestore.failed } }, t),
+      `${t('advDrvFailuresDate')} ${new Date().toLocaleString()}`,
+      ''
+    ];
+    lastRestore.failures.forEach((item, index) => {
+      lines.push(`${index + 1}. ${item.name || '—'}`);
+      if (item.reason) {
+        lines.push(...item.reason.split(/\r?\n/).filter(Boolean).map((line) => `    ${line}`));
+      }
+      lines.push('');
+    });
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, '0');
+    // Local time, like the date inside the file.
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+    a.download = `Nexus_Drivers_Fallidos_${stamp}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(t('advDrvFailuresExported'), true);
+  };
+
   const restore = async (folder: string) => {
     setRestoring(folder);
     setConfirmPath(null);
@@ -193,6 +293,7 @@ export const DriverBackupPanel: React.FC = () => {
       const added = Number(data.added ?? 0);
       const failed = Number(data.failed ?? 0);
       const canceled = data.canceled === true;
+      const stopped = data.stopped === true;
       const total = added + failed;
       const failures = Array.isArray(data.failures)
         ? data.failures
@@ -204,8 +305,10 @@ export const DriverBackupPanel: React.FC = () => {
         : [];
       // The counts stay on screen, not only in the toast: a stopped restore is
       // the case where knowing what happened matters most.
-      setLastRestore({ added, failed, canceled, failures });
-      if (canceled) {
+      setLastRestore({ added, failed, canceled, stopped, failures });
+      if (stopped) {
+        showToast(`${t('advDrvRestoreStopped')} ${hostText({ key: 'advDrvRestoreCounts', params: { added, failed } }, t)}`, false);
+      } else if (canceled) {
         showToast(`${t('advDrvRestoreCanceled')} ${hostText({ key: 'advDrvRestoreCounts', params: { added, failed } }, t)}`, false);
       } else if (data.success) {
         showToast(`${t('advDrvBackupResult')} ${added} / ${total}`, true);
@@ -290,7 +393,24 @@ export const DriverBackupPanel: React.FC = () => {
                   <td className="px-2 py-1 text-right text-cyan-300">{backup.fileCount}</td>
                   <td className="px-2 py-1 text-right text-slate-300">{formatBytes(backup.sizeBytes)}</td>
                   <td className="px-2 py-1 text-right">
-                    {confirmPath === backup.path ? (
+                    {confirmDeletePath === backup.path ? (
+                      <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void removeBackup(backup.path)}
+                          className="px-1.5 py-0.5 bg-rose-600 text-white font-bold cursor-pointer"
+                        >
+                          {t('advDrvBackupRestoreConfirm')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeletePath(null)}
+                          className="px-1.5 py-0.5 bg-slate-600 text-white cursor-pointer"
+                        >
+                          {t('advDrvBackupRestoreCancel')}
+                        </button>
+                      </span>
+                    ) : confirmPath === backup.path ? (
                       <span className="inline-flex items-center gap-1">
                         <button
                           type="button"
@@ -308,15 +428,31 @@ export const DriverBackupPanel: React.FC = () => {
                         </button>
                       </span>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmPath(backup.path)}
-                        disabled={restoring !== null}
-                        className="px-1.5 py-0.5 bg-cyan-400 text-black font-bold disabled:opacity-60 cursor-pointer inline-flex items-center gap-1"
-                      >
-                        <RotateCcw className={`w-3 h-3 ${restoring === backup.path ? 'animate-spin' : ''}`} />
-                        <span>{restoring === backup.path ? t('advDrvBackupRestoring') : t('advDrvBackupRestore')}</span>
-                      </button>
+                      <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDeletePath(null);
+                            setConfirmPath(backup.path);
+                          }}
+                          disabled={restoring !== null || deleting !== null || progress !== null}
+                          className="px-1.5 py-0.5 bg-cyan-400 text-black font-bold disabled:opacity-60 cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <RotateCcw className={`w-3 h-3 ${restoring === backup.path ? 'animate-spin' : ''}`} />
+                          <span>{restoring === backup.path ? t('advDrvBackupRestoring') : t('advDrvBackupRestore')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmPath(null);
+                            setConfirmDeletePath(backup.path);
+                          }}
+                          disabled={restoring !== null || deleting !== null || progress !== null}
+                          className="px-1.5 py-0.5 bg-rose-500 text-white font-bold disabled:opacity-60 cursor-pointer"
+                        >
+                          {deleting === backup.path ? t('advDrvBackupDeleting') : t('advDrvBackupDelete')}
+                        </button>
+                      </span>
                     )}
                   </td>
                 </tr>
@@ -326,8 +462,9 @@ export const DriverBackupPanel: React.FC = () => {
         )}
       </div>
 
-      {restoring && (
-        <div className="border border-cyan-500/60 bg-[var(--panel-softest)] p-2 text-[11px] text-cyan-200">
+      {(restoring || progress) && (
+        <div className="border border-cyan-500/60 bg-[var(--panel-softest)] p-2 text-[11px] text-cyan-200 flex items-center justify-between gap-2 flex-wrap">
+          <span>
           {hostText(
             {
               key: 'advDrvRestoreProgress',
@@ -339,6 +476,15 @@ export const DriverBackupPanel: React.FC = () => {
             },
             t
           )}
+          </span>
+          <button
+            type="button"
+            onClick={() => void stopCurrentRestore()}
+            disabled={stopping}
+            className="px-2 py-1 text-[10px] font-extrabold bg-rose-500 text-white hover:bg-rose-400 disabled:opacity-60 cursor-pointer shrink-0"
+          >
+            {t('advDrvRestoreStop')}
+          </button>
         </div>
       )}
 
@@ -347,12 +493,27 @@ export const DriverBackupPanel: React.FC = () => {
           <p className="text-cyan-200">
             {hostText({ key: 'advDrvRestoreCounts', params: { added: lastRestore.added, failed: lastRestore.failed } }, t)}
           </p>
+          {lastRestore.stopped && <p className="text-amber-200">{t('advDrvRestoreStopped')}</p>}
           {lastRestore.canceled && <p className="text-amber-200">{t('advDrvRestoreCanceled')}</p>}
           {lastRestore.failures.length > 0 && (
             <div className="pt-1 space-y-1">
-              <p className="text-amber-300 font-bold">{t('advDrvRestoreFailures')}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-amber-300 font-bold">{t('advDrvRestoreFailures')}</p>
+                <button
+                  type="button"
+                  onClick={exportFailures}
+                  className="px-2 py-0.5 text-[10px] font-extrabold bg-amber-400 text-black hover:bg-amber-300 cursor-pointer shrink-0"
+                >
+                  {t('advDrvFailuresExport')}
+                </button>
+              </div>
+              {lastRestore.failures.length > 50 && (
+                <p className="text-slate-400">
+                  {hostText({ key: 'advDrvFailuresShown', params: { shown: 50, failed: lastRestore.failures.length } }, t)}
+                </p>
+              )}
               <ul className="max-h-48 overflow-y-auto space-y-1">
-                {lastRestore.failures.map((item, index) => (
+                {lastRestore.failures.slice(0, 50).map((item, index) => (
                   <li key={`${item.name}-${index}`} className="border border-amber-500/40 bg-black/20 p-1.5">
                     <span className="text-amber-200 font-bold break-all">{item.name || '—'}</span>
                     {item.reason && <span className="block text-slate-300 break-words">{item.reason}</span>}
@@ -397,7 +558,24 @@ export const DriverBackupPanel: React.FC = () => {
                       {t('advLbItems')}: {backup.items.length}
                     </span>
                     <span className="text-slate-300">{formatBytes(backup.sizeBytes)}</span>
-                    {confirmLeftovers === backup.path ? (
+                    {confirmDeleteLeftovers === backup.path ? (
+                      <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void removeLeftoverBackup(backup.path)}
+                          className="px-1.5 py-0.5 bg-rose-600 text-white font-bold cursor-pointer"
+                        >
+                          {t('advDrvBackupRestoreConfirm')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteLeftovers(null)}
+                          className="px-1.5 py-0.5 bg-slate-600 text-white cursor-pointer"
+                        >
+                          {t('advDrvBackupRestoreCancel')}
+                        </button>
+                      </span>
+                    ) : confirmLeftovers === backup.path ? (
                       <span className="inline-flex items-center gap-1">
                         <button
                           type="button"
@@ -415,15 +593,31 @@ export const DriverBackupPanel: React.FC = () => {
                         </button>
                       </span>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmLeftovers(backup.path)}
-                        disabled={!known || restoringLeftovers !== null}
-                        title={known ? undefined : t('advLbUnknownOrigin')}
-                        className="px-1.5 py-0.5 bg-cyan-400 text-black font-bold disabled:opacity-60 cursor-pointer"
-                      >
-                        {restoringLeftovers === backup.path ? t('advLbLoading') : t('advLbRestore')}
-                      </button>
+                      <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDeleteLeftovers(null);
+                            setConfirmLeftovers(backup.path);
+                          }}
+                          disabled={!known || restoringLeftovers !== null || deletingLeftovers !== null}
+                          title={known ? undefined : t('advLbUnknownOrigin')}
+                          className="px-1.5 py-0.5 bg-cyan-400 text-black font-bold disabled:opacity-60 cursor-pointer"
+                        >
+                          {restoringLeftovers === backup.path ? t('advLbLoading') : t('advLbRestore')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmLeftovers(null);
+                            setConfirmDeleteLeftovers(backup.path);
+                          }}
+                          disabled={restoringLeftovers !== null || deletingLeftovers !== null}
+                          className="px-1.5 py-0.5 bg-rose-500 text-white font-bold disabled:opacity-60 cursor-pointer"
+                        >
+                          {deletingLeftovers === backup.path ? t('advLbDeleting') : t('advLbDelete')}
+                        </button>
+                      </span>
                     )}
                   </div>
                   <ul className="text-[10px] text-slate-400 space-y-0.5">

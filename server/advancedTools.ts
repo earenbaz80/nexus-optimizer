@@ -5,10 +5,18 @@ import { readBootEvents } from '../src/shared/bootTime.js';
 import {
   scanLeftovers,
   deleteLeftovers,
+  deleteLeftoverBackup,
   listLeftoverBackups,
   restoreLeftoverBackup
 } from '../src/shared/leftovers.js';
-import { listDriverBackups, exportDrivers, restoreDrivers, readRestoreProgress } from '../src/shared/driverBackup.js';
+import {
+  listDriverBackups,
+  deleteDriverBackup,
+  exportDrivers,
+  restoreDrivers,
+  readRestoreProgress,
+  stopRestore
+} from '../src/shared/driverBackup.js';
 import { listUpdatableSoftware, installSoftwareUpdate } from '../src/shared/softwareUpdates.js';
 import { readProcessDetails, startTask } from '../src/shared/processDetail.js';
 import { readPendingUpdates, readQuickSecurityChecks } from '../src/shared/securityCheck.js';
@@ -78,6 +86,10 @@ export function registerAdvancedRoutes(app: Express): void {
     res.json(readRestoreProgress());
   });
 
+  app.post('/api/system/drivers/backup/restore/stop', (_req, res) => {
+    res.json(stopRestore());
+  });
+
   app.get('/api/system/security/checks', async (_req, res) => {
     try {
       res.json(await readQuickSecurityChecks());
@@ -132,6 +144,16 @@ export function registerAdvancedRoutes(app: Express): void {
     }
   });
 
+  app.post('/api/system/apps/leftovers/backup/delete', async (req, res) => {
+    const folder = text(req.body?.folder);
+    if (!folder) return res.json({ success: false, errorKey: 'advLeftoversBackupInvalid' });
+    try {
+      res.json(await deleteLeftoverBackup(folder));
+    } catch (err) {
+      res.status(500).json(await permissionFailure(err));
+    }
+  });
+
   app.post('/api/system/apps/leftovers/restore', async (req, res) => {
     const folder = text(req.body?.folder);
     if (!folder) return res.json({ success: false, errorKey: 'advLeftoversBackupInvalid' });
@@ -157,6 +179,16 @@ export function registerAdvancedRoutes(app: Express): void {
   app.post('/api/system/drivers/backup/export', async (_req, res) => {
     try {
       res.json(await exportDrivers());
+    } catch (err) {
+      res.status(500).json(await permissionFailure(err));
+    }
+  });
+
+  app.post('/api/system/drivers/backup/delete', async (req, res) => {
+    const folder = text(req.body?.folder);
+    if (!folder) return res.json({ success: false, errorKey: 'advInvalidBackupFolder' });
+    try {
+      res.json(await deleteDriverBackup(folder));
     } catch (err) {
       res.status(500).json(await permissionFailure(err));
     }

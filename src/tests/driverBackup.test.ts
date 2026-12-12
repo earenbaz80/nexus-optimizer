@@ -5,11 +5,13 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
   defaultBackupDir,
+  deleteDriverBackup,
   listDriverBackups,
   readRestoreLog,
   readRestoreProgress,
   restoreDrivers,
-  restoreScript
+  restoreScript,
+  stopRestore
 } from '../shared/driverBackup.js';
 
 const created: string[] = [];
@@ -140,6 +142,34 @@ describe('restore batch', () => {
   });
 });
 
+describe('readRestoreLog', () => {
+  it('counts a package that Windows says is already installed as installed', () => {
+    const dir = tempDir('already-exists');
+    const logFile = path.join(dir, 'log.jsonl');
+    fs.writeFileSync(
+      logFile,
+      [
+        JSON.stringify({
+          code: 5,
+          name: 'oem1.inf',
+          reason: 'Microsoft PnP Utility Adding driver package: oem1.inf Driver package added successfully. (Already exists in the system)'
+        }),
+        JSON.stringify({
+          code: 0,
+          name: 'oem2.inf',
+          reason: 'Driver package is up-to-date on device: USB\\VID_1234'
+        }),
+        JSON.stringify({ code: 5, name: 'oem3.inf', reason: 'Failed to add driver package: Access is denied.' })
+      ].join('\r\n')
+    );
+
+    const rows = readRestoreLog(logFile);
+
+    expect(rows.map((row) => row.code)).toEqual([0, 0, 5]);
+    expect(rows[2].reason).toContain('Access is denied');
+  });
+});
+
 describe('restore progress', () => {
   it.runIf(process.platform === 'win32')('counts what the batch wrote and turns off when it ends', async () => {
     fs.mkdirSync(defaultBackupDir(), { recursive: true });
@@ -167,6 +197,83 @@ describe('restore progress', () => {
     }
   });
 
+  it.runIf(process.platform === 'win32')('stops the batch and keeps what was already installed', async () => {
+    fs.mkdirSync(defaultBackupDir(), { recursive: true });
+    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-stop-'));
+    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
+    fs.writeFileSync(path.join(root, 'oem2.inf'), 'x');
+
+    let reply: ReturnType<typeof stopRestore> | null = null;
+    try {
+      const result = await restoreDrivers(root, {
+        runner: async ({ logFile }) => {
+          fs.appendFileSync(logFile, '{"name":"oem1.inf","reason":"","code":0}\r\n');
+          reply = stopRestore();
+        }
+      });
+
+      expect(reply).toEqual({ success: true, running: true });
+      expect(result).toMatchObject({ success: false, added: 1, failed: 0, stopped: true });
+      expect(readRestoreProgress().running).toBe(false);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.runIf(process.platform === 'win32')('keeps every failure, not only the first 50', async () => {
+    fs.mkdirSync(defaultBackupDir(), { recursive: true });
+    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-many-'));
+    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
+
+    try {
+      const result = await restoreDrivers(root, {
+        runner: async ({ logFile }) => {
+          const lines = Array.from({ length: 60 }, (_, index) =>
+            `{"name":"p${index}.inf","reason":"motivo ${index}","code":5}`
+          );
+          fs.appendFileSync(logFile, `${lines.join('\r\n')}\r\n`);
+        }
+      });
+
+      expect(result.failed).toBe(60);
+      expect(result.failures).toHaveLength(60);
+      expect(result.failures?.[59]).toEqual({ name: 'p59.inf', reason: 'motivo 59' });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.runIf(process.platform === 'win32')('refuses a second batch while one is running', async () => {
+    fs.mkdirSync(defaultBackupDir(), { recursive: true });
+    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-busy-'));
+    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
+
+    const holder: { release?: () => void } = {};
+    try {
+      const gate = new Promise<void>((resolve) => {
+        holder.release = resolve;
+      });
+      const first = restoreDrivers(root, { runner: () => gate });
+      // Wait until the batch registered itself as running.
+      for (let attempt = 0; attempt < 50 && !readRestoreProgress().running; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+
+      const second = await restoreDrivers(root, { runner: async () => {} });
+      expect(second).toMatchObject({ success: false, errorKey: 'advDrvRestoreBusy' });
+
+      holder.release?.();
+      await first;
+      expect(readRestoreProgress().running).toBe(false);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('reports that there is nothing to stop when no batch runs', () => {
+    expect(stopRestore()).toEqual({ success: false, running: false });
+  });
+
   it.runIf(process.platform === 'win32')('turns off when the administrator prompt is dismissed', async () => {
     fs.mkdirSync(defaultBackupDir(), { recursive: true });
     const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-cancel-'));
@@ -185,6 +292,30 @@ describe('restore progress', () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe('deleteDriverBackup', () => {
+  it.runIf(process.platform === 'win32')('deletes a backup that lives in the backup folder', async () => {
+    fs.mkdirSync(defaultBackupDir(), { recursive: true });
+    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-delete-'));
+    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
+
+    const result = await deleteDriverBackup(root);
+
+    expect(result.success).toBe(true);
+    expect(fs.existsSync(root)).toBe(false);
+  });
+
+  it('refuses a folder outside the backup folder', async () => {
+    const outside = tempDir('delete-outside');
+    fs.writeFileSync(path.join(outside, 'oem9.inf'), 'x');
+
+    const result = await deleteDriverBackup(outside);
+
+    expect(result.success).toBe(false);
+    expect(result.errorKey).toBe('advInvalidBackupFolder');
+    expect(fs.existsSync(path.join(outside, 'oem9.inf'))).toBe(true);
   });
 });
 

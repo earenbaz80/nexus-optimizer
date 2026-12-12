@@ -437,6 +437,38 @@ export async function restoreLeftoverBackup(backupDir, names) {
 }
 
 /**
+ * Deletes one saved backup with every copy inside it. Only a folder below the
+ * backup root is accepted, so a bad path cannot delete anything else.
+ * @param {unknown} backupDir
+ * @returns {Promise<{ success: boolean, error?: string, errorKey?: string }>}
+ */
+export async function deleteLeftoverBackup(backupDir) {
+  if (typeof backupDir !== 'string' || !backupDir.trim()) {
+    return { success: false, errorKey: 'advLeftoversBackupInvalid' };
+  }
+  const root = path.resolve(leftoverBackupRoot());
+  const dir = path.resolve(backupDir.trim());
+  const inside = path.relative(root, dir);
+  if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
+    return { success: false, errorKey: 'advLeftoversBackupInvalid' };
+  }
+
+  try {
+    if (!fs.statSync(dir).isDirectory()) return { success: false, errorKey: 'advLeftoversBackupInvalid' };
+  } catch {
+    return { success: false, errorKey: 'advLeftoversBackupInvalid' };
+  }
+
+  try {
+    fs.rmSync(dir, { recursive: true, force: false });
+    return { success: true };
+  } catch (err) {
+    const detail = await permissionDetail(err);
+    return typeof detail === 'string' ? { success: false, error: detail } : { success: false, errorKey: detail.key };
+  }
+}
+
+/**
  * Copies each path to the backup folder, then deletes it. Paths outside the
  * roots are refused and stay untouched.
  * @param {unknown} paths
