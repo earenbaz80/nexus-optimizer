@@ -1,15 +1,21 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { defineConfig } from 'vite';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+// The About section shows this version, so it always matches the package.
+const { version } = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'));
 
 export default defineConfig(({ command, mode }) => {
   return {
     base: command === 'build' ? './' : '/',
+    define: {
+      __APP_VERSION__: JSON.stringify(version),
+    },
     plugins: [
       react(), 
       tailwindcss(),

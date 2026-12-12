@@ -1,12 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { 
-  Volume2, 
-  VolumeX, 
-  Globe, 
-  HelpCircle, 
-  Maximize2, 
-  Minimize2, 
+  Settings, 
   X,
   Minus,
   Square,
@@ -25,7 +20,6 @@ import { BoostProfile } from '../../types/system';
 import { formatHealthCoverage, readHealthScore } from '../../shared/healthReading';
 import { formatMeasurement, isAvailable } from '../../shared/measurement';
 import { readTotalRam } from '../../shared/ramReading';
-import { LANGUAGE_LABELS, Language } from '../../i18n/translations';
 import { HelpTooltip } from '../common/HelpTooltip';
 import { HelpSystemModal } from '../common/HelpSystemModal';
 import { CliTerminalModal } from '../terminal/CliTerminalModal';
@@ -34,6 +28,7 @@ import { NetworkSpeedModal } from '../network/NetworkSpeedModal';
 import { PrivacySecurityModal } from '../security/PrivacySecurityModal';
 import { PowerBatteryModal } from '../power/PowerBatteryModal';
 import { downloadAsciiReport, reportTexts } from '../../utils/reportExporter';
+import { SettingsMenu } from './SettingsMenu';
 
 /** Replaces `{name}` markers in a translated text. */
 const fillText = (text: string, vars: Record<string, string>) =>
@@ -51,10 +46,7 @@ export const Header: React.FC<HeaderProps> = () => {
     purgeRamNow, 
     isPurgingRam,
     telemetry,
-    soundBeepEnabled,
-    setSoundBeepEnabled,
     language,
-    setLanguage,
     t,
     realReport,
     hostInfo,
@@ -73,7 +65,7 @@ export const Header: React.FC<HeaderProps> = () => {
   const [isNetOpen, setIsNetOpen] = useState(false);
   const [isSecurityOpen, setIsSecurityOpen] = useState(false);
   const [isBatteryOpen, setIsBatteryOpen] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [actionsScrolled, setActionsScrolled] = useState(false);
   const headerActionsRef = useRef<HTMLDivElement>(null);
 
@@ -103,10 +95,10 @@ export const Header: React.FC<HeaderProps> = () => {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  // Si la fila no entra, arranca pegada al extremo derecho: así el idioma, el
-  // sonido, la pantalla completa y la ayuda quedan a la vista completos, y los
-  // controles de la izquierda se alcanzan desplazando la fila. Deja de
-  // recolocarse cuando la persona mueve la fila por su cuenta.
+  // Si la fila no entra, arranca pegada al extremo derecho: así el botón de
+  // configuración queda a la vista completo, y los controles de la izquierda se
+  // alcanzan desplazando la fila. Deja de recolocarse cuando la persona mueve
+  // la fila por su cuenta.
   useEffect(() => {
     const el = headerActionsRef.current;
     if (!el) return;
@@ -132,16 +124,6 @@ export const Header: React.FC<HeaderProps> = () => {
       el.removeEventListener('keydown', stopAuto);
     };
   }, [language]);
-
-  // Monitor Fullscreen API changes
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
-
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, []);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -480,57 +462,16 @@ export const Header: React.FC<HeaderProps> = () => {
 
           <div className="hidden sm:block w-[1px] h-6 bg-black/40 shrink-0" />
 
-          {/* Cluster 3: System Preferences (Language, Sound, Fullscreen, Help) */}
+          {/* Cluster 3: App settings: language, sound, guide and About live in
+              one menu so the header keeps only this button. */}
           <div className="flex items-center gap-1.5 shrink-0 bg-black/15 p-1 border border-black/30">
-            {/* Language Selector */}
-            <div className="h-8 flex items-center gap-1 bg-[var(--chrome)] text-cyan-300 px-1.5 text-[11px] border border-cyan-300 header-btn-lift shrink-0">
-              <Globe className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as Language)}
-                className="bg-transparent text-cyan-300 focus:outline-none cursor-pointer font-bold text-[11px] py-0"
-                title={t('title_lang_select')}
-              >
-                {Object.entries(LANGUAGE_LABELS).map(([langKey, labelObj]) => (
-                  <option key={langKey} value={langKey} className="bg-[var(--chrome)] text-cyan-300">
-                    [{labelObj.code}]
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Retro Beep Sound Toggle */}
             <button
-              onClick={() => setSoundBeepEnabled(!soundBeepEnabled)}
-              className={`w-8 h-8 font-bold flex items-center justify-center border cursor-pointer header-btn-lift shrink-0 ${
-                soundBeepEnabled
-                  ? 'bg-[var(--chrome)] text-yellow-300 border-yellow-300'
-                  : 'bg-black/40 text-black/60 border-black/40'
-              }`}
-              title={soundBeepEnabled ? t('beepOn') : t('beepOff')}
-              aria-label={t('hdrAriaBeep')}
+              onClick={() => setIsSettingsOpen(true)}
+              className="w-8 h-8 bg-[var(--chrome)] text-cyan-300 hover:text-yellow-300 font-bold flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
+              title={t('configMenuTitle')}
+              aria-label={t('configMenuTitle')}
             >
-              {soundBeepEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </button>
-
-            {/* Fullscreen Toggle Button */}
-            <button
-              onClick={toggleFullscreen}
-              className="w-8 h-8 bg-[var(--chrome)] text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
-              title={isFullscreen ? t('fullscreenOff') : t('fullscreenOn')}
-              aria-label={t('hdrAriaFullscreen')}
-            >
-              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-            </button>
-
-            {/* Help Button */}
-            <button
-              onClick={() => setIsHelpOpen(true)}
-              className="w-8 h-8 bg-[var(--chrome)] text-yellow-300 hover:text-white font-bold text-xs flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
-              title={t('title_help_btn')}
-              aria-label={t('hdrAriaHelp')}
-            >
-              <HelpCircle className="w-4 h-4" />
+              <Settings className="w-4 h-4" />
             </button>
           </div>
 
@@ -539,6 +480,14 @@ export const Header: React.FC<HeaderProps> = () => {
       </header>
 
       {/* Modals */}
+      <SettingsMenu
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        onOpenGuide={() => {
+          setIsSettingsOpen(false);
+          setIsHelpOpen(true);
+        }}
+      />
       <HelpSystemModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
       <CliTerminalModal isOpen={isCliOpen} onClose={() => setIsCliOpen(false)} />
       <HardwareBenchmarkModal isOpen={isBenchmarkOpen} onClose={() => setIsBenchmarkOpen(false)} />
