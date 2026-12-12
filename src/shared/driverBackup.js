@@ -69,8 +69,30 @@ function readBackupTotals(dir) {
 }
 
 /**
+ * Whether a folder holds no file at all, at any depth.
+ * @param {string} dir
+ * @returns {boolean}
+ */
+function hasNoFiles(dir) {
+  /** @type {fs.Dirent[]} */
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) return false;
+    if (!hasNoFiles(path.join(dir, entry.name))) return false;
+  }
+  return true;
+}
+
+/**
  * Lists the backups under `dir`. A missing folder is an empty list, not an
- * error: the first backup has not been made yet.
+ * error: the first backup has not been made yet. A folder with no file at all
+ * is left over from an attempt that stopped before copying a package: it is
+ * removed and never listed. A folder with any file stays as it is.
  * @param {string} [dir]
  * @returns {Promise<{ success: true, dir: string, backups: Array<{ path: string, name: string, fileCount: number, sizeBytes: number, createdAt: string | null }> }>}
  */
@@ -88,7 +110,18 @@ export async function listDriverBackups(dir = defaultBackupDir()) {
     if (!entry.isDirectory()) continue;
     const full = path.join(dir, entry.name);
     const totals = readBackupTotals(full);
-    if (totals.fileCount === 0) continue;
+    if (totals.fileCount === 0) {
+      // No package means no restore: clean an attempt that never copied one and
+      // keep a folder that holds files, because it is not ours to drop.
+      if (hasNoFiles(full)) {
+        try {
+          fs.rmSync(full, { recursive: true, force: true });
+        } catch {
+          // Locked or already gone: it stays out of the list either way.
+        }
+      }
+      continue;
+    }
     let createdAt = null;
     try {
       createdAt = fs.statSync(full).birthtime.toISOString();

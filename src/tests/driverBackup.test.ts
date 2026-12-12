@@ -56,6 +56,28 @@ describe('listDriverBackups', () => {
     expect(result.backups[0].sizeBytes).toBe(10 + 20 + 500 + 1000 + 13);
   });
 
+  it('removes an empty folder left by an attempt and keeps every folder with files', async () => {
+    const root = tempDir('cleanup');
+    const good = path.join(root, '2026-01-01');
+    fs.mkdirSync(path.join(good, 'nested'), { recursive: true });
+    fs.writeFileSync(path.join(good, 'nested', 'oem1.inf'), 'x'.repeat(10));
+    const emptyFlat = path.join(root, '2026-01-02');
+    const emptyDeep = path.join(root, '2026-01-03');
+    fs.mkdirSync(emptyFlat);
+    fs.mkdirSync(path.join(emptyDeep, 'solo-carpetas'), { recursive: true });
+    const noInf = path.join(root, '2026-01-04');
+    fs.mkdirSync(noInf);
+    fs.writeFileSync(path.join(noInf, 'nota.txt'), 'dato');
+
+    const result = await listDriverBackups(root);
+
+    expect(result.backups.map((backup) => backup.name)).toEqual(['2026-01-01']);
+    expect(fs.existsSync(emptyFlat)).toBe(false);
+    expect(fs.existsSync(emptyDeep)).toBe(false);
+    expect(fs.existsSync(path.join(noInf, 'nota.txt'))).toBe(true);
+    expect(fs.existsSync(path.join(good, 'nested', 'oem1.inf'))).toBe(true);
+  });
+
   it('skips a folder that holds files but no .inf package', async () => {
     const root = tempDir('no-inf');
     const folder = path.join(root, '2026-01-02');
