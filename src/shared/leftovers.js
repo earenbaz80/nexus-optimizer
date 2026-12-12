@@ -247,10 +247,193 @@ export async function scanLeftovers({ name = '', publisher = '' } = {}) {
   return { success: true, items, roots };
 }
 
+/** Folder that holds every backup: one dated folder per delete run. */
+export function leftoverBackupRoot() {
+  return path.join(leftoverRoots().appData, 'NexusOptimizer', 'leftovers-backup');
+}
+
+/** Name of the file that records where each saved item came from. */
+const MANIFEST = 'manifest.json';
+
 /** Folder that receives a copy before anything is deleted. */
 function backupFolder() {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  return path.join(leftoverRoots().appData, 'NexusOptimizer', 'leftovers-backup', stamp);
+  return path.join(leftoverBackupRoot(), stamp);
+}
+
+/**
+ * Size of a saved item: a file or a folder.
+ * @param {string} target
+ * @returns {number}
+ */
+function pathSize(target) {
+  try {
+    const stat = fs.statSync(target);
+    return stat.isDirectory() ? folderSize(target) : stat.size;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Whether a name from the manifest stays inside its own backup folder. A name
+ * with `..`, an absolute path or a sibling folder would let a restore copy a
+ * file from anywhere on the disk, so those entries are dropped.
+ * @param {string} dir
+ * @param {unknown} name
+ * @returns {boolean}
+ */
+function isInsideBackup(dir, name) {
+  if (typeof name !== 'string' || !name.trim()) return false;
+  if (path.isAbsolute(name)) return false;
+  if (name.split(/[\\/]/).includes('..')) return false;
+  const root = path.resolve(dir);
+  const resolved = path.resolve(root, name);
+  const relative = path.relative(root, resolved);
+  return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
+/**
+ * Saved items of one backup folder, with the place each one came from. An entry
+ * that points outside the backup is not an item of it and is ignored.
+ * @param {string} dir
+ * @returns {Array<{ backup: string, original: string, kind: string }>}
+ */
+function readManifest(dir) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), 'utf8'));
+    if (!Array.isArray(parsed?.items)) return [];
+    return parsed.items.filter(
+      (item) =>
+        item &&
+        typeof item.backup === 'string' &&
+        typeof item.original === 'string' &&
+        isInsideBackup(dir, item.backup)
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Backups the delete step saved, newest first. A backup made before the app
+ * recorded the origin lists what it holds but says the place is unknown.
+ * @returns {Promise<{ success: true, dir: string, backups: Array<{ path: string, name: string, createdAt: string | null, sizeBytes: number, items: Array<{ name: string, original: string, sizeBytes: number }> }> }>}
+ */
+export async function listLeftoverBackups() {
+  const root = leftoverBackupRoot();
+  /** @type {Array<{ path: string, name: string, createdAt: string | null, sizeBytes: number, items: Array<{ name: string, original: string, sizeBytes: number }> }>} */
+  const backups = [];
+  /** @type {fs.Dirent[]} */
+  let entries = [];
+  try {
+    entries = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return { success: true, dir: root, backups };
+  }
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const full = path.join(root, entry.name);
+    const items = [];
+    const manifest = readManifest(full);
+    if (manifest.length > 0) {
+      for (const item of manifest) {
+        const source = path.join(full, item.backup);
+        if (!fs.existsSync(source)) continue;
+        items.push({ name: item.backup, original: item.original, sizeBytes: pathSize(source) });
+      }
+    } else {
+      // Saved before the origin was recorded: list the files, not the place.
+      for (const saved of fs.readdirSync(full, { withFileTypes: true })) {
+        if (saved.name === MANIFEST) continue;
+        const source = path.join(full, saved.name);
+        items.push({ name: saved.name, original: '', sizeBytes: pathSize(source) });
+      }
+    }
+    if (items.length === 0) continue;
+    let createdAt = null;
+    try {
+      createdAt = fs.statSync(full).birthtime.toISOString();
+    } catch {
+      createdAt = null;
+    }
+    const sizeBytes = items.reduce((total, item) => total + item.sizeBytes, 0);
+    backups.push({ path: full, name: entry.name, createdAt, sizeBytes, items });
+  }
+
+  backups.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  return { success: true, dir: root, backups };
+}
+
+/**
+ * Copies saved items back to the place they came from. A target that already
+ * exists is never overwritten, and a path outside the leftover folders is
+ * refused. The backup stays in place, so a second restore is possible.
+ * @param {unknown} backupDir
+ * @param {unknown} [names] items to restore; every item when omitted
+ * @returns {Promise<{ success: boolean, restored: string[], failed: Array<{ path: string, error?: string, errorKey?: string, errorParams?: Record<string, string | number> }>, errorKey?: string }>}
+ */
+export async function restoreLeftoverBackup(backupDir, names) {
+  const root = path.resolve(leftoverBackupRoot());
+  if (typeof backupDir !== 'string' || !backupDir.trim()) {
+    return { success: false, restored: [], failed: [], errorKey: 'advLeftoversBackupInvalid' };
+  }
+  const dir = path.resolve(backupDir.trim());
+  const inside = path.relative(root, dir);
+  if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
+    return { success: false, restored: [], failed: [], errorKey: 'advLeftoversBackupInvalid' };
+  }
+  const manifest = readManifest(dir);
+  if (manifest.length === 0) {
+    return { success: false, restored: [], failed: [], errorKey: 'advLeftoversNoManifest' };
+  }
+
+  const wanted = Array.isArray(names) && names.length > 0
+    ? new Set(names.filter((name) => typeof name === 'string'))
+    : null;
+  /** @type {string[]} */
+  const restored = [];
+  /** @type {Array<{ path: string, error?: string, errorKey?: string, errorParams?: Record<string, string | number> }>} */
+  const failed = [];
+
+  for (const item of manifest) {
+    if (wanted && !wanted.has(item.backup)) continue;
+    // `readManifest` already dropped these; the check stays so the copy below
+    // can never read from outside `dir`.
+    if (!isInsideBackup(dir, item.backup)) {
+      failed.push({ path: path.resolve(item.original), errorKey: 'advLeftoversOutside' });
+      continue;
+    }
+    const source = path.join(dir, item.backup);
+    const target = path.resolve(item.original);
+    if (!fs.existsSync(source)) {
+      failed.push({ path: target, errorKey: 'advLeftoversGone' });
+      continue;
+    }
+    if (!isInsideLeftoverRoots(target) || isOwnAppFolder(target)) {
+      failed.push({ path: target, errorKey: 'advLeftoversOutside' });
+      continue;
+    }
+    if (fs.existsSync(target)) {
+      failed.push({ path: target, errorKey: 'advLeftoversRestoreExists' });
+      continue;
+    }
+    try {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.cpSync(source, target, { recursive: true, force: false, errorOnExist: true });
+      restored.push(target);
+    } catch (err) {
+      const detail = await permissionDetail(err);
+      failed.push(
+        typeof detail === 'string'
+          ? { path: target, error: detail }
+          : { path: target, errorKey: detail.key, ...(detail.params ? { errorParams: detail.params } : {}) }
+      );
+    }
+  }
+
+  return { success: failed.length === 0 && restored.length > 0, restored, failed };
 }
 
 /**
@@ -264,6 +447,8 @@ export async function deleteLeftovers(paths) {
   const deleted = [];
   const failed = [];
   const backupDir = backupFolder();
+  /** @type {Array<{ backup: string, original: string, kind: string }>} */
+  const saved = [];
   // Two roots can hold a folder with the same name: each copy gets its own
   // place, so the second one is never skipped and then deleted.
   let copied = 0;
@@ -291,8 +476,14 @@ export async function deleteLeftovers(paths) {
       if (copied === 0) fs.mkdirSync(backupDir, { recursive: true });
       copied += 1;
       const destination = path.join(backupDir, `${String(copied).padStart(2, '0')}-${path.basename(resolved)}`);
+      const isFolder = fs.statSync(resolved).isDirectory();
       fs.cpSync(resolved, destination, { recursive: true, force: false, errorOnExist: false });
       fs.rmSync(resolved, { recursive: true, force: false });
+      saved.push({
+        backup: path.basename(destination),
+        original: resolved,
+        kind: isFolder ? 'directory' : 'file'
+      });
       deleted.push(target);
     } catch (err) {
       const detail = await permissionDetail(err);
@@ -301,6 +492,21 @@ export async function deleteLeftovers(paths) {
           ? { path: target, error: detail }
           : { path: target, errorKey: detail.key, ...(detail.params ? { errorParams: detail.params } : {}) }
       );
+    }
+  }
+
+  // The origin is what makes a later restore possible: without it the copy is
+  // an unnamed folder. A manifest that cannot be written does not stop the
+  // delete, which is what the person asked for.
+  if (saved.length > 0) {
+    try {
+      fs.writeFileSync(
+        path.join(backupDir, MANIFEST),
+        JSON.stringify({ createdAt: new Date().toISOString(), items: saved }, null, 2),
+        'utf8'
+      );
+    } catch {
+      // The copy stays; only the recorded origin is missing.
     }
   }
 

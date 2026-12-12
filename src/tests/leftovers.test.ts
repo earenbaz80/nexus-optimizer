@@ -6,8 +6,11 @@ import {
   deleteLeftovers,
   isInsideLeftoverRoots,
   isOwnAppFolder,
+  leftoverBackupRoot,
   leftoverRoots,
+  listLeftoverBackups,
   normalizeName,
+  restoreLeftoverBackup,
   scanLeftovers
 } from '../shared/leftovers.js';
 
@@ -93,9 +96,9 @@ describe('deleteLeftovers', () => {
       expect(fs.existsSync(roaming)).toBe(false);
       expect(fs.existsSync(local)).toBe(false);
       const names = fs.readdirSync(result.backupDir);
-      expect(names).toHaveLength(2);
       expect(names.some((name) => name.endsWith(token))).toBe(true);
       expect(names.filter((name) => /^\d{2}-/.test(name))).toHaveLength(2);
+      expect(names).toContain('manifest.json');
     } finally {
       fs.rmSync(result.backupDir, { recursive: true, force: true });
     }
@@ -127,6 +130,122 @@ describe('deleteLeftovers', () => {
     expect(result.deleted).toEqual([]);
     expect(result.failed).toEqual([]);
     expect(result.success).toBe(false);
+  });
+});
+
+describe('respaldos de restos', () => {
+  it('anota de dónde salió cada elemento y lo devuelve a ese lugar', async () => {
+    const token = `nexusrestore${Date.now().toString(36)}`;
+    const source = path.join(leftoverRoots().appData, token);
+    fs.mkdirSync(source, { recursive: true });
+    fs.writeFileSync(path.join(source, 'uno.txt'), 'dato');
+
+    const result = await deleteLeftovers([source]);
+    try {
+      expect(result.deleted).toHaveLength(1);
+      const list = await listLeftoverBackups();
+      const saved = list.backups.find((backup) => backup.path === result.backupDir);
+      expect(saved).toBeTruthy();
+      expect(saved?.items[0].original).toBe(path.resolve(source));
+      expect(saved?.items[0].sizeBytes).toBe(4);
+
+      const restored = await restoreLeftoverBackup(result.backupDir);
+      expect(restored.success).toBe(true);
+      expect(restored.restored).toEqual([path.resolve(source)]);
+      expect(fs.readFileSync(path.join(source, 'uno.txt'), 'utf8')).toBe('dato');
+
+      // The backup stays, but a second restore never overwrites what is back.
+      const again = await restoreLeftoverBackup(result.backupDir);
+      expect(again.success).toBe(false);
+      expect(again.failed[0].errorKey).toBe('advLeftoversRestoreExists');
+    } finally {
+      fs.rmSync(source, { recursive: true, force: true });
+      fs.rmSync(result.backupDir, { recursive: true, force: true });
+    }
+  });
+
+  it('recupera solo los elementos que se piden', async () => {
+    const token = `nexuspick${Date.now().toString(36)}`;
+    const first = path.join(leftoverRoots().appData, `${token}-uno`);
+    const second = path.join(leftoverRoots().appData, `${token}-dos`);
+    fs.mkdirSync(first);
+    fs.mkdirSync(second);
+    fs.writeFileSync(path.join(first, 'a.txt'), 'a');
+    fs.writeFileSync(path.join(second, 'b.txt'), 'b');
+
+    const result = await deleteLeftovers([first, second]);
+    try {
+      const list = await listLeftoverBackups();
+      const saved = list.backups.find((backup) => backup.path === result.backupDir);
+      const onlySecond = saved?.items.find((item) => item.original.endsWith(`${token}-dos`));
+      expect(onlySecond).toBeTruthy();
+
+      const restored = await restoreLeftoverBackup(result.backupDir, [onlySecond!.name]);
+      expect(restored.restored).toEqual([path.resolve(second)]);
+      expect(fs.existsSync(first)).toBe(false);
+      expect(fs.existsSync(second)).toBe(true);
+    } finally {
+      fs.rmSync(first, { recursive: true, force: true });
+      fs.rmSync(second, { recursive: true, force: true });
+      fs.rmSync(result.backupDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rechaza una carpeta que no está dentro del respaldo', async () => {
+    const result = await restoreLeftoverBackup(outsideDir);
+    expect(result.success).toBe(false);
+    expect(result.errorKey).toBe('advLeftoversBackupInvalid');
+  });
+
+  it('no copia nada desde fuera del respaldo aunque el manifiesto lo pida', async () => {
+    const token = `nexustraversal${Date.now().toString(36)}`;
+    const root = leftoverBackupRoot();
+    const dir = path.join(root, `malo-${token}`);
+    const secret = path.join(root, `secreto-${token}.txt`);
+    const goodInside = path.join(dir, `ok-${token}.txt`);
+    const wantedTarget = path.join(leftoverRoots().appData, `${token}-fuera`);
+    const otherTarget = path.join(leftoverRoots().appData, `${token}-dentro`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(secret, 'no debe copiarse');
+    fs.writeFileSync(goodInside, 'bueno');
+    fs.writeFileSync(
+      path.join(dir, 'manifest.json'),
+      JSON.stringify({
+        items: [
+          { backup: `../secreto-${token}.txt`, original: wantedTarget, kind: 'file' },
+          { backup: `ok-${token}.txt`, original: otherTarget, kind: 'file' }
+        ]
+      }),
+      'utf8'
+    );
+
+    try {
+      const listed = await listLeftoverBackups();
+      const saved = listed.backups.find((backup) => backup.path === dir);
+      expect(saved?.items.map((item) => item.name)).toEqual([`ok-${token}.txt`]);
+
+      const result = await restoreLeftoverBackup(dir);
+      expect(result.restored).toEqual([path.resolve(otherTarget)]);
+      expect(fs.existsSync(wantedTarget)).toBe(false);
+      expect(fs.existsSync(secret)).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(secret, { force: true });
+      fs.rmSync(wantedTarget, { recursive: true, force: true });
+      fs.rmSync(otherTarget, { recursive: true, force: true });
+    }
+  });
+
+  it('no restaura un respaldo sin la anotación de origen', async () => {
+    const dir = path.join(leftoverBackupRoot(), `sin-manifiesto-${Date.now().toString(36)}`);
+    fs.mkdirSync(dir, { recursive: true });
+    try {
+      const result = await restoreLeftoverBackup(dir);
+      expect(result.success).toBe(false);
+      expect(result.errorKey).toBe('advLeftoversNoManifest');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
