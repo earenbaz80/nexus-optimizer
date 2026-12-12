@@ -22,6 +22,7 @@ import os from 'os';
 import path from 'path';
 import fs from 'fs';
 import { runPowerShellSlot } from './powerShellGate.js';
+import { errorDetail } from './errorDetail.js';
 
 const execFileAsync = promisify(execFile);
 const isWindows = process.platform === 'win32';
@@ -174,10 +175,19 @@ foreach ($dir in @(${dirList})) {
       }
       return { success: true, freedMb, details };
     } catch (err) {
+      // `execFile` turns any failure into `Command failed: powershell.exe ...
+      // -EncodedCommand <script>`: that names our command line and hides what
+      // PowerShell printed, so the detail carries the reason instead.
+      const detail = errorDetail(err);
+      const reason = typeof detail === 'string' && !/^command failed:/i.test(detail) ? detail : '';
       return {
         success: false,
         freedMb: 0,
-        details: [`Error limpiando temporales: ${err instanceof Error ? err.message : String(err)}`]
+        details: [
+          reason
+            ? `Error limpiando temporales: ${reason}`
+            : 'Error limpiando temporales: Windows no imprimió un motivo.'
+        ]
       };
     }
   }

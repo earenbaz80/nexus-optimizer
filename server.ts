@@ -328,6 +328,16 @@ async function actionFailure(err: unknown): Promise<{
   return typeof detail === 'string' ? { error: detail } : { errorKey: detail.key, errorParams: detail.params };
 }
 
+/**
+ * Plain text for the reason of a failed read. `permissionDetail` already turns a
+ * child-process failure into what the tool printed instead of `Command failed:
+ * ...`; a denial or an unanswered run has no text, so it gets a short phrase.
+ */
+async function failureDetailText(err: unknown): Promise<string> {
+  const detail = await permissionDetail(err);
+  return typeof detail === 'string' && detail ? detail : 'the system did not report a reason';
+}
+
 export async function createApp() {
   loadTweakStateOnce();
   const app = express();
@@ -558,7 +568,7 @@ export async function createApp() {
           }))
       });
     } catch (err: any) {
-      res.status(500).json({ error: err.message, hardware: null });
+      res.status(500).json({ error: await failureDetailText(err), hardware: null });
     }
   });
 
@@ -775,7 +785,7 @@ export async function createApp() {
       const processes = await getRealProcesses();
       res.json({ processes });
     } catch (err: any) {
-      res.status(500).json({ error: err.message, processes: [] });
+      res.status(500).json({ error: await failureDetailText(err), processes: [] });
     }
   });
 
@@ -785,7 +795,7 @@ export async function createApp() {
       const disks = await getRealDisks();
       res.json({ disks });
     } catch (err: any) {
-      res.status(500).json({ error: err.message, disks: [] });
+      res.status(500).json({ error: await failureDetailText(err), disks: [] });
     }
   });
 

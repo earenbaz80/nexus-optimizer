@@ -168,7 +168,14 @@ export async function executeFlushDns() {
           await execAsync([binary, ...args].join(' '));
           return { success: true, messageKey: 'hostDnsLinuxDone' };
         } catch (err) {
-          errors.push(`${binary}: ${(err && err.message) || String(err)}`);
+          // `err.message` starts with `Command failed: <command line>`, which
+          // says nothing about the cause: send what the tool printed instead.
+          const detail = await permissionDetail(err);
+          const reason =
+            typeof detail === 'string' && detail && !/^command failed:/i.test(detail)
+              ? detail
+              : 'the system denied the action';
+          errors.push(`${binary}: ${reason}`);
         }
       }
       return {
