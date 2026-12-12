@@ -22,6 +22,7 @@ import {
   runElevated,
   runPrivileged
 } from './privileges.js';
+import { moveFolderToRecycleBin } from './recycleBin.js';
 
 const isWindows = process.platform === 'win32';
 
@@ -290,18 +291,64 @@ export async function exportDrivers() {
 }
 
 /**
- * Deletes a backup folder. Only a folder this app created, below its own backup
- * directory, is accepted, and never while a restore runs.
+ * The .inf files of one backup, so the panel can let the person pick a few.
  * @param {string} folder
+ * @param {string} [backupDir]
+ * @returns {Promise<{ success: boolean, files?: Array<{ name: string, relative: string }>, errorKey?: string }>}
+ */
+export async function listDriverBackupFiles(folder, backupDir = defaultBackupDir()) {
+  if (typeof folder !== 'string' || !folder.trim()) {
+    return { success: false, errorKey: 'advInvalidBackupFolder' };
+  }
+  const root = path.resolve(folder.trim());
+  const inside = path.relative(path.resolve(backupDir), root);
+  if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
+    return { success: false, errorKey: 'advInvalidBackupFolder' };
+  }
+
+  /** @type {Array<{ name: string, relative: string }>} */
+  const files = [];
+  /** @param {string} dir @param {number} depth */
+  const walk = (dir, depth) => {
+    if (depth > 20 || files.length >= 5000) return;
+    /** @type {fs.Dirent[]} */
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, depth + 1);
+      else if (/\.inf$/i.test(entry.name)) {
+        files.push({ name: entry.name, relative: path.relative(root, full) });
+      }
+    }
+  };
+  walk(root, 0);
+
+  if (files.length === 0) return { success: false, errorKey: 'advInvalidBackupFolder' };
+  files.sort((a, b) => a.relative.localeCompare(b.relative));
+  return { success: true, files };
+}
+
+/**
+ * Sends a backup folder to the Windows Recycle Bin. Only a folder this app
+ * created, below its own backup directory, is accepted, and never while a
+ * restore runs.
+ * `backupDir` lets the tests use a temporary folder instead of the real one.
+ * @param {string} folder
+ * @param {string} [backupDir]
  * @returns {Promise<{ success: boolean, error?: string, errorKey?: string }>}
  */
-export async function deleteDriverBackup(folder) {
+export async function deleteDriverBackup(folder, backupDir = defaultBackupDir()) {
   if (typeof folder !== 'string' || !folder.trim()) {
     return { success: false, errorKey: 'advInvalidBackupFolder' };
   }
 
   const root = path.resolve(folder.trim());
-  const inside = path.relative(path.resolve(defaultBackupDir()), root);
+  const inside = path.relative(path.resolve(backupDir), root);
   if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
     return { success: false, errorKey: 'advInvalidBackupFolder' };
   }
@@ -318,7 +365,9 @@ export async function deleteDriverBackup(folder) {
   }
 
   try {
-    fs.rmSync(root, { recursive: true, force: false });
+    // The Recycle Bin keeps the backup until the person empties it: a click
+    // that was wrong can be undone from Windows.
+    await moveFolderToRecycleBin(root);
     return { success: true };
   } catch (err) {
     return permissionFailure(err);
@@ -329,12 +378,13 @@ export async function deleteDriverBackup(folder) {
  * Installs every .inf in a backup folder. Only a folder this app created,
  * below its own backup directory, is accepted.
  * `runner` replaces the elevated call: the tests use it to write the log
- * without a Windows prompt.
+ * without a Windows prompt. `backupDir` lets the tests use a temporary folder
+ * instead of the real one.
  * @param {string} folder
- * @param {{ runner?: (batch: { listFile: string, logFile: string, scriptFile: string, total: number }) => Promise<void> }} [options]
+ * @param {{ runner?: (batch: { listFile: string, logFile: string, scriptFile: string, total: number }) => Promise<void>, backupDir?: string, files?: string[] }} [options]
  * @returns {Promise<{ success: boolean, added: number, failed: number, failures?: Array<{ name: string, reason: string }>, stopped?: boolean, canceled?: boolean, error?: string, errorKey?: string }>}
  */
-export async function restoreDrivers(folder, { runner } = {}) {
+export async function restoreDrivers(folder, { runner, backupDir = defaultBackupDir(), files } = {}) {
   if (!isWindows) return { success: false, added: 0, failed: 0, errorKey: 'hostWindowsOnly' };
   if (activeRestore) {
     // Two batches at once would fight over the driver store and over the
@@ -346,7 +396,7 @@ export async function restoreDrivers(folder, { runner } = {}) {
   }
 
   const root = path.resolve(folder.trim());
-  const inside = path.relative(path.resolve(defaultBackupDir()), root);
+  const inside = path.relative(path.resolve(backupDir), root);
   if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
     return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
   }
@@ -384,6 +434,17 @@ export async function restoreDrivers(folder, { runner } = {}) {
     return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
   }
 
+  // A selection installs only what the person marked. Names outside the
+  // folder are ignored: the walk already listed what is inside.
+  let selected = infFiles;
+  if (Array.isArray(files) && files.length > 0) {
+    const wanted = new Set(files.filter((file) => typeof file === 'string').map((file) => path.resolve(root, file)));
+    selected = infFiles.filter((file) => wanted.has(path.resolve(file)));
+    if (selected.length === 0) {
+      return { success: false, added: 0, failed: 0, errorKey: 'advDrvBackupNoSelection' };
+    }
+  }
+
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-drivers-restore-'));
   const listFile = path.join(dir, 'list.txt');
   const logFile = path.join(dir, 'log.jsonl');
@@ -392,11 +453,11 @@ export async function restoreDrivers(folder, { runner } = {}) {
 
   let failure = null;
   try {
-    fs.writeFileSync(listFile, infFiles.join('\r\n'), 'utf8');
+    fs.writeFileSync(listFile, selected.join('\r\n'), 'utf8');
     fs.writeFileSync(scriptFile, restoreScript(listFile, logFile, stopFile), 'utf8');
-    activeRestore = { logFile, stopFile, total: infFiles.length };
+    activeRestore = { logFile, stopFile, total: selected.length };
     if (runner) {
-      await runner({ listFile, logFile, scriptFile, total: infFiles.length });
+      await runner({ listFile, logFile, scriptFile, total: selected.length });
     } else {
       const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptFile];
       // The whole batch runs inside one elevated process: Windows asks once.

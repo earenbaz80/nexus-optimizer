@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,17 +16,56 @@ import {
   scanLeftovers
 } from '../shared/leftovers.js';
 
-const OUTSIDE_FOLDER = (() => {
-  const preferred = 'G:/Temp';
-  const candidate = fs.existsSync(preferred) ? preferred : os.tmpdir();
-  return isInsideLeftoverRoots(candidate) ? os.homedir() : candidate;
-})();
+// A temporary profile: the three leftover folders and the backup folder point
+// inside it, so a run never writes to the real AppData of this machine.
+const PROFILE = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-leftover-profile-'));
+process.env.APPDATA = path.join(PROFILE, 'Roaming');
+process.env.LOCALAPPDATA = path.join(PROFILE, 'Local');
+process.env.ProgramData = path.join(PROFILE, 'ProgramData');
+for (const folder of [process.env.APPDATA, process.env.LOCALAPPDATA, process.env.ProgramData]) {
+  fs.mkdirSync(folder, { recursive: true });
+}
 
-const outsideDir = fs.mkdtempSync(path.join(OUTSIDE_FOLDER, 'nexus-leftover-test-'));
+const outsideDir = fs.mkdtempSync(path.join(PROFILE, 'fuera-de-los-roots-'));
 
 afterAll(() => {
-  fs.rmSync(outsideDir, { recursive: true, force: true });
+  fs.rmSync(PROFILE, { recursive: true, force: true });
 });
+
+/** Names currently in the Windows Recycle Bin. */
+function recycleBinNames(): string[] {
+  const script =
+    '$shell = New-Object -ComObject Shell.Application; $shell.NameSpace(0xA).Items() | ForEach-Object { $_.Name }';
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+    encoding: 'utf8',
+    timeout: 60000
+  });
+  return out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+/** The shell lists a new item with a short delay: wait for it. */
+async function waitForRecycle(name: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (recycleBinNames().includes(name)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return false;
+}
+
+/** Removes one item from the Recycle Bin for good, so the test leaves no trace. */
+function purgeFromRecycleBin(name: string): void {
+  const script = [
+    '$shell = New-Object -ComObject Shell.Application',
+    `$item = $shell.NameSpace(0xA).Items() | Where-Object { $_.Name -eq '${name.replace(/'/g, "''")}' } | Select-Object -First 1`,
+    'if ($item) { Remove-Item -LiteralPath $item.Path -Recurse -Force }'
+  ].join('\r\n');
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+    encoding: 'utf8',
+    timeout: 60000
+  });
+}
 
 describe('normalizeName', () => {
   it('quita versión, arquitectura y palabras de relleno', () => {
@@ -251,17 +291,25 @@ describe('respaldos de restos', () => {
 });
 
 describe('deleteLeftoverBackup', () => {
-  it('borra una copia guardada con su contenido', async () => {
+  it('manda la copia a la papelera de Windows', async () => {
     const root = leftoverBackupRoot();
     fs.mkdirSync(root, { recursive: true });
     const dir = fs.mkdtempSync(path.join(root, 'nexus-test-borrar-'));
     fs.writeFileSync(path.join(dir, 'dato.txt'), 'x');
+    const name = path.basename(dir);
 
-    const result = await deleteLeftoverBackup(dir);
+    try {
+      const result = await deleteLeftoverBackup(dir);
 
-    expect(result.success).toBe(true);
-    expect(fs.existsSync(dir)).toBe(false);
-  });
+      expect(result.success).toBe(true);
+      expect(fs.existsSync(dir)).toBe(false);
+      if (process.platform === 'win32') {
+        expect(await waitForRecycle(name)).toBe(true);
+      }
+    } finally {
+      purgeFromRecycleBin(name);
+    }
+  }, 60000);
 
   it('rechaza una carpeta que no está en la carpeta de respaldos', async () => {
     const dir = path.join(outsideDir, 'copia-falsa');

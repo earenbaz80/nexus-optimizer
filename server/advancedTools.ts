@@ -11,6 +11,7 @@ import {
 } from '../src/shared/leftovers.js';
 import {
   listDriverBackups,
+  listDriverBackupFiles,
   deleteDriverBackup,
   exportDrivers,
   restoreDrivers,
@@ -194,11 +195,24 @@ export function registerAdvancedRoutes(app: Express): void {
     }
   });
 
+  app.get('/api/system/drivers/backup/files', async (req, res) => {
+    const folder = text(req.query?.folder);
+    if (!folder) return res.json({ success: false, errorKey: 'advInvalidBackupFolder' });
+    try {
+      res.json(await listDriverBackupFiles(folder));
+    } catch (err) {
+      res.status(500).json(await permissionFailure(err));
+    }
+  });
+
   app.post('/api/system/drivers/backup/restore', async (req, res) => {
     const folder = text(req.body?.folder);
     if (!folder) return res.json({ success: false, errorKey: 'advInvalidBackupFolder' });
+    const files = Array.isArray(req.body?.files)
+      ? req.body.files.filter((item: unknown): item is string => typeof item === 'string').slice(0, 5000)
+      : [];
     try {
-      res.json(await restoreDrivers(folder));
+      res.json(await restoreDrivers(folder, { files }));
     } catch (err) {
       res.status(500).json(await permissionFailure(err));
     }

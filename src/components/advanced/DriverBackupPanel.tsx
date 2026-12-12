@@ -60,6 +60,11 @@ export const DriverBackupPanel: React.FC = () => {
   const [restoringLeftovers, setRestoringLeftovers] = useState<string | null>(null);
   const [confirmDeleteLeftovers, setConfirmDeleteLeftovers] = useState<string | null>(null);
   const [deletingLeftovers, setDeletingLeftovers] = useState<string | null>(null);
+  const [pickerFolder, setPickerFolder] = useState<string | null>(null);
+  const [pickerFiles, setPickerFiles] = useState<Array<{ name: string; relative: string }>>([]);
+  const [pickerLoading, setPickerLoading] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [confirmPicked, setConfirmPicked] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -278,7 +283,43 @@ export const DriverBackupPanel: React.FC = () => {
     showToast(t('advDrvFailuresExported'), true);
   };
 
-  const restore = async (folder: string) => {
+  // One backup can hold 144 packages: the picker lets a person reinstall a
+  // few of them instead of the whole batch.
+  const openPicker = async (folder: string) => {
+    setConfirmPicked(false);
+    setPicked([]);
+    if (pickerFolder === folder) {
+      setPickerFolder(null);
+      return;
+    }
+    setPickerFolder(folder);
+    setPickerFiles([]);
+    setPickerLoading(true);
+    try {
+      const res = await apiFetch(`/api/system/drivers/backup/files?folder=${encodeURIComponent(folder)}`);
+      const data = await res.json();
+      if (!data.success) {
+        showToast(responseText(data, t, t('advDrvBackupErrList')));
+        setPickerFolder(null);
+        return;
+      }
+      setPickerFiles(Array.isArray(data.files) ? data.files : []);
+    } catch {
+      showToast(t('advDrvBackupErrList'));
+      setPickerFolder(null);
+    } finally {
+      setPickerLoading(false);
+    }
+  };
+
+  const togglePicked = (relative: string) => {
+    setConfirmPicked(false);
+    setPicked((current) =>
+      current.includes(relative) ? current.filter((item) => item !== relative) : [...current, relative]
+    );
+  };
+
+  const restore = async (folder: string, files?: string[]) => {
     setRestoring(folder);
     setConfirmPath(null);
     setLastRestore(null);
@@ -287,7 +328,7 @@ export const DriverBackupPanel: React.FC = () => {
       const res = await apiFetch('/api/system/drivers/backup/restore', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ folder })
+        body: JSON.stringify(files && files.length > 0 ? { folder, files } : { folder })
       });
       const data = await res.json();
       const added = Number(data.added ?? 0);
@@ -323,6 +364,9 @@ export const DriverBackupPanel: React.FC = () => {
       showToast(t('advDrvBackupErrRestore'));
     } finally {
       setRestoring(null);
+      setConfirmPicked(false);
+      setPickerFolder(null);
+      setPicked([]);
     }
   };
 
@@ -431,6 +475,14 @@ export const DriverBackupPanel: React.FC = () => {
                       <span className="inline-flex items-center gap-1">
                         <button
                           type="button"
+                          onClick={() => void openPicker(backup.path)}
+                          disabled={restoring !== null || deleting !== null || progress !== null}
+                          className="px-1.5 py-0.5 bg-amber-300 text-black font-bold disabled:opacity-60 cursor-pointer"
+                        >
+                          {t('advDrvPick')}
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => {
                             setConfirmDeletePath(null);
                             setConfirmPath(backup.path);
@@ -459,6 +511,101 @@ export const DriverBackupPanel: React.FC = () => {
               ))}
             </tbody>
           </table>
+        )}
+
+        {pickerFolder && (
+          <div className="border-t border-cyan-700/60 mt-2 pt-2 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="text-amber-200 font-bold">{t('advDrvPickTitle')}</span>
+              <span className="text-slate-400 break-all">{pickerFolder.split(/[\\/]/).pop()}</span>
+              <span className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPicked(pickerFiles.map((file) => file.relative));
+                    setConfirmPicked(false);
+                  }}
+                  disabled={pickerLoading || pickerFiles.length === 0}
+                  className="px-1.5 py-0.5 bg-slate-600 text-white disabled:opacity-60 cursor-pointer"
+                >
+                  {t('advDrvPickAll')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPicked([]);
+                    setConfirmPicked(false);
+                  }}
+                  disabled={pickerLoading || picked.length === 0}
+                  className="px-1.5 py-0.5 bg-slate-600 text-white disabled:opacity-60 cursor-pointer"
+                >
+                  {t('advDrvPickNone')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickerFolder(null);
+                    setPicked([]);
+                    setConfirmPicked(false);
+                  }}
+                  className="px-1.5 py-0.5 bg-slate-700 text-white cursor-pointer"
+                >
+                  {t('advDrvPickClose')}
+                </button>
+              </span>
+            </div>
+
+            {pickerLoading ? (
+              <p className="text-[11px] text-slate-300">{t('advDrvPickLoading')}</p>
+            ) : pickerFiles.length === 0 ? (
+              <p className="text-[11px] text-slate-300">{t('advDrvPickEmpty')}</p>
+            ) : (
+              <>
+                <ul className="max-h-52 overflow-y-auto space-y-0.5 text-[11px] font-mono">
+                  {pickerFiles.map((file) => (
+                    <li key={file.relative}>
+                      <label className="flex items-center gap-2 cursor-pointer text-slate-200 break-all">
+                        <input
+                          type="checkbox"
+                          checked={picked.includes(file.relative)}
+                          onChange={() => togglePicked(file.relative)}
+                        />
+                        <span>{file.relative}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                {confirmPicked ? (
+                  <span className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void restore(pickerFolder, picked)}
+                      disabled={restoring !== null || picked.length === 0}
+                      className="px-2 py-0.5 text-[10px] font-bold bg-rose-500 text-white disabled:opacity-60 cursor-pointer"
+                    >
+                      {t('advDrvBackupRestoreConfirm')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmPicked(false)}
+                      className="px-2 py-0.5 text-[10px] bg-slate-600 text-white cursor-pointer"
+                    >
+                      {t('advDrvBackupRestoreCancel')}
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPicked(true)}
+                    disabled={restoring !== null || picked.length === 0 || progress !== null}
+                    className="px-2 py-0.5 text-[10px] font-bold bg-cyan-400 text-black disabled:opacity-60 cursor-pointer"
+                  >
+                    {hostText({ key: 'advDrvPickRestore', params: { count: picked.length } }, t)}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         )}
       </div>
 

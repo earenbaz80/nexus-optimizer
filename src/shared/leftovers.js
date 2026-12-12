@@ -13,6 +13,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { permissionDetail } from './privileges.js';
+import { moveFolderToRecycleBin } from './recycleBin.js';
 
 /** Words that say nothing about the program and would match everything. */
 const NOISE_WORDS = new Set([
@@ -74,6 +75,8 @@ export function isOwnAppFolder(targetPath) {
  * @returns {{ appData: string, localAppData: string, programData: string }}
  */
 export function leftoverRoots() {
+  // The environment wins on every platform, so a test can point the three
+  // folders at a temporary profile and leave the real one untouched.
   if (process.platform === 'win32') {
     const roaming = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
     const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
@@ -81,9 +84,9 @@ export function leftoverRoots() {
     return { appData: roaming, localAppData: local, programData: common };
   }
   return {
-    appData: path.join(os.homedir(), '.config'),
-    localAppData: path.join(os.homedir(), '.local', 'share'),
-    programData: '/usr/share'
+    appData: process.env.APPDATA || path.join(os.homedir(), '.config'),
+    localAppData: process.env.LOCALAPPDATA || path.join(os.homedir(), '.local', 'share'),
+    programData: process.env.ProgramData || '/usr/share'
   };
 }
 
@@ -437,16 +440,17 @@ export async function restoreLeftoverBackup(backupDir, names) {
 }
 
 /**
- * Deletes one saved backup with every copy inside it. Only a folder below the
- * backup root is accepted, so a bad path cannot delete anything else.
+ * Sends one saved backup with every copy inside it to the Windows Recycle Bin.
+ * Only a folder below the backup root is accepted, so a bad path cannot move
+ * anything else.
  * @param {unknown} backupDir
  * @returns {Promise<{ success: boolean, error?: string, errorKey?: string }>}
  */
-export async function deleteLeftoverBackup(backupDir) {
+export async function deleteLeftoverBackup(backupDir, backupRoot = leftoverBackupRoot()) {
   if (typeof backupDir !== 'string' || !backupDir.trim()) {
     return { success: false, errorKey: 'advLeftoversBackupInvalid' };
   }
-  const root = path.resolve(leftoverBackupRoot());
+  const root = path.resolve(backupRoot);
   const dir = path.resolve(backupDir.trim());
   const inside = path.relative(root, dir);
   if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
@@ -460,7 +464,9 @@ export async function deleteLeftoverBackup(backupDir) {
   }
 
   try {
-    fs.rmSync(dir, { recursive: true, force: false });
+    // The Recycle Bin keeps the copy until the person empties it, so a wrong
+    // click can be undone from Windows.
+    await moveFolderToRecycleBin(dir);
     return { success: true };
   } catch (err) {
     const detail = await permissionDetail(err);

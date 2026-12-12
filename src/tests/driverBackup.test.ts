@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import {
   defaultBackupDir,
   deleteDriverBackup,
+  listDriverBackupFiles,
   listDriverBackups,
   readRestoreLog,
   readRestoreProgress,
@@ -17,11 +18,21 @@ import {
 const created: string[] = [];
 
 function tempDir(name: string): string {
-  const base = fs.existsSync('G:/Temp') ? 'G:/Temp' : os.tmpdir();
-  const dir = path.join(base, `nexus-test-${name}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+  const dir = path.join(os.tmpdir(), `nexus-test-${name}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
   fs.mkdirSync(dir, { recursive: true });
   created.push(dir);
   return dir;
+}
+
+/**
+ * A temporary backup folder: `root` plays the app's backup directory and
+ * `folder` is one backup inside it. Nothing is written to the real Documents.
+ */
+function backupFolder(name: string): { root: string; folder: string } {
+  const root = tempDir(`root-${name}`);
+  const folder = path.join(root, `backup-${name}`);
+  fs.mkdirSync(folder, { recursive: true });
+  return { root, folder };
 }
 
 afterEach(() => {
@@ -220,14 +231,14 @@ describe('readRestoreLog', () => {
 
 describe('restore progress', () => {
   it.runIf(process.platform === 'win32')('counts what the batch wrote and turns off when it ends', async () => {
-    fs.mkdirSync(defaultBackupDir(), { recursive: true });
-    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-progress-'));
-    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
-    fs.writeFileSync(path.join(root, 'oem2.inf'), 'x');
+    const { root, folder } = backupFolder('progress');
+    fs.writeFileSync(path.join(folder, 'oem1.inf'), 'x');
+    fs.writeFileSync(path.join(folder, 'oem2.inf'), 'x');
 
     let during: ReturnType<typeof readRestoreProgress> | null = null;
     try {
-      const result = await restoreDrivers(root, {
+      const result = await restoreDrivers(folder, {
+        backupDir: root,
         // The runner writes one line per package, like the elevated batch does.
         runner: async ({ logFile }) => {
           fs.appendFileSync(logFile, '{"name":"oem1.inf","reason":"","code":0}\r\n');
@@ -246,14 +257,14 @@ describe('restore progress', () => {
   });
 
   it.runIf(process.platform === 'win32')('stops the batch and keeps what was already installed', async () => {
-    fs.mkdirSync(defaultBackupDir(), { recursive: true });
-    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-stop-'));
-    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
-    fs.writeFileSync(path.join(root, 'oem2.inf'), 'x');
+    const { root, folder } = backupFolder('stop');
+    fs.writeFileSync(path.join(folder, 'oem1.inf'), 'x');
+    fs.writeFileSync(path.join(folder, 'oem2.inf'), 'x');
 
     let reply: ReturnType<typeof stopRestore> | null = null;
     try {
-      const result = await restoreDrivers(root, {
+      const result = await restoreDrivers(folder, {
+        backupDir: root,
         runner: async ({ logFile }) => {
           fs.appendFileSync(logFile, '{"name":"oem1.inf","reason":"","code":0}\r\n');
           reply = stopRestore();
@@ -269,12 +280,12 @@ describe('restore progress', () => {
   });
 
   it.runIf(process.platform === 'win32')('keeps every failure, not only the first 50', async () => {
-    fs.mkdirSync(defaultBackupDir(), { recursive: true });
-    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-many-'));
-    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
+    const { root, folder } = backupFolder('many');
+    fs.writeFileSync(path.join(folder, 'oem1.inf'), 'x');
 
     try {
-      const result = await restoreDrivers(root, {
+      const result = await restoreDrivers(folder, {
+        backupDir: root,
         runner: async ({ logFile }) => {
           const lines = Array.from({ length: 60 }, (_, index) =>
             `{"name":"p${index}.inf","reason":"motivo ${index}","code":5}`
@@ -292,22 +303,21 @@ describe('restore progress', () => {
   });
 
   it.runIf(process.platform === 'win32')('refuses a second batch while one is running', async () => {
-    fs.mkdirSync(defaultBackupDir(), { recursive: true });
-    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-busy-'));
-    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
+    const { root, folder } = backupFolder('busy');
+    fs.writeFileSync(path.join(folder, 'oem1.inf'), 'x');
 
     const holder: { release?: () => void } = {};
     try {
       const gate = new Promise<void>((resolve) => {
         holder.release = resolve;
       });
-      const first = restoreDrivers(root, { runner: () => gate });
+      const first = restoreDrivers(folder, { backupDir: root, runner: () => gate });
       // Wait until the batch registered itself as running.
       for (let attempt = 0; attempt < 50 && !readRestoreProgress().running; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
 
-      const second = await restoreDrivers(root, { runner: async () => {} });
+      const second = await restoreDrivers(folder, { backupDir: root, runner: async () => {} });
       expect(second).toMatchObject({ success: false, errorKey: 'advDrvRestoreBusy' });
 
       holder.release?.();
@@ -323,13 +333,13 @@ describe('restore progress', () => {
   });
 
   it.runIf(process.platform === 'win32')('turns off when the administrator prompt is dismissed', async () => {
-    fs.mkdirSync(defaultBackupDir(), { recursive: true });
-    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-cancel-'));
-    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
+    const { root, folder } = backupFolder('cancel');
+    fs.writeFileSync(path.join(folder, 'oem1.inf'), 'x');
 
     const canceled = Object.assign(new Error('hostElevationCanceled'), { code: 'hostElevationCanceled' });
     try {
-      const result = await restoreDrivers(root, {
+      const result = await restoreDrivers(folder, {
+        backupDir: root,
         runner: async () => {
           throw canceled;
         }
@@ -343,23 +353,88 @@ describe('restore progress', () => {
   });
 });
 
-describe('deleteDriverBackup', () => {
-  it.runIf(process.platform === 'win32')('deletes a backup that lives in the backup folder', async () => {
-    fs.mkdirSync(defaultBackupDir(), { recursive: true });
-    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-delete-'));
-    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
+/** Names currently in the Windows Recycle Bin. */
+function recycleBinNames(): string[] {
+  const script =
+    '$shell = New-Object -ComObject Shell.Application; $shell.NameSpace(0xA).Items() | ForEach-Object { $_.Name }';
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+    encoding: 'utf8',
+    timeout: 60000
+  });
+  return out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
 
-    const result = await deleteDriverBackup(root);
+/** The shell lists a new item with a short delay: wait for it. */
+async function waitForRecycle(name: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (recycleBinNames().includes(name)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return false;
+}
+
+/** Removes one item from the Recycle Bin for good, so the test leaves no trace. */
+function purgeFromRecycleBin(name: string): void {
+  const script = [
+    '$shell = New-Object -ComObject Shell.Application',
+    `$item = $shell.NameSpace(0xA).Items() | Where-Object { $_.Name -eq '${name.replace(/'/g, "''")}' } | Select-Object -First 1`,
+    'if ($item) { Remove-Item -LiteralPath $item.Path -Recurse -Force }'
+  ].join('\r\n');
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+    encoding: 'utf8',
+    timeout: 60000
+  });
+}
+
+describe('listDriverBackupFiles', () => {
+  it.runIf(process.platform === 'win32')('lists the .inf files of a backup, also in subfolders', async () => {
+    const { root, folder } = backupFolder('files');
+    fs.mkdirSync(path.join(folder, 'sub'));
+    fs.writeFileSync(path.join(folder, 'oem1.inf'), 'x');
+    fs.writeFileSync(path.join(folder, 'sub', 'oem2.inf'), 'x');
+    fs.writeFileSync(path.join(folder, 'nota.txt'), 'x');
+
+    const result = await listDriverBackupFiles(folder, root);
 
     expect(result.success).toBe(true);
-    expect(fs.existsSync(root)).toBe(false);
+    expect(result.files?.map((file) => file.name).sort()).toEqual(['oem1.inf', 'oem2.inf']);
   });
+
+  it('refuses a folder outside the backup folder', async () => {
+    const folder = tempDir('files-outside');
+    fs.writeFileSync(path.join(folder, 'oem1.inf'), 'x');
+
+    const result = await listDriverBackupFiles(folder, tempDir('files-root'));
+
+    expect(result.success).toBe(false);
+    expect(result.errorKey).toBe('advInvalidBackupFolder');
+  });
+});
+
+describe('deleteDriverBackup', () => {
+  it.runIf(process.platform === 'win32')('sends a backup to the Recycle Bin instead of erasing it', async () => {
+    const { root, folder } = backupFolder('delete');
+    fs.writeFileSync(path.join(folder, 'oem1.inf'), 'x');
+    const name = path.basename(folder);
+
+    try {
+      const result = await deleteDriverBackup(folder, root);
+
+      expect(result.success).toBe(true);
+      expect(fs.existsSync(folder)).toBe(false);
+      expect(await waitForRecycle(name)).toBe(true);
+    } finally {
+      purgeFromRecycleBin(name);
+    }
+  }, 60000);
 
   it('refuses a folder outside the backup folder', async () => {
     const outside = tempDir('delete-outside');
     fs.writeFileSync(path.join(outside, 'oem9.inf'), 'x');
 
-    const result = await deleteDriverBackup(outside);
+    const result = await deleteDriverBackup(outside, path.join(tempDir('delete-root'), 'backups'));
 
     expect(result.success).toBe(false);
     expect(result.errorKey).toBe('advInvalidBackupFolder');
@@ -372,13 +447,54 @@ describe('restoreDrivers', () => {
     const folder = tempDir('outside');
     fs.writeFileSync(path.join(folder, 'oem9.inf'), 'not a real package');
 
-    const result = await restoreDrivers(folder);
+    const result = await restoreDrivers(folder, { backupDir: tempDir('outside-root') });
 
     expect(result.success).toBe(false);
     expect(result.added).toBe(0);
     expect(result.failed).toBe(0);
     expect(result.errorKey).toBe('advInvalidBackupFolder');
     expect(fs.existsSync(path.join(folder, 'oem9.inf'))).toBe(true);
+  });
+
+  it.runIf(process.platform === 'win32')('installs only the .inf files that were picked', async () => {
+    const { root, folder } = backupFolder('picked');
+    fs.mkdirSync(path.join(folder, 'sub'));
+    fs.writeFileSync(path.join(folder, 'oem1.inf'), 'x');
+    fs.writeFileSync(path.join(folder, 'sub', 'oem2.inf'), 'x');
+
+    let listed: string[] = [];
+    try {
+      await restoreDrivers(folder, {
+        backupDir: root,
+        files: [path.join('sub', 'oem2.inf')],
+        runner: async ({ listFile }) => {
+          listed = fs.readFileSync(listFile, 'utf8').split(/\r?\n/).filter(Boolean);
+        }
+      });
+
+      expect(listed).toHaveLength(1);
+      expect(listed[0].endsWith('oem2.inf')).toBe(true);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.runIf(process.platform === 'win32')('refuses a pick that matches no package', async () => {
+    const { root, folder } = backupFolder('picked-none');
+    fs.writeFileSync(path.join(folder, 'oem1.inf'), 'x');
+
+    try {
+      const result = await restoreDrivers(folder, {
+        backupDir: root,
+        files: ['../afuera.inf'],
+        runner: async () => {}
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.errorKey).toBe('advDrvBackupNoSelection');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('refuses an empty path', async () => {
