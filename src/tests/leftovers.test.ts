@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   deleteLeftovers,
   isInsideLeftoverRoots,
+  isOwnAppFolder,
   leftoverRoots,
   normalizeName,
   scanLeftovers
@@ -59,7 +60,56 @@ describe('isInsideLeftoverRoots', () => {
   });
 });
 
+describe('isOwnAppFolder', () => {
+  it('reconoce las carpetas propias de la app', () => {
+    expect(isOwnAppFolder('C:\\Users\\Admin\\AppData\\Roaming\\nexus-optimizer')).toBe(true);
+    expect(isOwnAppFolder('C:\\Users\\Admin\\AppData\\Local\\nexus-optimizer-updater')).toBe(true);
+    expect(isOwnAppFolder('C:\\Users\\Admin\\AppData\\Roaming\\NexusOptimizer')).toBe(true);
+    expect(isOwnAppFolder('C:\\Users\\Admin\\AppData\\Roaming\\Nexus Optimizer')).toBe(true);
+  });
+
+  it('no marca una carpeta de otro programa', () => {
+    expect(isOwnAppFolder('C:\\Users\\Admin\\AppData\\Roaming\\IObit')).toBe(false);
+    expect(isOwnAppFolder('C:\\Users\\Admin\\AppData\\Roaming\\NexusMods')).toBe(false);
+    expect(isOwnAppFolder('')).toBe(false);
+    expect(isOwnAppFolder(undefined)).toBe(false);
+  });
+});
+
 describe('deleteLeftovers', () => {
+  it('guarda las dos carpetas cuando dos raíces tienen el mismo nombre', async () => {
+    const roots = leftoverRoots();
+    const token = `nexusprobe${Date.now().toString(36)}`;
+    const roaming = path.join(roots.appData, token);
+    const local = path.join(roots.localAppData, token);
+    fs.mkdirSync(roaming, { recursive: true });
+    fs.mkdirSync(local, { recursive: true });
+    fs.writeFileSync(path.join(roaming, 'uno.txt'), 'roaming');
+    fs.writeFileSync(path.join(local, 'dos.txt'), 'local');
+
+    const result = await deleteLeftovers([roaming, local]);
+    try {
+      expect(result.deleted).toHaveLength(2);
+      expect(fs.existsSync(roaming)).toBe(false);
+      expect(fs.existsSync(local)).toBe(false);
+      const names = fs.readdirSync(result.backupDir);
+      expect(names).toHaveLength(2);
+      expect(names.some((name) => name.endsWith(token))).toBe(true);
+      expect(names.filter((name) => /^\d{2}-/.test(name))).toHaveLength(2);
+    } finally {
+      fs.rmSync(result.backupDir, { recursive: true, force: true });
+    }
+  });
+
+  it('niega una carpeta de la propia app aunque esté dentro de AppData', async () => {
+    const own = path.join(leftoverRoots().appData, 'nexus-optimizer');
+    const result = await deleteLeftovers([own]);
+
+    expect(result.deleted).toEqual([]);
+    expect(result.failed).toHaveLength(1);
+    expect(result.failed[0].error).toMatch(/Nexus Optimizer/i);
+  });
+
   it('rechaza una ruta fuera de los roots y no borra nada', async () => {
     const file = path.join(outsideDir, 'note.txt');
     fs.writeFileSync(file, 'uno');
@@ -96,7 +146,15 @@ describe('scanLeftovers', () => {
     if (result.success) {
       expect(Array.isArray(result.items)).toBe(true);
       expect(result.roots).toHaveLength(3);
-      expect(result.scannedFolders).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('no ofrece las carpetas de la propia app aunque el nombre coincida', async () => {
+    const result = await scanLeftovers({ name: 'nexus-optimizer' });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      const own = result.items.filter((item) => isOwnAppFolder(item.path));
+      expect(own).toEqual([]);
     }
   });
 });

@@ -48,6 +48,28 @@ const PROTECTED_FOLDERS = new Set([
 ]);
 
 /**
+ * Folders this app keeps: its data, its backups and the updater. They are not
+ * leftovers of another program, so the scan never offers them and the delete
+ * step refuses them even when a caller sends the path.
+ */
+const OWN_FOLDERS = new Set([
+  'nexusoptimizer',
+  'nexusoptimizerupdater',
+  'nexusoptimizerbackup'
+]);
+
+/**
+ * True when the path names a folder this app creates.
+ * @param {unknown} targetPath
+ * @returns {boolean}
+ */
+export function isOwnAppFolder(targetPath) {
+  if (typeof targetPath !== 'string' || !targetPath.trim()) return false;
+  const name = path.basename(path.resolve(targetPath.trim()));
+  return OWN_FOLDERS.has(fold(name).replace(/[^a-z0-9]/g, ''));
+}
+
+/**
  * The three folders the scan reads. On Windows they come from the environment;
  * on any other host the same shape points at the XDG folders.
  * @returns {{ appData: string, localAppData: string, programData: string }}
@@ -204,7 +226,7 @@ async function reasonOf(error) {
  * the first level of each root: a full-disk walk is slow and finds nothing the
  * person can review.
  * @param {{ name?: string, publisher?: string }} [options]
- * @returns {Promise<{ success: true, items: Array<{ path: string, kind: 'directory' | 'file', sizeBytes: number }>, roots: string[], scannedFolders: number } | { success: false, errorKey?: string, error?: string }>}
+ * @returns {Promise<{ success: true, items: Array<{ path: string, kind: 'directory' | 'file', sizeBytes: number }>, roots: string[] } | { success: false, errorKey?: string, error?: string }>}
  */
 export async function scanLeftovers({ name = '', publisher = '' } = {}) {
   const tokens = [...new Set([...searchTokens(name), ...searchTokens(publisher)])];
@@ -214,7 +236,6 @@ export async function scanLeftovers({ name = '', publisher = '' } = {}) {
 
   const roots = Object.values(leftoverRoots());
   const items = [];
-  let scannedFolders = 0;
 
   for (const root of roots) {
     let entries;
@@ -225,9 +246,8 @@ export async function scanLeftovers({ name = '', publisher = '' } = {}) {
     }
     for (const entry of entries) {
       const full = path.join(root, entry.name);
-      if (fold(entry.name) === 'nexusoptimizer') continue;
+      if (isOwnAppFolder(full)) continue;
       if (fold(entry.name).startsWith('.')) continue;
-      scannedFolders += 1;
       if (PROTECTED_FOLDERS.has(fold(entry.name))) continue;
       const normalized = normalizeName(entry.name);
       if (!normalized) continue;
@@ -246,7 +266,7 @@ export async function scanLeftovers({ name = '', publisher = '' } = {}) {
   }
 
   items.sort((a, b) => b.sizeBytes - a.sizeBytes);
-  return { success: true, items, roots, scannedFolders };
+  return { success: true, items, roots };
 }
 
 /** Folder that receives a copy before anything is deleted. */
@@ -266,11 +286,17 @@ export async function deleteLeftovers(paths) {
   const deleted = [];
   const failed = [];
   const backupDir = backupFolder();
-  let copiedAny = false;
+  // Two roots can hold a folder with the same name: each copy gets its own
+  // place, so the second one is never skipped and then deleted.
+  let copied = 0;
 
   for (const target of list) {
     if (!isInsideLeftoverRoots(target)) {
       failed.push({ path: target, error: 'La ruta está fuera de las carpetas permitidas.' });
+      continue;
+    }
+    if (isOwnAppFolder(target)) {
+      failed.push({ path: target, error: 'Es una carpeta de Nexus Optimizer: no se borra.' });
       continue;
     }
     const resolved = path.resolve(target);
@@ -284,11 +310,9 @@ export async function deleteLeftovers(paths) {
         failed.push({ path: target, error: 'La ruta ya no existe.' });
         continue;
       }
-      if (!copiedAny) {
-        fs.mkdirSync(backupDir, { recursive: true });
-        copiedAny = true;
-      }
-      const destination = path.join(backupDir, path.basename(resolved));
+      if (copied === 0) fs.mkdirSync(backupDir, { recursive: true });
+      copied += 1;
+      const destination = path.join(backupDir, `${String(copied).padStart(2, '0')}-${path.basename(resolved)}`);
       fs.cpSync(resolved, destination, { recursive: true, force: false, errorOnExist: false });
       fs.rmSync(resolved, { recursive: true, force: false });
       deleted.push(target);
