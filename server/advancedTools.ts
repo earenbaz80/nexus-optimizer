@@ -1,5 +1,5 @@
 import type { Express } from 'express';
-import { permissionDetail } from '../src/shared/privileges.js';
+import { permissionFailure } from '../src/shared/privileges.js';
 import { scanLargeFiles, scanDuplicates, scanEmptyFolders, shredFile } from '../src/shared/spaceScan.js';
 import { readBootEvents } from '../src/shared/bootTime.js';
 import { scanLeftovers, deleteLeftovers } from '../src/shared/leftovers.js';
@@ -7,15 +7,6 @@ import { listDriverBackups, exportDrivers, restoreDrivers } from '../src/shared/
 import { listUpdatableSoftware, installSoftwareUpdate } from '../src/shared/softwareUpdates.js';
 import { readProcessDetails, startTask } from '../src/shared/processDetail.js';
 import { scheduleShutdown, cancelShutdown, readScheduledShutdown } from '../src/shared/autoShutdown.js';
-
-/**
- * Plain text for a failure, never Node's `Command failed: ...` line. The
- * modules clean their own errors; this covers a throw that got past them.
- */
-async function reason(err: unknown): Promise<string> {
-  const detail = await permissionDetail(err);
-  return typeof detail === 'string' && detail ? detail : 'the system did not report a reason';
-}
 
 function number(value: unknown, fallback: number): number {
   const parsed = Number(value);
@@ -40,7 +31,7 @@ export function registerAdvancedRoutes(app: Express): void {
         })
       );
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
@@ -54,20 +45,15 @@ export function registerAdvancedRoutes(app: Express): void {
         })
       );
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
   app.get('/api/system/space/empty-folders', async (req, res) => {
     try {
-      res.json(
-        await scanEmptyFolders({
-          root: text(req.query.root),
-          limit: number(req.query.limit, 500)
-        })
-      );
+      res.json(await scanEmptyFolders({ root: text(req.query.root), limit: number(req.query.limit, 500) }));
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
@@ -77,25 +63,23 @@ export function registerAdvancedRoutes(app: Express): void {
     try {
       res.json(await shredFile(target, { passes: number(req.body?.passes, 3) }));
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
-  app.get('/api/system/boot-times', async (req, res) => {
+  app.get('/api/system/boot-times', async (_req, res) => {
     try {
-      res.json(await readBootEvents({ limit: number(req.query.limit, 10) }));
+      res.json(await readBootEvents());
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
   app.get('/api/system/apps/leftovers', async (req, res) => {
     try {
-      res.json(
-        await scanLeftovers({ name: text(req.query.name), publisher: text(req.query.publisher) })
-      );
+      res.json(await scanLeftovers({ name: text(req.query.name), publisher: text(req.query.publisher) }));
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
@@ -108,23 +92,23 @@ export function registerAdvancedRoutes(app: Express): void {
     try {
       res.json(await deleteLeftovers(paths));
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
-  app.get('/api/system/drivers/backups', async (req, res) => {
+  app.get('/api/system/drivers/backups', async (_req, res) => {
     try {
-      res.json(await listDriverBackups(text(req.query.dir) || undefined));
+      res.json(await listDriverBackups());
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
-  app.post('/api/system/drivers/backup/export', async (req, res) => {
+  app.post('/api/system/drivers/backup/export', async (_req, res) => {
     try {
-      res.json(await exportDrivers({ destination: text(req.body?.destination) || undefined }));
+      res.json(await exportDrivers());
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
@@ -134,15 +118,15 @@ export function registerAdvancedRoutes(app: Express): void {
     try {
       res.json(await restoreDrivers(folder));
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
-  app.get('/api/system/software/updates', async (req, res) => {
+  app.get('/api/system/software/updates', async (_req, res) => {
     try {
       res.json(await listUpdatableSoftware());
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
@@ -152,15 +136,15 @@ export function registerAdvancedRoutes(app: Express): void {
     try {
       res.json(await installSoftwareUpdate(id));
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
-  app.get('/api/system/processes/details', async (req, res) => {
+  app.get('/api/system/processes/details', async (_req, res) => {
     try {
-      res.json(await readProcessDetails({ limit: number(req.query.limit, 200) }));
+      res.json(await readProcessDetails());
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
@@ -170,7 +154,7 @@ export function registerAdvancedRoutes(app: Express): void {
     try {
       res.json(await startTask(command));
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
@@ -182,7 +166,7 @@ export function registerAdvancedRoutes(app: Express): void {
     try {
       res.json(await scheduleShutdown(text(req.body?.action), Number(req.body?.seconds)));
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 
@@ -190,7 +174,7 @@ export function registerAdvancedRoutes(app: Express): void {
     try {
       res.json(await cancelShutdown());
     } catch (err) {
-      res.status(500).json({ success: false, error: await reason(err) });
+      res.status(500).json(await permissionFailure(err));
     }
   });
 }

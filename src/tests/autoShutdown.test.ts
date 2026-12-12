@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {
@@ -7,6 +8,21 @@ import {
   readScheduledShutdown,
   scheduleShutdown
 } from '../../src/shared/autoShutdown.js';
+
+describe('readScheduledShutdown', () => {
+  it('no informa pendiente un temporizador cuya hora ya pasó', () => {
+    const file = path.join(os.tmpdir(), `nexus-shutdown-past-${Date.now()}.json`);
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ action: 'shutdown', seconds: 60, at: new Date(Date.now() - 60000).toISOString() })
+    );
+    try {
+      expect(readScheduledShutdown(file)).toEqual({ pending: false });
+    } finally {
+      fs.rmSync(file, { force: true });
+    }
+  });
+});
 
 describe('buildShutdownArgs', () => {
   it('arma el apagado con el retardo pedido', () => {

@@ -1,29 +1,13 @@
 import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { apiFetch } from '../../utils/realSystemEngine';
+import { hostText, responseText } from '../../shared/hostMessages';
+import { formatBytes } from './format';
 
 interface LeftoverItem {
   path: string;
   kind: 'directory' | 'file';
   sizeBytes: number;
-}
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB'];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
-}
-
-function fill(text: string, values: Record<string, string | number>): string {
-  return text.replace(/\{(\w+)\}/g, (match, key) =>
-    key in values ? String(values[key]) : match
-  );
 }
 
 export const LeftoversPanel: React.FC = () => {
@@ -42,6 +26,7 @@ export const LeftoversPanel: React.FC = () => {
   const search = async () => {
     setScanning(true);
     setNote('');
+    setSearched(false);
     try {
       const query = new URLSearchParams({ name, publisher }).toString();
       const res = await apiFetch(`/api/system/apps/leftovers?${query}`);
@@ -50,8 +35,9 @@ export const LeftoversPanel: React.FC = () => {
         setItems([]);
         setRoots([]);
         setSelected([]);
-        setNote(data.errorKey ? t(data.errorKey) : data.error || t('advLeftoversError'));
-        showToast(data.errorKey ? t(data.errorKey) : data.error || t('advLeftoversError'));
+        // `advLeftoversError` carries {detail}: give it the host's reason.
+        const detail = responseText(data, t, t('advSpaceNoReason'));
+        setNote(hostText({ key: 'advLeftoversError', params: { detail } }, t));
         return;
       }
       setItems(Array.isArray(data.items) ? data.items : []);
@@ -59,8 +45,7 @@ export const LeftoversPanel: React.FC = () => {
       setSelected([]);
       setSearched(true);
     } catch {
-      setNote(t('advLeftoversError'));
-      showToast(t('advLeftoversError'));
+      setNote(hostText({ key: 'advLeftoversError', params: { detail: t('advSpaceRequestFailed') } }, t));
     } finally {
       setScanning(false);
     }
@@ -76,7 +61,7 @@ export const LeftoversPanel: React.FC = () => {
 
   const remove = async () => {
     if (selected.length === 0) return;
-    const question = fill(t('advLeftoversConfirm'), { count: selected.length });
+    const question = hostText({ key: 'advLeftoversConfirm', params: { count: selected.length } }, t);
     if (typeof window !== 'undefined' && !window.confirm(question)) return;
 
     setDeleting(true);
@@ -88,25 +73,30 @@ export const LeftoversPanel: React.FC = () => {
       });
       const data = await res.json();
       const deleted: string[] = Array.isArray(data.deleted) ? data.deleted : [];
-      const failed: Array<{ path: string; error: string }> = Array.isArray(data.failed) ? data.failed : [];
+      const failed: Array<{ path: string; error?: string; errorKey?: string }> = Array.isArray(data.failed)
+        ? data.failed
+        : [];
 
       if (deleted.length > 0) {
-        showToast(fill(t('advLeftoversDone'), { count: deleted.length }), true);
+        showToast(hostText({ key: 'advLeftoversDone', params: { count: deleted.length } }, t), true);
       }
       if (failed.length > 0) {
-        showToast(fill(t('advLeftoversFailed'), { detail: failed[0].error }), false);
+        const first = failed[0];
+        const detail = first.errorKey ? t(first.errorKey) : first.error || t('advSpaceNoReason');
+        showToast(hostText({ key: 'advLeftoversFailed', params: { detail } }, t), false);
       }
       if (deleted.length === 0 && failed.length === 0) {
-        showToast(t('advLeftoversNone'), false);
+        // Nothing was deleted and nothing failed: show the host's own reason.
+        showToast(responseText(data, t, t('advLeftoversNone')), false);
       }
       const removed = new Set(deleted);
       setItems((prev) => prev.filter((item) => !removed.has(item.path)));
       setSelected((prev) => prev.filter((path) => !removed.has(path)));
       if (deleted.length > 0 && data.backupDir) {
-        setNote(fill(t('advLeftoversBackup'), { path: data.backupDir }));
+        setNote(hostText({ key: 'advLeftoversBackup', params: { path: data.backupDir } }, t));
       }
     } catch {
-      showToast(t('advLeftoversError'));
+      showToast(hostText({ key: 'advLeftoversFailed', params: { detail: t('advSpaceRequestFailed') } }, t));
     } finally {
       setDeleting(false);
     }
@@ -149,7 +139,7 @@ export const LeftoversPanel: React.FC = () => {
 
       <div className="border-2 border-cyan-400/60 bg-[var(--panel-deep)] p-2 space-y-2">
         <div className="flex items-center justify-between text-[11px] text-cyan-300">
-          <span>{fill(t('advLeftoversSelected'), { count: selected.length })}</span>
+          <span>{hostText({ key: 'advLeftoversSelected', params: { count: selected.length } }, t)}</span>
           <div className="flex items-center gap-2">
             <button
               onClick={toggleAll}

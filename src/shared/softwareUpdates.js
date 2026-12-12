@@ -7,7 +7,7 @@
  */
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { errorDetail } from './errorDetail.js';
+import { failureReply } from './errorDetail.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -15,7 +15,7 @@ const WINGET_BIN = process.platform === 'win32' ? 'winget.exe' : 'winget';
 
 /** Rows of winget that summarise the run, not a package. */
 const SUMMARY_LINE =
-  /^(?:\d+\s+)?(?:upgrades?|updates?|actualizaciones?|mises? à jour|aggiornamenti|atualizações)\s+(?:available|disponibles|verfügbar|disponibles|disponibili|disponíveis)|^packages?\(s\)|^paquetes?\(s\)|^pakete?\(s\)|^paquetes?\(s\)|^no (?:upgrades?|updates?|actualizaciones?|installed package)|^no se encontr|^the following packages?|^los siguientes paquetes/i;
+  /^(?:\d+\s+)?(?:upgrades?|updates?|actualizaciones?|mises? à jour|aggiornamenti|atualizações)\s+(?:available|disponibles|verfügbar|disponibles|disponibili|disponíveis)|^packages?\(s\)|^paquetes?\(s\)|^pakete?\(s\)|^no (?:upgrades?|updates?|actualizaciones?|installed package)|^no se encontr|^the following packages?|^los siguientes paquetes/i;
 
 /**
  * Column start positions from the header line of `winget upgrade`.
@@ -45,11 +45,14 @@ function headerPositions(header) {
   for (let i = 1; i < ordered.length; i += 1) {
     if (ordered[i] <= ordered[i - 1]) return null;
   }
+  // Without an Available column there is nothing to compare: the table is not
+  // an update list, and reading it would show the current version as new.
+  if (found.available === undefined) return null;
   return {
     name: found.name,
     id: found.id,
     current: found.current ?? found.id,
-    available: found.available ?? found.current ?? found.id,
+    available: found.available,
     source: found.source ?? Number.POSITIVE_INFINITY
   };
 }
@@ -159,32 +162,21 @@ export function parseWingetUpgradeTable(text) {
 let availabilityCheck = null;
 
 /**
- * Tells whether the winget client exists. The answer is cached for the process:
- * installing winget needs a restart either way.
+ * Tells whether the winget client answers. The answer is cached for the
+ * process: installing winget needs a restart either way.
  * @returns {Promise<boolean>}
  */
-export function isWingetAvailable() {
+function isWingetAvailable() {
   if (availabilityCheck) return availabilityCheck;
-  availabilityCheck = (async () => {
-    const finder = process.platform === 'win32' ? 'where.exe' : 'which';
-    try {
-      await execFileAsync(finder, [WINGET_BIN], { timeout: 10000, windowsHide: true });
-      return true;
-    } catch {
-      try {
-        await execFileAsync(WINGET_BIN, ['--version'], { timeout: 10000, windowsHide: true });
-        return true;
-      } catch {
-        return false;
-      }
-    }
-  })();
+  availabilityCheck = execFileAsync(WINGET_BIN, ['--version'], { timeout: 10000, windowsHide: true })
+    .then(() => true)
+    .catch(() => false);
   return availabilityCheck;
 }
 
 /**
  * Packages winget reports an update for.
- * @returns {Promise<{ success: true, available: boolean, updates: Array<{ id: string, name: string, current: string, available: string, source: string }>, note?: string } | { success: false, error: string }>}
+ * @returns {Promise<{ success: true, available: boolean, updates: Array<{ id: string, name: string, current: string, available: string, source: string }>, note?: string } | { success: false, error?: string, errorKey?: string, errorParams?: Record<string, string | number> }>}
  */
 export async function listUpdatableSoftware() {
   if (!(await isWingetAvailable())) {
@@ -209,11 +201,9 @@ export async function listUpdatableSoftware() {
     if (typeof stdout === 'string' && /no (?:upgrades?|updates?|installed package)|no se encontr/i.test(stdout)) {
       return { success: true, available: true, updates: [] };
     }
-    const detail = errorDetail(err);
-    return {
-      success: false,
-      error: typeof detail === 'string' ? detail : 'winget did not report a reason'
-    };
+    // No text from winget: the panel writes the sentence in its own language.
+    const reply = failureReply(err);
+    return reply.error ? reply : { success: false, errorKey: 'advSoftNoReason' };
   }
 }
 
@@ -221,7 +211,7 @@ export async function listUpdatableSoftware() {
  * Runs one upgrade. The id comes from the user's own list, but it is checked
  * here before it reaches the command line.
  * @param {unknown} id
- * @returns {Promise<{ success: true, id: string, output: string } | { success: false, id?: string, errorKey?: string, error?: string }>}
+ * @returns {Promise<{ success: true, id: string } | { success: false, id?: string, errorKey?: string, error?: string }>}
  */
 export async function installSoftwareUpdate(id) {
   const value = typeof id === 'string' ? id.trim() : '';
@@ -230,7 +220,7 @@ export async function installSoftwareUpdate(id) {
   }
 
   try {
-    const { stdout } = await execFileAsync(
+    await execFileAsync(
       WINGET_BIN,
       [
         'upgrade',
@@ -244,13 +234,8 @@ export async function installSoftwareUpdate(id) {
       ],
       { timeout: 900000, maxBuffer: 16 * 1024 * 1024, windowsHide: true }
     );
-    return { success: true, id: value, output: (stdout || '').trim() };
+    return { success: true, id: value };
   } catch (err) {
-    const detail = errorDetail(err);
-    return {
-      success: false,
-      id: value,
-      error: typeof detail === 'string' ? detail : 'winget did not report a reason'
-    };
+    return { ...failureReply(err), id: value };
   }
 }

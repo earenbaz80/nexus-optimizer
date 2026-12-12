@@ -107,7 +107,7 @@ describe('deleteLeftovers', () => {
 
     expect(result.deleted).toEqual([]);
     expect(result.failed).toHaveLength(1);
-    expect(result.failed[0].error).toMatch(/Nexus Optimizer/i);
+    expect(result.failed[0].errorKey).toBe('advLeftoversOwnFolder');
   });
 
   it('rechaza una ruta fuera de los roots y no borra nada', async () => {
@@ -118,7 +118,7 @@ describe('deleteLeftovers', () => {
 
     expect(result.deleted).toEqual([]);
     expect(result.failed).toHaveLength(1);
-    expect(result.failed[0].error).toMatch(/fuera de las carpetas permitidas/i);
+    expect(result.failed[0].errorKey).toBe('advLeftoversOutside');
     expect(fs.existsSync(file)).toBe(true);
   });
 

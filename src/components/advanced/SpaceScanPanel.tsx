@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useSystem } from '../../context/SystemContext';
 import { apiFetch } from '../../utils/realSystemEngine';
-import { responseText } from '../../shared/hostMessages';
+import { replyText, responseText } from '../../shared/hostMessages';
+import { formatBytes } from './format';
 
 type Tab = 'large' | 'duplicates' | 'empty' | 'shred';
 
@@ -24,20 +25,6 @@ interface ScanReply {
   groups?: DuplicateGroup[];
   folders?: string[];
   truncated?: boolean;
-}
-
-/** Bytes in the unit the row can show without losing the real value. */
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[unit]}`;
 }
 
 export const SpaceScanPanel: React.FC = () => {
@@ -122,7 +109,7 @@ export const SpaceScanPanel: React.FC = () => {
         body: JSON.stringify({ path: shredPath.trim(), passes })
       });
       const data = await res.json();
-      showToast(responseText(data, t, t('advSpaceShredDone')), Boolean(data.success));
+      showToast(replyText(data, t, 'advSpaceShredDone', 'advSpaceNoReason'), Boolean(data.success));
       if (data.success) setShredPath('');
     } catch {
       showToast(t('advSpaceRequestFailed'));
@@ -162,11 +149,12 @@ export const SpaceScanPanel: React.FC = () => {
 
       {tab !== 'shred' && (
         <div className="space-y-2">
-          <label className="block text-xs text-cyan-300 font-bold">
+          <label htmlFor="adv-space-root" className="block text-xs text-cyan-300 font-bold">
             {t('advSpaceRootLabel')}
           </label>
           <div className="flex flex-wrap gap-2">
             <input
+              id="adv-space-root"
               type="text"
               value={root}
               onChange={(event) => setRoot(event.target.value)}
@@ -175,26 +163,32 @@ export const SpaceScanPanel: React.FC = () => {
             />
             {tab === 'large' && (
               <>
-                <label className="text-xs text-slate-300 self-center">{t('advSpaceMinMb')}</label>
+                <label htmlFor="adv-space-min-mb" className="text-xs text-slate-300 self-center">
+                  {t('advSpaceMinMb')}
+                </label>
                 <input
+                  id="adv-space-min-mb"
                   type="number"
                   min={1}
                   max={10000}
                   value={minMb}
-                  onChange={(event) => setMinMb(Number(event.target.value) || 1)}
+                  onChange={(event) => setMinMb(Math.min(10000, Math.max(1, Number(event.target.value) || 1)))}
                   className="w-20 bg-[var(--panel-sunken)] border border-cyan-800 px-2 py-1 text-xs text-white focus:outline-none focus:border-cyan-400"
                 />
               </>
             )}
             {tab === 'duplicates' && (
               <>
-                <label className="text-xs text-slate-300 self-center">{t('advSpaceMinKb')}</label>
+                <label htmlFor="adv-space-min-kb" className="text-xs text-slate-300 self-center">
+                  {t('advSpaceMinKb')}
+                </label>
                 <input
+                  id="adv-space-min-kb"
                   type="number"
                   min={1}
                   max={1000000}
                   value={minKb}
-                  onChange={(event) => setMinKb(Number(event.target.value) || 1)}
+                  onChange={(event) => setMinKb(Math.min(1000000, Math.max(1, Number(event.target.value) || 1)))}
                   className="w-24 bg-[var(--panel-sunken)] border border-cyan-800 px-2 py-1 text-xs text-white focus:outline-none focus:border-cyan-400"
                 />
               </>
@@ -275,8 +269,11 @@ export const SpaceScanPanel: React.FC = () => {
 
       {tab === 'shred' && (
         <div className="space-y-2">
-          <label className="block text-xs text-cyan-300 font-bold">{t('advSpaceShredPath')}</label>
+          <label htmlFor="adv-space-shred-path" className="block text-xs text-cyan-300 font-bold">
+            {t('advSpaceShredPath')}
+          </label>
           <input
+            id="adv-space-shred-path"
             type="text"
             value={shredPath}
             onChange={(event) => setShredPath(event.target.value)}
@@ -284,13 +281,17 @@ export const SpaceScanPanel: React.FC = () => {
             className="w-full bg-[var(--panel-sunken)] border border-cyan-800 px-2 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
           />
           <div className="flex items-center gap-2">
-            <label className="text-xs text-slate-300">{t('advSpaceShredPasses')}</label>
+            <label htmlFor="adv-space-shred-passes" className="text-xs text-slate-300">
+              {t('advSpaceShredPasses')}
+            </label>
             <input
+              id="adv-space-shred-passes"
               type="number"
               min={1}
-              max={7}
+              max={3}
               value={passes}
-              onChange={(event) => setPasses(Number(event.target.value) || 1)}
+              // The host stops at 3 passes: asking for 7 would do 3 silently.
+              onChange={(event) => setPasses(Math.min(3, Math.max(1, Number(event.target.value) || 1)))}
               className="w-16 bg-[var(--panel-sunken)] border border-cyan-800 px-2 py-1 text-xs text-white focus:outline-none focus:border-cyan-400"
             />
             <button

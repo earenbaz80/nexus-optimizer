@@ -17,7 +17,7 @@ import { promisify } from 'util';
 import crypto from 'crypto';
 import { runPowerShellScript } from './systemClean.js';
 import { psQuote } from './privileges.js';
-import { errorDetail } from './errorDetail.js';
+import { failureReply } from './errorDetail.js';
 
 const execFileAsync = promisify(execFile);
 const isWindows = process.platform === 'win32';
@@ -27,7 +27,7 @@ const LIMITS = {
   limit: { min: 1, max: 500, fallback: 200 },
   minMb: { min: 1, max: 10000, fallback: 50 },
   minKb: { min: 1, max: 1000000, fallback: 512 },
-  passes: { min: 1, max: 7, fallback: 3 }
+  passes: { min: 1, max: 3, fallback: 3 }
 };
 
 /**
@@ -57,19 +57,6 @@ export function isValidRootPath(value) {
   }
 }
 
-/**
- * Turns a failure into a detail the panel can show: a key when the host has one,
- * else the reason the tool printed, never `Command failed: ...`.
- * @param {unknown} err
- */
-function failure(err) {
-  const detail = errorDetail(err);
-  if (typeof detail === 'string') {
-    return { success: false, error: detail };
-  }
-  return { success: false, errorKey: detail.key, errorParams: detail.params };
-}
-
 /** Row format written by the PowerShell scans: `<bytes>\t<path>`. */
 const ROW = /^(\d+)\t(.+)$/;
 
@@ -88,26 +75,6 @@ export function parseLargeFileRows(text) {
     rows.push({ path: match[2], sizeBytes });
   }
   return rows;
-}
-
-/**
- * Keeps the groups a duplicate scan can report: same size, two files or more.
- * @param {Array<{ path: string, sizeBytes: number }>} entries
- * @returns {Array<{ sizeBytes: number, files: string[] }>}
- */
-export function groupBySize(entries) {
-  const bySize = new Map();
-  for (const entry of Array.isArray(entries) ? entries : []) {
-    if (!entry || typeof entry.path !== 'string' || !entry.path.trim()) continue;
-    if (!Number.isFinite(entry.sizeBytes) || entry.sizeBytes <= 0) continue;
-    const list = bySize.get(entry.sizeBytes) || [];
-    list.push(entry.path);
-    bySize.set(entry.sizeBytes, list);
-  }
-  return [...bySize.entries()]
-    .filter(([, files]) => files.length > 1)
-    .map(([sizeBytes, files]) => ({ sizeBytes, files }))
-    .sort((a, b) => b.sizeBytes - a.sizeBytes);
 }
 
 /**
@@ -143,7 +110,9 @@ export function parseHashRows(text) {
     const sizeBytes = Number(parts[0]);
     if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) continue;
     if (!/^[0-9a-f]{64}$/i.test(parts[1])) continue;
-    rows.push({ sizeBytes, hash: parts[1], path: parts.slice(2).join('\t') });
+    const path = parts.slice(2).join('\t').trim();
+    if (!path) continue;
+    rows.push({ sizeBytes, hash: parts[1], path });
   }
   return rows;
 }
@@ -160,19 +129,11 @@ export function parseEmptyFolderLines(text) {
     .filter((line) => line.length > 0);
 }
 
-/**
- * @param {string} root
- * @returns {string}
- */
-function rootLiteral(root) {
-  return path.resolve(root);
-}
-
 /** @param {string} root @param {number} minBytes @param {number} limit */
 async function windowsLargeFiles(root, minBytes, limit) {
   const script = [
     `$ErrorActionPreference = 'Stop'`,
-    `Get-ChildItem -LiteralPath ${psQuote(rootLiteral(root))} -Recurse -File -Force -ErrorAction SilentlyContinue |`,
+    `Get-ChildItem -LiteralPath ${psQuote(path.resolve(root))} -Recurse -File -Force -ErrorAction SilentlyContinue |`,
     `  Where-Object { $_.Length -ge ${minBytes} } |`,
     `  Sort-Object Length -Descending |`,
     `  Select-Object -First ${limit + 1} |`,
@@ -185,7 +146,7 @@ async function windowsLargeFiles(root, minBytes, limit) {
 async function windowsEmptyFolders(root, limit) {
   const script = [
     `$ErrorActionPreference = 'Stop'`,
-    `Get-ChildItem -LiteralPath ${psQuote(rootLiteral(root))} -Recurse -Directory -Force -ErrorAction SilentlyContinue |`,
+    `Get-ChildItem -LiteralPath ${psQuote(path.resolve(root))} -Recurse -Directory -Force -ErrorAction SilentlyContinue |`,
     `  ForEach-Object { if (-not (Get-ChildItem -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue)) { $_.FullName } } |`,
     `  Select-Object -First ${limit + 1}`
   ].join('\n');
@@ -196,7 +157,7 @@ async function windowsEmptyFolders(root, limit) {
 async function windowsHashRows(root, minBytes) {
   const script = [
     `$ErrorActionPreference = 'Stop'`,
-    `Get-ChildItem -LiteralPath ${psQuote(rootLiteral(root))} -Recurse -File -Force -ErrorAction SilentlyContinue |`,
+    `Get-ChildItem -LiteralPath ${psQuote(path.resolve(root))} -Recurse -File -Force -ErrorAction SilentlyContinue |`,
     `  Where-Object { $_.Length -ge ${minBytes} } |`,
     `  Group-Object Length | Where-Object { $_.Count -gt 1 } |`,
     `  ForEach-Object { $_.Group } |`,
@@ -211,24 +172,23 @@ async function windowsHashRows(root, minBytes) {
 /**
  * @param {string} root
  * @param {number} minBytes
- * @param {number} limit
  */
-async function unixLargeFiles(root, minBytes, limit) {
+async function unixLargeFiles(root, minBytes) {
   const { stdout } = await execFileAsync(
     'find',
-    [rootLiteral(root), '-type', 'f', '-size', `${Math.max(1, Math.ceil(minBytes / 1024))}k`, '-printf', '%s\t%p\n'],
+    [path.resolve(root), '-type', 'f', '-size', `${Math.max(1, Math.ceil(minBytes / 1024))}k`, '-printf', '%s\t%p\n'],
     { timeout: 120000, maxBuffer: 8 * 1024 * 1024 }
   );
   return stdout;
 }
 
-/** @param {string} root @param {number} limit */
-async function unixEmptyFolders(root, limit) {
-  const { stdout } = await execFileAsync('find', [rootLiteral(root), '-type', 'd', '-empty'], {
+/** @param {string} root */
+async function unixEmptyFolders(root) {
+  const { stdout } = await execFileAsync('find', [path.resolve(root), '-type', 'd', '-empty'], {
     timeout: 120000,
     maxBuffer: 8 * 1024 * 1024
   });
-  return stdout.split(/\r?\n/).slice(0, limit + 1).join('\n');
+  return stdout;
 }
 
 /**
@@ -242,16 +202,16 @@ export async function scanLargeFiles({ root, minMb = LIMITS.minMb.fallback, limi
   try {
     const text = isWindows
       ? await windowsLargeFiles(root, size * 1024 * 1024, max)
-      : await unixLargeFiles(root, size * 1024 * 1024, max);
+      : await unixLargeFiles(root, size * 1024 * 1024);
     const all = parseLargeFileRows(text);
     return {
       success: true,
-      root: rootLiteral(root),
+      root: path.resolve(root),
       files: all.slice(0, max),
       truncated: all.length > max
     };
   } catch (err) {
-    return failure(err);
+    return failureReply(err);
   }
 }
 
@@ -269,12 +229,12 @@ export async function scanDuplicates({ root, minKb = LIMITS.minKb.fallback, limi
     const groups = groupByHash(parseHashRows(text));
     return {
       success: true,
-      root: rootLiteral(root),
+      root: path.resolve(root),
       groups: groups.slice(0, max),
       truncated: groups.length > max
     };
   } catch (err) {
-    return failure(err);
+    return failureReply(err);
   }
 }
 
@@ -286,16 +246,16 @@ export async function scanEmptyFolders({ root, limit = LIMITS.limit.fallback } =
   if (!isValidRootPath(root)) return { success: false, errorKey: 'advInvalidRoot' };
   const max = clampInt(limit, LIMITS.limit);
   try {
-    const text = isWindows ? await windowsEmptyFolders(root, max) : await unixEmptyFolders(root, max);
+    const text = isWindows ? await windowsEmptyFolders(root, max) : await unixEmptyFolders(root);
     const all = parseEmptyFolderLines(text);
     return {
       success: true,
-      root: rootLiteral(root),
+      root: path.resolve(root),
       folders: all.slice(0, max),
       truncated: all.length > max
     };
   } catch (err) {
-    return failure(err);
+    return failureReply(err);
   }
 }
 
@@ -314,10 +274,11 @@ export async function shredFile(targetPath, { passes = LIMITS.passes.fallback } 
   const resolved = path.resolve(targetPath.trim());
   let handle = null;
   try {
-    if (!fs.statSync(resolved).isFile()) {
+    const stat = fs.statSync(resolved);
+    if (!stat.isFile()) {
       return { success: false, errorKey: 'advShredNotFile' };
     }
-    const size = fs.statSync(resolved).size;
+    const size = stat.size;
     const count = clampInt(passes, LIMITS.passes);
     handle = fs.openSync(resolved, 'r+');
     const chunk = Buffer.allocUnsafe(256 * 1024);
@@ -344,6 +305,6 @@ export async function shredFile(targetPath, { passes = LIMITS.passes.fallback } 
         // Already closed.
       }
     }
-    return failure(err);
+    return failureReply(err);
   }
 }

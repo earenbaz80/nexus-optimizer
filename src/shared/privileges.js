@@ -103,6 +103,20 @@ export async function permissionDetail(error, { platform = process.platform } = 
 }
 
 /**
+ * A failed reply for a handler that may have hit UAC: the reason as text, or
+ * the key that holds it. The same shape `failureReply` builds.
+ * @param {unknown} error
+ * @param {{ platform?: string }} [options]
+ * @returns {Promise<{ success: false, error?: string, errorKey?: string, errorParams?: Record<string, string | number> }>}
+ */
+export async function permissionFailure(error, options) {
+  const detail = await permissionDetail(error, options);
+  return typeof detail === 'string'
+    ? { success: false, error: detail }
+    : { success: false, errorKey: detail.key, ...(detail.params ? { errorParams: detail.params } : {}) };
+}
+
+/**
  * @param {unknown} value
  * @returns {boolean}
  */

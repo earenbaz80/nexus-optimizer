@@ -13,8 +13,7 @@
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
-import { errorDetail } from './errorDetail.js';
-import { permissionDetail, runPrivileged } from './privileges.js';
+import { permissionFailure, runPrivileged } from './privileges.js';
 
 const isWindows = process.platform === 'win32';
 
@@ -102,88 +101,68 @@ export async function listDriverBackups(dir = defaultBackupDir()) {
 }
 
 /**
- * Reads how many packages `pnputil /export-driver` listed.
- * Lines with an .inf path count one package each; without them, the tool's
- * "exported" sentence is the only evidence.
- * @param {unknown} text
- * @returns {number}
- */
-export function parsePnpUtilExport(text) {
-  if (typeof text !== 'string' || !text.trim()) return 0;
-  const infLines = text.split(/\r?\n/).filter((line) => /\.inf\b/i.test(line.trim()));
-  if (infLines.length > 0) return infLines.length;
-  const matches = text.match(/exported|exportado|exportad[oa]s|exportiert|export[ée]e?s?/gi);
-  return matches ? matches.length : 0;
-}
-
-/**
- * Copies the driver store packages into a folder.
- * @param {{ destination?: string }} [options]
+ * Copies the driver store packages into a dated folder inside the backup dir.
  * @returns {Promise<{ success: true, path: string, fileCount: number, sizeBytes: number } | { success: false, errorKey?: string, error?: string }>}
  */
-export async function exportDrivers({ destination } = {}) {
+export async function exportDrivers() {
   if (!isWindows) return { success: false, errorKey: 'hostWindowsOnly' };
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const target =
-    typeof destination === 'string' && destination.trim()
-      ? path.resolve(destination.trim())
-      : path.join(defaultBackupDir(), stamp);
+  const target = path.join(defaultBackupDir(), stamp);
 
   try {
     fs.mkdirSync(target, { recursive: true });
   } catch (err) {
-    return { success: false, error: errorDetail(err) };
+    return permissionFailure(err);
   }
 
   try {
-    const { stdout } = await runPrivileged(
-      'pnputil.exe',
-      ['/export-driver', '*', target],
-      { timeout: 300000 }
-    );
+    await runPrivileged('pnputil.exe', ['/export-driver', '*', target], { timeout: 300000 });
     const totals = readInfTotals(target);
     if (totals.fileCount === 0) {
-      // The folder exists but holds no package: say so instead of reporting a
-      // backup that would restore nothing.
-      return {
-        success: false,
-        error: String(stdout || '').trim() || 'pnputil exported no driver package'
-      };
+      // A folder with no package would restore nothing: drop it and say so.
+      fs.rmSync(target, { recursive: true, force: true });
+      return { success: false, errorKey: 'advDrvBackupErrExport' };
     }
     return { success: true, path: target, ...totals };
   } catch (err) {
-    const detail = await permissionDetail(err);
-    if (typeof detail === 'string') return { success: false, error: detail };
-    return { success: false, errorKey: detail.key };
+    fs.rmSync(target, { recursive: true, force: true });
+    return permissionFailure(err);
   }
 }
 
 /**
- * Installs every .inf in a backup folder.
+ * Installs every .inf in a backup folder. Only a folder this app created,
+ * below its own backup directory, is accepted.
  * @param {string} folder
- * @returns {Promise<{ success: boolean, added: number, failed: number, error?: string }>}
+ * @returns {Promise<{ success: boolean, added: number, failed: number, error?: string, errorKey?: string }>}
  */
 export async function restoreDrivers(folder) {
-  if (!isWindows) return { success: false, added: 0, failed: 0, error: 'Windows only' };
+  if (!isWindows) return { success: false, added: 0, failed: 0, errorKey: 'hostWindowsOnly' };
   if (typeof folder !== 'string' || !folder.trim()) {
-    return { success: false, added: 0, failed: 0, error: 'No folder given' };
+    return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
   }
 
   const root = path.resolve(folder.trim());
+  const inside = path.relative(path.resolve(defaultBackupDir()), root);
+  if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
+    return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
+  }
+
   let stat;
   try {
     stat = fs.statSync(root);
   } catch {
-    return { success: false, added: 0, failed: 0, error: 'The folder does not exist' };
+    return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
   }
   if (!stat.isDirectory()) {
-    return { success: false, added: 0, failed: 0, error: 'The path is not a folder' };
+    return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
   }
 
   /** @type {string[]} */
   const infFiles = [];
-  const walk = (dir) => {
+  const walk = (dir, depth) => {
+    if (depth > 20 || infFiles.length >= 5000) return;
     /** @type {fs.Dirent[]} */
     let entries = [];
     try {
@@ -193,36 +172,34 @@ export async function restoreDrivers(folder) {
     }
     for (const entry of entries) {
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
+      if (entry.isDirectory()) walk(full, depth + 1);
       else if (/\.inf$/i.test(entry.name)) infFiles.push(full);
     }
   };
-  walk(root);
+  walk(root, 0);
 
   if (infFiles.length === 0) {
-    return { success: false, added: 0, failed: 0, error: 'The folder holds no .inf file' };
+    return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
   }
 
   let added = 0;
   let failed = 0;
-  /** @type {string[]} */
-  const reasons = [];
+  let firstFailure = null;
   for (const inf of infFiles) {
     try {
       await runPrivileged('pnputil.exe', ['/add-driver', inf, '/install'], { timeout: 300000 });
       added += 1;
     } catch (err) {
       failed += 1;
-      const detail = await permissionDetail(err);
-      const text = typeof detail === 'string' ? detail : detail.key;
-      if (reasons.length < 3) reasons.push(`${path.basename(inf)}: ${text}`);
+      if (firstFailure === null) firstFailure = await permissionFailure(err);
     }
   }
 
+  // The first failure carries the sentence; the panel shows it with the counts.
   return {
     success: failed === 0,
     added,
     failed,
-    ...(reasons.length > 0 ? { error: reasons.join(' | ') } : {})
+    ...(firstFailure ? { error: firstFailure.error, errorKey: firstFailure.errorKey } : {})
   };
 }

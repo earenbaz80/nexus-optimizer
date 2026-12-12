@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   groupByHash,
-  groupBySize,
   isValidRootPath,
   parseEmptyFolderLines,
   parseHashRows,
@@ -23,22 +22,6 @@ describe('buscadores de espacio', () => {
       { path: 'C:\\Temp\\a.bin', sizeBytes: 1024 },
       { path: 'C:\\Temp\\vacio.bin', sizeBytes: 0 }
     ]);
-  });
-
-  it('agrupa por tamaño solo los grupos con dos archivos o más', () => {
-    const groups = groupBySize([
-      { path: 'C:\\a.bin', sizeBytes: 100 },
-      { path: 'C:\\b.bin', sizeBytes: 100 },
-      { path: 'C:\\c.bin', sizeBytes: 500 },
-      { path: 'C:\\d.bin', sizeBytes: 500 },
-      { path: 'C:\\e.bin', sizeBytes: 0 },
-      { path: 'C:\\f.bin', sizeBytes: 0 },
-      { path: 'C:\\unico.bin', sizeBytes: 7 },
-      { path: '', sizeBytes: 100 }
-    ]);
-
-    expect(groups.map((group) => group.sizeBytes)).toEqual([500, 100]);
-    expect(groups[1].files).toEqual(['C:\\a.bin', 'C:\\b.bin']);
   });
 
   it('lee las filas de hash y junta las de igual tamaño y hash', () => {

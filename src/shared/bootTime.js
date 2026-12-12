@@ -93,10 +93,16 @@ export async function readBootEvents({ limit = 10 } = {}) {
     return { success: false, samples: [], lastBootAt, errorKey: 'hostWindowsOnly' };
   }
 
-  // Static script: only the validated count is written into it.
+  // Static script: only the validated count is written into it. An empty log
+  // throws a "no matching events" error, which is no failure: nothing ran yet.
   const script = [
     `$ErrorActionPreference = 'Stop'`,
-    `$events = Get-WinEvent -FilterHashtable @{LogName='${LOG_NAME}'; Id=${EVENT_ID}} -MaxEvents ${count}`,
+    `$events = @()`,
+    `try {`,
+    `  $events = Get-WinEvent -FilterHashtable @{LogName='${LOG_NAME}'; Id=${EVENT_ID}} -MaxEvents ${count}`,
+    `} catch {`,
+    `  if (-not $_.FullyQualifiedErrorId.Contains('NoMatchingEventsFound')) { throw }`,
+    `}`,
     `foreach ($event in $events) { $event.ToXml() }`
   ].join('\n');
 
@@ -106,14 +112,15 @@ export async function readBootEvents({ limit = 10 } = {}) {
   } catch (err) {
     const detail = errorDetail(err);
     const needsAdmin = isPermissionError(err);
-    const error = typeof detail === 'string' ? detail : '';
+    // `stderr` can carry PowerShell's CLIXML envelope, which is not a reason.
+    const plain = typeof detail === 'string' && !detail.startsWith('#< CLIXML') ? detail : '';
     return {
       success: false,
       samples: [],
       lastBootAt,
       needsAdmin,
-      errorKey: needsAdmin ? 'advBootNeedsAdmin' : typeof detail === 'object' ? detail.key : 'hostPowerReadError',
-      error
+      errorKey: needsAdmin ? 'advBootNeedsAdmin' : typeof detail === 'object' ? detail.key : 'advBootError',
+      error: plain
     };
   }
 }

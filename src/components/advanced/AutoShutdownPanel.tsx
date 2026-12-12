@@ -3,7 +3,7 @@ import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
-import { responseText } from '../../shared/hostMessages';
+import { replyText } from '../../shared/hostMessages';
 
 type PowerAction = 'shutdown' | 'restart' | 'sleep';
 
@@ -49,7 +49,7 @@ export const AutoShutdownPanel: React.FC = () => {
         body: JSON.stringify({ action, seconds: parsed * 60 })
       });
       const data = await res.json();
-      showToast(responseText(data, t, t('advPowerDone')), Boolean(data.success));
+      showToast(replyText(data, t, 'advPowerDone', 'advPowerError'), Boolean(data.success));
       if (data.success) await loadPending();
     } catch {
       showToast(t('advPowerError'));
@@ -67,7 +67,7 @@ export const AutoShutdownPanel: React.FC = () => {
         body: JSON.stringify({})
       });
       const data = await res.json();
-      showToast(responseText(data, t, t('advPowerCanceled')), Boolean(data.success));
+      showToast(replyText(data, t, 'advPowerCanceled', 'advPowerError'), Boolean(data.success));
       await loadPending();
     } catch {
       showToast(t('advPowerError'));

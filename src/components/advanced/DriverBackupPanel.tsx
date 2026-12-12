@@ -3,6 +3,7 @@ import { Archive, HardDriveDownload, RefreshCw, RotateCcw } from 'lucide-react';
 import { useSystem } from '../../context/SystemContext';
 import { apiFetch } from '../../utils/realSystemEngine';
 import { responseText } from '../../shared/hostMessages';
+import { formatBytes } from './format';
 
 interface DriverBackup {
   path: string;
@@ -10,13 +11,6 @@ interface DriverBackup {
   fileCount: number;
   sizeBytes: number;
   createdAt: string | null;
-}
-
-function formatSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB';
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
 function formatDate(value: string | null): string {
@@ -91,14 +85,15 @@ export const DriverBackupPanel: React.FC = () => {
         body: JSON.stringify({ folder })
       });
       const data = await res.json();
+      const total = Number(data.added ?? 0) + Number(data.failed ?? 0);
       if (data.success) {
-        showToast(`${t('advDrvBackupResult')} ${data.added} / ${data.added + data.failed}`, true);
+        showToast(`${t('advDrvBackupResult')} ${data.added} / ${total}`, true);
+      } else if (total > 0) {
+        showToast(
+          `${t('advDrvBackupResult')} ${data.added ?? 0} / ${total} — ${responseText(data, t, t('advDrvBackupErrRestore'))}`
+        );
       } else {
-        const detail =
-          typeof data.error === 'string' && data.error
-            ? data.error
-            : t('advDrvBackupErrRestore');
-        showToast(`${t('advDrvBackupResult')} ${data.added ?? 0} / ${(data.added ?? 0) + (data.failed ?? 0)} — ${detail}`);
+        showToast(responseText(data, t, t('advDrvBackupErrRestore')));
       }
     } catch {
       showToast(t('advDrvBackupErrRestore'));
@@ -172,7 +167,7 @@ export const DriverBackupPanel: React.FC = () => {
                   <td className="px-2 py-1 text-slate-200 break-all">{backup.name}</td>
                   <td className="px-2 py-1 text-slate-400">{formatDate(backup.createdAt)}</td>
                   <td className="px-2 py-1 text-right text-cyan-300">{backup.fileCount}</td>
-                  <td className="px-2 py-1 text-right text-slate-300">{formatSize(backup.sizeBytes)}</td>
+                  <td className="px-2 py-1 text-right text-slate-300">{formatBytes(backup.sizeBytes)}</td>
                   <td className="px-2 py-1 text-right">
                     {confirmPath === backup.path ? (
                       <span className="inline-flex items-center gap-1">

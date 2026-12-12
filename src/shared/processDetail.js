@@ -6,7 +6,7 @@
  * the column as accumulated seconds for that reason.
  */
 import { runPowerShellScript } from './systemClean.js';
-import { errorDetail } from './errorDetail.js';
+import { failureReply } from './errorDetail.js';
 import { psQuote } from './privileges.js';
 
 const isWindows = process.platform === 'win32';
@@ -57,50 +57,56 @@ export function parseProcessList(raw) {
   for (const row of rows) {
     if (!row || typeof row !== 'object') continue;
     const source = /** @type {Record<string, unknown>} */ (row);
-    const pid = Number(source.Id ?? source.id ?? source.ProcessId);
+    // Only the four fields the script selects: an unknown shape is skipped.
+    const pid = Number(source.Id);
     if (!Number.isInteger(pid) || pid <= 0) continue;
-    const name = String(source.ProcessName ?? source.name ?? '').trim();
+    const name = String(source.ProcessName ?? '').trim();
     if (!name) continue;
-    const cpu = Number(source.CPU ?? source.cpu);
-    const memory = Number(source.WorkingSet64 ?? source.workingSetBytes ?? source.memory);
+    // A null reading stays unknown: `Number(null)` would turn it into 0.
+    const cpu = typeof source.CPU === 'number' ? source.CPU : null;
+    const memory = typeof source.WorkingSet64 === 'number' ? source.WorkingSet64 : null;
     list.push({
       pid,
       name,
-      cpuSeconds: Number.isFinite(cpu) && cpu >= 0 ? Math.round(cpu * 10) / 10 : null,
-      workingSetBytes: Number.isFinite(memory) && memory > 0 ? memory : null
+      cpuSeconds: typeof cpu === 'number' && Number.isFinite(cpu) && cpu >= 0 ? Math.round(cpu * 10) / 10 : null,
+      workingSetBytes: typeof memory === 'number' && Number.isFinite(memory) && memory > 0 ? memory : null
     });
   }
 
   return list;
 }
 
+/** Rows the panel lists; one more is read to tell whether the list was cut. */
+const MAX_ROWS = 200;
+
 /**
- * Reads the first `limit` processes by accumulated CPU time.
+ * Reads the processes with the most accumulated CPU time, newest snapshot.
  *
- * @param {{ limit?: number }} [options]
  * @returns {Promise<{ success: true, processes: Array<{ pid: number, name: string, cpuSeconds: number | null, workingSetBytes: number | null }>, truncated: boolean } | { success: false, error?: string, errorKey?: string }>}
  */
-export async function readProcessDetails({ limit = 200 } = {}) {
+export async function readProcessDetails() {
   if (!isWindows) {
     return { success: false, errorKey: 'hostWindowsOnly' };
   }
 
-  const safeLimit = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 2000) : 200;
+  const safeLimit = MAX_ROWS;
+  // One extra row tells whether the list was cut, without guessing.
   const script = [
-    `$procs = Get-Process | Sort-Object CPU -Descending | Select-Object -First ${safeLimit} Id,ProcessName,CPU,WorkingSet64`,
+    `$procs = Get-Process | Sort-Object CPU -Descending | Select-Object -First ${safeLimit + 1} Id,ProcessName,CPU,WorkingSet64`,
     '$procs = @($procs)',
     '$procs | ConvertTo-Json -Compress'
   ].join('\r\n');
 
   try {
     const output = await runPowerShellScript(script);
-    const processes = parseProcessList(output);
-    return { success: true, processes, truncated: processes.length >= safeLimit };
+    const all = parseProcessList(output);
+    return {
+      success: true,
+      processes: all.slice(0, safeLimit),
+      truncated: all.length > safeLimit
+    };
   } catch (err) {
-    const detail = errorDetail(err);
-    return typeof detail === 'string'
-      ? { success: false, error: detail }
-      : { success: false, errorKey: detail.key };
+    return failureReply(err);
   }
 }
 
@@ -132,9 +138,6 @@ export async function startTask(command) {
     const pid = Number(output.trim());
     return Number.isInteger(pid) && pid > 0 ? { success: true, pid } : { success: true };
   } catch (err) {
-    const detail = errorDetail(err);
-    return typeof detail === 'string'
-      ? { success: false, error: detail }
-      : { success: false, errorKey: detail.key };
+    return failureReply(err);
   }
 }

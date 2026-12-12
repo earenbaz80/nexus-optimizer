@@ -37,6 +37,7 @@ export const AdvancedToolsPanel: React.FC = () => {
           <button
             key={entry.id}
             onClick={() => setTab(entry.id)}
+            aria-pressed={tab === entry.id}
             className={`px-2 py-1 text-[11px] font-bold border cursor-pointer ${
               tab === entry.id
                 ? 'bg-cyan-400 text-black border-white'

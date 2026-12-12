@@ -60,18 +60,18 @@ export const SoftwareUpdatesPanel: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id })
       });
-      const data = (await res.json()) as UpdatesReply & { id?: string; output?: string };
+      const data = (await res.json()) as UpdatesReply & { id?: string };
       if (data.success) {
         showToast(t('advSoftInstallDone').replace('{id}', data.id || id), true);
+        // Only a valid reply is worth a new list: a failed reload would erase it.
+        await scan();
       } else {
-        const reason = responseText(data, t, t('advSoftInstallFailed').replace('{id}', id));
-        showToast(reason);
+        showToast(responseText(data, t, t('advSoftInstallFailed').replace('{id}', id)));
       }
     } catch {
       showToast(t('advSoftInstallFailed').replace('{id}', id));
     } finally {
       setBusyId(null);
-      await scan();
     }
   };
 

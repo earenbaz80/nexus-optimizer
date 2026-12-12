@@ -39,3 +39,16 @@ export function errorDetail(err) {
   if (timedOut) return { key: 'hostCommandTimeout' };
   return text;
 }
+
+/**
+ * A failed reply for a handler: the reason as text, or the key that holds it.
+ * One shape for every module, so a panel reads `error`/`errorKey` the same way.
+ * @param {unknown} err
+ * @returns {{ success: false, error?: string, errorKey?: string, errorParams?: Record<string, string | number> }}
+ */
+export function failureReply(err) {
+  const detail = errorDetail(err);
+  return typeof detail === 'string'
+    ? { success: false, error: detail }
+    : { success: false, errorKey: detail.key, ...(detail.params ? { errorParams: detail.params } : {}) };
+}

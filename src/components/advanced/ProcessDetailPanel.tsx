@@ -3,19 +3,14 @@ import { useSystem } from '../../context/SystemContext';
 import { LiquidGlassCard } from '../common/LiquidGlassCard';
 import { CollapsibleSection } from '../common/CollapsibleSection';
 import { apiFetch } from '../../utils/realSystemEngine';
-import { responseText } from '../../shared/hostMessages';
+import { replyText, responseText } from '../../shared/hostMessages';
+import { formatBytes } from './format';
 
 interface HostProcessRow {
   pid: number;
   name: string;
   cpuSeconds: number | null;
   workingSetBytes: number | null;
-}
-
-/** Bytes to a readable megabyte figure; a missing read stays unknown. */
-function formatMemory(bytes: number | null): string {
-  if (bytes === null) return '—';
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function formatCpu(seconds: number | null): string {
@@ -62,7 +57,7 @@ export const ProcessDetailPanel: React.FC = () => {
         body: JSON.stringify({ command })
       });
       const data = await res.json();
-      showToast(responseText(data, t, t('advProcTaskOpened')), Boolean(data.success));
+      showToast(replyText(data, t, 'advProcTaskOpened', 'advProcTaskError'), Boolean(data.success));
       if (data.success) setCommand('');
     } catch {
       showToast(t('advProcTaskError'));
@@ -109,7 +104,7 @@ export const ProcessDetailPanel: React.FC = () => {
                     <td className="px-2 py-1 text-slate-400">{proc.pid}</td>
                     <td className="px-2 py-1 text-white truncate max-w-[16rem]">{proc.name}</td>
                     <td className="px-2 py-1 text-right text-cyan-300">{formatCpu(proc.cpuSeconds)}</td>
-                    <td className="px-2 py-1 text-right text-slate-300">{formatMemory(proc.workingSetBytes)}</td>
+                    <td className="px-2 py-1 text-right text-slate-300">{formatBytes(proc.workingSetBytes)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -126,6 +121,7 @@ export const ProcessDetailPanel: React.FC = () => {
                 value={command}
                 onChange={(event) => setCommand(event.target.value)}
                 placeholder={t('advProcTaskPlaceholder')}
+                aria-label={t('advProcTaskPlaceholder')}
                 maxLength={260}
                 className="flex-1 px-2 py-1.5 text-xs bg-[var(--panel-sunken)] border border-cyan-800 text-white placeholder:text-slate-500 focus:border-cyan-400 outline-none"
               />

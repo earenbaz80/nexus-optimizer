@@ -13,7 +13,6 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { permissionDetail } from './privileges.js';
-import { errorDetail } from './errorDetail.js';
 
 /** Words that say nothing about the program and would match everything. */
 const NOISE_WORDS = new Set([
@@ -201,27 +200,6 @@ function folderSize(folder, limits = {}) {
 }
 
 /**
- * @param {unknown} error
- * @returns {Promise<string>}
- */
-async function reasonOf(error) {
-  try {
-    const detail = await permissionDetail(error);
-    if (typeof detail === 'string' && detail) return detail;
-    const key = typeof detail === 'object' && detail && 'key' in detail ? detail.key : '';
-    if (key === 'hostPermissionDenied' || key === 'hostElevationDenied') {
-      return 'Windows denegó el permiso.';
-    }
-  } catch {
-    // Fall through to the plain detail.
-  }
-  const plain = errorDetail(error);
-  if (typeof plain === 'string' && plain) return plain;
-  const key = typeof plain === 'object' && plain && 'key' in plain ? plain.key : '';
-  return key ? `No se pudo leer el motivo (${key}).` : 'No se pudo leer el motivo.';
-}
-
-/**
  * Looks in the three roots for entries named like the program. It walks only
  * the first level of each root: a full-disk walk is slow and finds nothing the
  * person can review.
@@ -279,7 +257,7 @@ function backupFolder() {
  * Copies each path to the backup folder, then deletes it. Paths outside the
  * roots are refused and stay untouched.
  * @param {unknown} paths
- * @returns {Promise<{ success: boolean, deleted: string[], failed: Array<{ path: string, error: string }>, backupDir: string }>}
+ * @returns {Promise<{ success: boolean, deleted: string[], failed: Array<{ path: string, error?: string, errorKey?: string, errorParams?: Record<string, string | number> }>, backupDir: string }>}
  */
 export async function deleteLeftovers(paths) {
   const list = Array.isArray(paths) ? paths.filter((item) => typeof item === 'string') : [];
@@ -292,22 +270,22 @@ export async function deleteLeftovers(paths) {
 
   for (const target of list) {
     if (!isInsideLeftoverRoots(target)) {
-      failed.push({ path: target, error: 'La ruta está fuera de las carpetas permitidas.' });
+      failed.push({ path: target, errorKey: 'advLeftoversOutside' });
       continue;
     }
     if (isOwnAppFolder(target)) {
-      failed.push({ path: target, error: 'Es una carpeta de Nexus Optimizer: no se borra.' });
+      failed.push({ path: target, errorKey: 'advLeftoversOwnFolder' });
       continue;
     }
     const resolved = path.resolve(target);
     if (resolved.toLowerCase().includes(`${path.sep.toLowerCase()}leftovers-backup${path.sep.toLowerCase()}`)) {
-      failed.push({ path: target, error: 'La ruta es el propio respaldo.' });
+      failed.push({ path: target, errorKey: 'advLeftoversOwnBackup' });
       continue;
     }
 
     try {
       if (!fs.existsSync(resolved)) {
-        failed.push({ path: target, error: 'La ruta ya no existe.' });
+        failed.push({ path: target, errorKey: 'advLeftoversGone' });
         continue;
       }
       if (copied === 0) fs.mkdirSync(backupDir, { recursive: true });
@@ -317,7 +295,12 @@ export async function deleteLeftovers(paths) {
       fs.rmSync(resolved, { recursive: true, force: false });
       deleted.push(target);
     } catch (err) {
-      failed.push({ path: target, error: await reasonOf(err) });
+      const detail = await permissionDetail(err);
+      failed.push(
+        typeof detail === 'string'
+          ? { path: target, error: detail }
+          : { path: target, errorKey: detail.key, ...(detail.params ? { errorParams: detail.params } : {}) }
+      );
     }
   }
 
