@@ -33,6 +33,20 @@ function firstLine(text) {
 }
 
 /**
+ * What Windows printed inside `err.message`, after the `Command failed:` line.
+ * Node puts the output of a failed inline `-Command` run here, with an empty
+ * `stderr`, so the reason is only in this text.
+ * @param {unknown} message
+ * @returns {string}
+ */
+function reasonFromMessage(message) {
+  if (typeof message !== 'string') return '';
+  const lines = message.split(/\r?\n/);
+  if (lines.length > 0 && /^command failed\b/i.test(lines[0].trim())) lines.shift();
+  return firstLine(lines.join('\n'));
+}
+
+/**
  * Tells a run that never finished from one that failed and said why.
  *
  * `exec` marks a process it killed with `killed`/`signal` (a timeout sets
@@ -50,6 +64,7 @@ export function powerShellFailure(err) {
     value.killed === true ||
     value.signal === 'SIGTERM';
   // PowerShell writes its own errors to stderr; a native tool it starts may
-  // write to stdout instead.
-  return { timedOut, reason: firstLine(value.stderr) || firstLine(value.stdout) };
+  // write to stdout instead, and an inline run puts the text in the message.
+  const reason = firstLine(value.stderr) || firstLine(value.stdout) || reasonFromMessage(value.message);
+  return { timedOut, reason };
 }

@@ -1,3 +1,17 @@
+import { powerShellFailure } from './powerShellFailure.js';
+
+/**
+ * `exec` reports every failure of the PowerShell helper as
+ * `Command failed: powershell.exe ... -File "C:\...\nexus-ps-1.ps1"`: that
+ * sentence names our temporary script and hides what Windows printed, so it
+ * must not reach a sentence that carries the reason.
+ * @param {string} text
+ * @returns {boolean}
+ */
+function isPowerShellWrapper(text) {
+  return /command failed:.*powershell\.exe/i.test(text);
+}
+
 /**
  * Value for a translated sentence that carries the reason of a failure.
  *
@@ -13,5 +27,14 @@ export function errorDetail(err) {
   if (typeof value.messageKey === 'string' && value.messageKey) {
     return value.messageParams ? { key: value.messageKey, params: value.messageParams } : { key: value.messageKey };
   }
-  return typeof value.message === 'string' && value.message ? value.message : String(err);
+  const text = typeof value.message === 'string' && value.message ? value.message : String(err);
+  if (!isPowerShellWrapper(text)) return text;
+
+  const { timedOut, reason } = powerShellFailure(value);
+  // What Windows printed is the reason; the wrapper is not.
+  if (reason) return reason;
+  // A run that printed nothing and never finished: say that, not the path of
+  // our temp script.
+  if (timedOut) return { key: 'hostPowerShellTimeout' };
+  return text;
 }

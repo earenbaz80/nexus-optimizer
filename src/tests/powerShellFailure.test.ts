@@ -18,6 +18,20 @@ describe('powerShellFailure', () => {
     });
   });
 
+  it('lee el motivo que Node deja dentro del mensaje', () => {
+    const err = Object.assign(
+      new Error(
+        'Command failed: powershell.exe -NoProfile -Command "Get-Service -Name NexusNoExiste"\nGet-Service : Cannot find any service with service name \'NexusNoExiste\'.\r\nAt line:1 char:1\r\n'
+      ),
+      { code: 1, stderr: '' }
+    );
+
+    expect(powerShellFailure(err)).toEqual({
+      timedOut: false,
+      reason: "Get-Service : Cannot find any service with service name 'NexusNoExiste'.",
+    });
+  });
+
   it('no llama tiempo agotado a una salida distinta de cero', () => {
     const err = Object.assign(new Error('Command failed'), {
       code: 1,
