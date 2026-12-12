@@ -265,10 +265,13 @@ export async function exportDrivers() {
 /**
  * Installs every .inf in a backup folder. Only a folder this app created,
  * below its own backup directory, is accepted.
+ * `runner` replaces the elevated call: the tests use it to write the log
+ * without a Windows prompt.
  * @param {string} folder
+ * @param {{ runner?: (batch: { listFile: string, logFile: string, scriptFile: string, total: number }) => Promise<void> }} [options]
  * @returns {Promise<{ success: boolean, added: number, failed: number, failures?: Array<{ name: string, reason: string }>, canceled?: boolean, error?: string, errorKey?: string }>}
  */
-export async function restoreDrivers(folder) {
+export async function restoreDrivers(folder, { runner } = {}) {
   if (!isWindows) return { success: false, added: 0, failed: 0, errorKey: 'hostWindowsOnly' };
   if (typeof folder !== 'string' || !folder.trim()) {
     return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
@@ -323,13 +326,17 @@ export async function restoreDrivers(folder) {
     fs.writeFileSync(listFile, infFiles.join('\r\n'), 'utf8');
     fs.writeFileSync(scriptFile, restoreScript(listFile, logFile), 'utf8');
       activeRestore = { logFile, total: infFiles.length };
-    const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptFile];
-    // The whole batch runs inside one elevated process: Windows asks once. When
-    // the app already has the token, no prompt is needed at all.
-    if (await detectAdmin()) {
-      await runPrivileged('powershell.exe', args, { timeout: 900000, elevate: false });
+    if (runner) {
+      await runner({ listFile, logFile, scriptFile, total: infFiles.length });
     } else {
-      await runElevated('powershell.exe', args, { timeout: 900000 });
+      const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptFile];
+      // The whole batch runs inside one elevated process: Windows asks once.
+      // When the app already has the token, no prompt is needed at all.
+      if (await detectAdmin()) {
+        await runPrivileged('powershell.exe', args, { timeout: 900000, elevate: false });
+      } else {
+        await runElevated('powershell.exe', args, { timeout: 900000 });
+      }
     }
   } catch (err) {
     failure = err;

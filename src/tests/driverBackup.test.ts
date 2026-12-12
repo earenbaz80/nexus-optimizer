@@ -3,7 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { defaultBackupDir, listDriverBackups, readRestoreLog, restoreDrivers, restoreScript } from '../shared/driverBackup.js';
+import {
+  defaultBackupDir,
+  listDriverBackups,
+  readRestoreLog,
+  readRestoreProgress,
+  restoreDrivers,
+  restoreScript
+} from '../shared/driverBackup.js';
 
 const created: string[] = [];
 
@@ -130,6 +137,54 @@ describe('restore batch', () => {
       { code: 0, name: 'a.inf', reason: '' },
       { code: 5, name: 'b.inf', reason: '' }
     ]);
+  });
+});
+
+describe('restore progress', () => {
+  it.runIf(process.platform === 'win32')('counts what the batch wrote and turns off when it ends', async () => {
+    fs.mkdirSync(defaultBackupDir(), { recursive: true });
+    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-progress-'));
+    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
+    fs.writeFileSync(path.join(root, 'oem2.inf'), 'x');
+
+    let during: ReturnType<typeof readRestoreProgress> | null = null;
+    try {
+      const result = await restoreDrivers(root, {
+        // The runner writes one line per package, like the elevated batch does.
+        runner: async ({ logFile }) => {
+          fs.appendFileSync(logFile, '{"name":"oem1.inf","reason":"","code":0}\r\n');
+          during = readRestoreProgress();
+          fs.appendFileSync(logFile, '{"name":"oem2.inf","reason":"detalle","code":5}\r\n');
+        }
+      });
+
+      expect(during).toMatchObject({ running: true, total: 2, done: 1, added: 1, failed: 0 });
+      expect(result).toMatchObject({ added: 1, failed: 1 });
+      expect(result.failures).toEqual([{ name: 'oem2.inf', reason: 'detalle' }]);
+      expect(readRestoreProgress()).toEqual({ running: false, total: 0, done: 0, added: 0, failed: 0 });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.runIf(process.platform === 'win32')('turns off when the administrator prompt is dismissed', async () => {
+    fs.mkdirSync(defaultBackupDir(), { recursive: true });
+    const root = fs.mkdtempSync(path.join(defaultBackupDir(), 'nexus-test-cancel-'));
+    fs.writeFileSync(path.join(root, 'oem1.inf'), 'x');
+
+    const canceled = Object.assign(new Error('hostElevationCanceled'), { code: 'hostElevationCanceled' });
+    try {
+      const result = await restoreDrivers(root, {
+        runner: async () => {
+          throw canceled;
+        }
+      });
+
+      expect(result).toMatchObject({ success: false, added: 0, failed: 0, canceled: true });
+      expect(readRestoreProgress().running).toBe(false);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
