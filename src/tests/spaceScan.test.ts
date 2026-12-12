@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  duplicateGroups,
   groupByHash,
   isValidRootPath,
   parseEmptyFolderLines,
-  parseHashRows,
   parseLargeFileRows,
   shredFile
 } from '../shared/spaceScan.js';
@@ -24,22 +24,54 @@ describe('buscadores de espacio', () => {
     ]);
   });
 
-  it('lee las filas de hash y junta las de igual tamaño y hash', () => {
-    const rows = parseHashRows(
-      [
-        `300\t${HASH_A}\tC:\\uno.bin`,
-        `300\t${HASH_A}\tC:\\dos.bin`,
-        `300\t${HASH_B}\tC:\\otro.bin`,
-        `300\tno-es-hash\tC:\\malo.bin`,
-        `\t\t`
-      ].join('\n')
-    );
+  it('junta solo los archivos de igual tamaño y mismo hash', () => {
+    const groups = groupByHash([
+      { sizeBytes: 300, hash: HASH_A, path: 'C:\\uno.bin' },
+      { sizeBytes: 300, hash: HASH_A, path: 'C:\\dos.bin' },
+      { sizeBytes: 300, hash: HASH_B, path: 'C:\\otro.bin' }
+    ]);
 
-    expect(rows).toHaveLength(3);
-    const groups = groupByHash(rows);
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({ sizeBytes: 300, hash: HASH_A });
     expect(groups[0].files).toEqual(['C:\\uno.bin', 'C:\\dos.bin']);
+  });
+
+  it('encuentra los repetidos sin confundir archivos que solo comparten cabeza y cola', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexus-dupes-'));
+    const window = 64 * 1024;
+    const middle = 300 * 1024 - window * 2;
+    const build = (fill: number) =>
+      Buffer.concat([
+        Buffer.alloc(window, 0x41),
+        Buffer.alloc(middle, fill),
+        Buffer.alloc(window, 0x42)
+      ]);
+    const write = (name: string, data: Buffer) => {
+      writeFileSync(join(dir, name), data);
+      return { path: join(dir, name), sizeBytes: data.length };
+    };
+
+    try {
+      const sameA = build(0x43);
+      const rows = [
+        write('a.bin', sameA),
+        write('b.bin', sameA),
+        write('c.bin', build(0x44)),
+        write('d.bin', build(0x45)),
+        write('e.txt', Buffer.alloc(2048, 7)),
+        write('f.txt', Buffer.alloc(2048, 7))
+      ];
+
+      const groups = await duplicateGroups(rows);
+
+      expect(groups).toHaveLength(2);
+      const big = groups.find((group) => group.sizeBytes === sameA.length);
+      expect(big?.files.map((file) => file.slice(-5)).sort()).toEqual(['a.bin', 'b.bin']);
+      const small = groups.find((group) => group.sizeBytes === 2048);
+      expect(small?.files.map((file) => file.slice(-5)).sort()).toEqual(['e.txt', 'f.txt']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('limpia las rutas de carpetas vacías', () => {

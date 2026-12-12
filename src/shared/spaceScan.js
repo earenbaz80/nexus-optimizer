@@ -13,6 +13,7 @@
 import fs from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
+import { pipeline } from 'stream/promises';
 import { promisify } from 'util';
 import crypto from 'crypto';
 import { runPowerShellScript } from './systemClean.js';
@@ -99,26 +100,6 @@ export function groupByHash(entries) {
 
 /**
  * @param {unknown} text
- * @returns {Array<{ path: string, sizeBytes: number, hash: string }>}
- */
-export function parseHashRows(text) {
-  if (typeof text !== 'string') return [];
-  const rows = [];
-  for (const line of text.split(/\r?\n/)) {
-    const parts = line.trim().split('\t');
-    if (parts.length < 3) continue;
-    const sizeBytes = Number(parts[0]);
-    if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) continue;
-    if (!/^[0-9a-f]{64}$/i.test(parts[1])) continue;
-    const path = parts.slice(2).join('\t').trim();
-    if (!path) continue;
-    rows.push({ sizeBytes, hash: parts[1], path });
-  }
-  return rows;
-}
-
-/**
- * @param {unknown} text
  * @returns {string[]}
  */
 export function parseEmptyFolderLines(text) {
@@ -153,18 +134,140 @@ async function windowsEmptyFolders(root, limit) {
   return runPowerShellScript(script);
 }
 
-/** @param {string} root @param {number} minBytes */
-async function windowsHashRows(root, minBytes) {
+/** Bytes read from the start and from the end of a file in the quick pass. */
+const PARTIAL_WINDOW = 64 * 1024;
+
+/** Files hashed at the same time: more would only make the disk jump around. */
+const HASH_PARALLEL = 4;
+
+/** @param {Buffer[]} chunks */
+function sha256(chunks) {
+  const hash = crypto.createHash('sha256');
+  for (const chunk of chunks) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+/**
+ * Head and tail of a file, hashed together. Two files with the same size and a
+ * different head or tail stop here; only the rest reach the full hash. A file
+ * no bigger than both windows is read whole, so its fingerprint is final.
+ *
+ * @param {string} file
+ * @param {number} size
+ * @returns {Promise<{ hash: string, complete: boolean }>}
+ */
+async function partialFingerprint(file, size) {
+  const handle = await fs.promises.open(file, 'r');
+  try {
+    if (size <= PARTIAL_WINDOW * 2) {
+      const whole = Buffer.alloc(size);
+      await handle.read(whole, 0, size, 0);
+      return { hash: sha256([whole]), complete: true };
+    }
+    const head = Buffer.alloc(PARTIAL_WINDOW);
+    const tail = Buffer.alloc(PARTIAL_WINDOW);
+    await handle.read(head, 0, PARTIAL_WINDOW, 0);
+    await handle.read(tail, 0, PARTIAL_WINDOW, size - PARTIAL_WINDOW);
+    return { hash: sha256([head, tail]), complete: false };
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * @param {string} file
+ * @returns {Promise<string>}
+ */
+async function fullFingerprint(file) {
+  const hash = crypto.createHash('sha256');
+  await pipeline(fs.createReadStream(file), hash);
+  return hash.digest('hex');
+}
+
+/**
+ * Runs `worker` over the items with at most `limit` in flight.
+ * @template T, R
+ * @param {T[]} items
+ * @param {number} limit
+ * @param {(item: T) => Promise<R>} worker
+ * @returns {Promise<R[]>}
+ */
+async function mapLimit(items, limit, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await worker(items[index]);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
+/**
+ * Files that share a size, then a quick fingerprint, then a full SHA-256.
+ * Only a file whose head and tail match another one is read to the end.
+ *
+ * @param {Array<{ path: string, sizeBytes: number }>} rows
+ * @returns {Promise<Array<{ sizeBytes: number, hash: string, files: string[] }>>}
+ */
+export async function duplicateGroups(rows) {
+  const bySize = new Map();
+  for (const row of rows) {
+    if (!Number.isFinite(row.sizeBytes) || row.sizeBytes <= 0) continue;
+    const list = bySize.get(row.sizeBytes) || [];
+    list.push(row);
+    bySize.set(row.sizeBytes, list);
+  }
+
+  const sameSize = [...bySize.values()].filter((list) => list.length > 1).flat();
+  const printed = await mapLimit(sameSize, HASH_PARALLEL, async (row) => {
+    try {
+      return { ...row, print: await partialFingerprint(row.path, row.sizeBytes) };
+    } catch {
+      // A file that vanished or is locked is not offered; same as before.
+      return null;
+    }
+  });
+
+  const byPrint = new Map();
+  for (const row of printed) {
+    if (!row) continue;
+    const key = `${row.sizeBytes}:${row.print.hash}`;
+    const list = byPrint.get(key) || [];
+    list.push(row);
+    byPrint.set(key, list);
+  }
+
+  const candidates = [...byPrint.values()].filter((list) => list.length > 1).flat();
+  const hashed = await mapLimit(candidates, HASH_PARALLEL, async (row) => {
+    try {
+      return {
+        path: row.path,
+        sizeBytes: row.sizeBytes,
+        hash: row.print.complete ? row.print.hash : await fullFingerprint(row.path)
+      };
+    } catch {
+      return null;
+    }
+  });
+
+  return groupByHash(hashed.filter((row) => row !== null));
+}
+
+/**
+ * Lists size and path of every file at or above `minBytes`. The hashing runs in
+ * Node, so only the candidates touch the disk again.
+ * @param {string} root @param {number} minBytes
+ */
+async function windowsFileRows(root, minBytes) {
   const script = [
     `$ErrorActionPreference = 'Stop'`,
     `Get-ChildItem -LiteralPath ${psQuote(path.resolve(root))} -Recurse -File -Force -ErrorAction SilentlyContinue |`,
     `  Where-Object { $_.Length -ge ${minBytes} } |`,
-    `  Group-Object Length | Where-Object { $_.Count -gt 1 } |`,
-    `  ForEach-Object { $_.Group } |`,
-    `  ForEach-Object {`,
-    `    $hash = Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 -ErrorAction SilentlyContinue`,
-    `    if ($hash) { '{0}{1}{2}{3}{4}' -f $_.Length, [char]9, $hash.Hash, [char]9, $_.FullName }`,
-    `  }`
+    `  ForEach-Object { '{0}{1}{2}' -f $_.Length, [char]9, $_.FullName }`
   ].join('\n');
   return runPowerShellScript(script);
 }
@@ -225,8 +328,8 @@ export async function scanDuplicates({ root, minKb = LIMITS.minKb.fallback, limi
   const size = clampInt(minKb, LIMITS.minKb);
   const max = clampInt(limit, LIMITS.limit);
   try {
-    const text = await windowsHashRows(root, size * 1024);
-    const groups = groupByHash(parseHashRows(text));
+    const text = await windowsFileRows(root, size * 1024);
+    const groups = await duplicateGroups(parseLargeFileRows(text));
     return {
       success: true,
       root: path.resolve(root),
