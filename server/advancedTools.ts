@@ -187,7 +187,7 @@ export function registerAdvancedRoutes(app: Express): void {
 
   app.post('/api/system/drivers/backup/delete', async (req, res) => {
     const folder = text(req.body?.folder);
-    if (!folder) return res.json({ success: false, errorKey: 'advInvalidBackupFolder' });
+    if (!folder) return res.json({ success: false, errorKey: 'advDrvBackupErrFolder' });
     try {
       res.json(await deleteDriverBackup(folder));
     } catch (err) {
@@ -197,7 +197,7 @@ export function registerAdvancedRoutes(app: Express): void {
 
   app.get('/api/system/drivers/backup/files', async (req, res) => {
     const folder = text(req.query?.folder);
-    if (!folder) return res.json({ success: false, errorKey: 'advInvalidBackupFolder' });
+    if (!folder) return res.json({ success: false, errorKey: 'advDrvBackupErrFolder' });
     try {
       res.json(await listDriverBackupFiles(folder));
     } catch (err) {
@@ -207,7 +207,7 @@ export function registerAdvancedRoutes(app: Express): void {
 
   app.post('/api/system/drivers/backup/restore', async (req, res) => {
     const folder = text(req.body?.folder);
-    if (!folder) return res.json({ success: false, errorKey: 'advInvalidBackupFolder' });
+    if (!folder) return res.json({ success: false, errorKey: 'advDrvBackupErrFolder' });
     const files = Array.isArray(req.body?.files)
       ? req.body.files.filter((item: unknown): item is string => typeof item === 'string').slice(0, 5000)
       : [];

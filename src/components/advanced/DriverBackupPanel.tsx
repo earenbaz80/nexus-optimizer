@@ -27,11 +27,11 @@ interface DriverBackup {
   createdAt: string | null;
 }
 
-function formatDate(value: string | null): string {
+function formatDate(value: string | null, locale: string): string {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString();
+  return date.toLocaleString(locale);
 }
 
 const PICK_STORAGE_KEY = 'nexus_driver_pick';
@@ -65,7 +65,7 @@ function savePickedMarks(marks: Record<string, string[]>): void {
 }
 
 export const DriverBackupPanel: React.FC = () => {
-  const { showToast, t } = useSystem();
+  const { showToast, t, language } = useSystem();
   const [backups, setBackups] = useState<DriverBackup[]>([]);
   const [dir, setDir] = useState('');
   const [loading, setLoading] = useState(false);
@@ -139,29 +139,30 @@ export const DriverBackupPanel: React.FC = () => {
   // While the batch runs, ask how many packages are done. 144 take minutes,
   // and a silent screen looks like a stuck app. The read also runs on mount:
   // after a reload the batch is still installing, and the panel must show it.
-  useEffect(() => {
-    let stopped = false;
-    const read = async () => {
-      try {
-        const res = await apiFetch('/api/system/drivers/backup/restore/progress');
-        const data = await res.json();
-        if (stopped) return;
-        if (data?.running) {
-          setProgress({ total: Number(data.total) || 0, done: Number(data.done) || 0 });
-        } else if (!restoring) {
-          setProgress(null);
-        }
-      } catch {
-        // A missed poll does not stop the restore.
+  // The timer exists only while a batch runs: an idle panel asks nothing.
+  const readProgress = useCallback(async () => {
+    try {
+      const res = await apiFetch('/api/system/drivers/backup/restore/progress');
+      const data = await res.json();
+      if (data?.running) {
+        setProgress({ total: Number(data.total) || 0, done: Number(data.done) || 0 });
+      } else if (!restoring) {
+        setProgress(null);
       }
-    };
-    void read();
-    const timer = window.setInterval(() => void read(), 1000);
-    return () => {
-      stopped = true;
-      window.clearInterval(timer);
-    };
+    } catch {
+      // A missed poll does not stop the restore.
+    }
   }, [restoring]);
+
+  useEffect(() => {
+    void readProgress();
+  }, [readProgress]);
+
+  useEffect(() => {
+    if (!restoring) return;
+    const timer = window.setInterval(() => void readProgress(), 1000);
+    return () => window.clearInterval(timer);
+  }, [restoring, readProgress]);
 
   const removeLeftoverBackup = async (folder: string) => {
     setDeletingLeftovers(folder);
@@ -291,7 +292,7 @@ export const DriverBackupPanel: React.FC = () => {
     const lines = [
       t('advDrvFailuresTitle'),
       hostText({ key: 'advDrvRestoreCounts', params: { added: lastRestore.added, failed: lastRestore.failed } }, t),
-      `${t('advDrvFailuresDate')} ${new Date().toLocaleString()}`,
+      `${t('advDrvFailuresDate')} ${new Date().toLocaleString(language)}`,
       ''
     ];
     lastRestore.failures.forEach((item, index) => {
@@ -489,7 +490,7 @@ export const DriverBackupPanel: React.FC = () => {
               {backups.map((backup) => (
                 <tr key={backup.path} className="border-b border-cyan-900/60">
                   <td className="px-2 py-1 text-slate-200 break-all">{backup.name}</td>
-                  <td className="px-2 py-1 text-slate-400">{formatDate(backup.createdAt)}</td>
+                  <td className="px-2 py-1 text-slate-400">{formatDate(backup.createdAt, language)}</td>
                   <td className="px-2 py-1 text-right text-cyan-300">{backup.fileCount}</td>
                   <td className="px-2 py-1 text-right text-slate-300">{formatBytes(backup.sizeBytes)}</td>
                   <td className="px-2 py-1 text-right">
@@ -769,7 +770,7 @@ export const DriverBackupPanel: React.FC = () => {
                 <div key={backup.path} className="border border-cyan-700/60 bg-black/30 p-2 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                     <span className="text-slate-200 break-all">{backup.name}</span>
-                    <span className="text-slate-400">{formatDate(backup.createdAt)}</span>
+                    <span className="text-slate-400">{formatDate(backup.createdAt, language)}</span>
                     <span className="text-cyan-300">
                       {t('advDrvLbItems')}: {backup.items.length}
                     </span>

@@ -409,7 +409,17 @@ describe('listDriverBackupFiles', () => {
     const result = await listDriverBackupFiles(folder, tempDir('files-root'));
 
     expect(result.success).toBe(false);
-    expect(result.errorKey).toBe('advInvalidBackupFolder');
+    expect(result.errorKey).toBe('advDrvBackupErrPath');
+  });
+
+  it('says when the backup has no .inf file', async () => {
+    const { root, folder } = backupFolder('files-no-inf');
+    fs.writeFileSync(path.join(folder, 'nota.txt'), 'x');
+
+    const result = await listDriverBackupFiles(folder, root);
+
+    expect(result.success).toBe(false);
+    expect(result.errorKey).toBe('advDrvBackupErrNoInf');
   });
 });
 
@@ -437,7 +447,7 @@ describe('deleteDriverBackup', () => {
     const result = await deleteDriverBackup(outside, path.join(tempDir('delete-root'), 'backups'));
 
     expect(result.success).toBe(false);
-    expect(result.errorKey).toBe('advInvalidBackupFolder');
+    expect(result.errorKey).toBe('advDrvBackupErrPath');
     expect(fs.existsSync(path.join(outside, 'oem9.inf'))).toBe(true);
   });
 });
@@ -452,7 +462,7 @@ describe('restoreDrivers', () => {
     expect(result.success).toBe(false);
     expect(result.added).toBe(0);
     expect(result.failed).toBe(0);
-    expect(result.errorKey).toBe('advInvalidBackupFolder');
+    expect(result.errorKey).toBe('advDrvBackupErrPath');
     expect(fs.existsSync(path.join(folder, 'oem9.inf'))).toBe(true);
   });
 
@@ -501,6 +511,20 @@ describe('restoreDrivers', () => {
     const result = await restoreDrivers('');
     expect(result.success).toBe(false);
     expect(result.failed).toBe(0);
-    expect(result.errorKey).toBe('advInvalidBackupFolder');
+    expect(result.errorKey).toBe('advDrvBackupErrFolder');
+  });
+
+  it.runIf(process.platform === 'win32')('says when the backup has no .inf file', async () => {
+    const { root, folder } = backupFolder('restore-no-inf');
+    fs.writeFileSync(path.join(folder, 'nota.txt'), 'x');
+
+    try {
+      const result = await restoreDrivers(folder, { backupDir: root });
+
+      expect(result.success).toBe(false);
+      expect(result.errorKey).toBe('advDrvBackupErrNoInf');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

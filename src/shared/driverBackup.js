@@ -298,12 +298,12 @@ export async function exportDrivers() {
  */
 export async function listDriverBackupFiles(folder, backupDir = defaultBackupDir()) {
   if (typeof folder !== 'string' || !folder.trim()) {
-    return { success: false, errorKey: 'advInvalidBackupFolder' };
+    return { success: false, errorKey: 'advDrvBackupErrFolder' };
   }
   const root = path.resolve(folder.trim());
   const inside = path.relative(path.resolve(backupDir), root);
   if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
-    return { success: false, errorKey: 'advInvalidBackupFolder' };
+    return { success: false, errorKey: 'advDrvBackupErrPath' };
   }
 
   /** @type {Array<{ name: string, relative: string }>} */
@@ -328,7 +328,7 @@ export async function listDriverBackupFiles(folder, backupDir = defaultBackupDir
   };
   walk(root, 0);
 
-  if (files.length === 0) return { success: false, errorKey: 'advInvalidBackupFolder' };
+  if (files.length === 0) return { success: false, errorKey: 'advDrvBackupErrNoInf' };
   files.sort((a, b) => a.relative.localeCompare(b.relative));
   return { success: true, files };
 }
@@ -344,13 +344,13 @@ export async function listDriverBackupFiles(folder, backupDir = defaultBackupDir
  */
 export async function deleteDriverBackup(folder, backupDir = defaultBackupDir()) {
   if (typeof folder !== 'string' || !folder.trim()) {
-    return { success: false, errorKey: 'advInvalidBackupFolder' };
+    return { success: false, errorKey: 'advDrvBackupErrFolder' };
   }
 
   const root = path.resolve(folder.trim());
   const inside = path.relative(path.resolve(backupDir), root);
   if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
-    return { success: false, errorKey: 'advInvalidBackupFolder' };
+    return { success: false, errorKey: 'advDrvBackupErrPath' };
   }
   if (activeRestore) {
     // A delete during a restore would pull the files from under it.
@@ -359,9 +359,9 @@ export async function deleteDriverBackup(folder, backupDir = defaultBackupDir())
 
   try {
     const stat = fs.statSync(root);
-    if (!stat.isDirectory()) return { success: false, errorKey: 'advInvalidBackupFolder' };
+    if (!stat.isDirectory()) return { success: false, errorKey: 'advDrvBackupErrPath' };
   } catch {
-    return { success: false, errorKey: 'advInvalidBackupFolder' };
+    return { success: false, errorKey: 'advDrvBackupErrFolder' };
   }
 
   try {
@@ -392,23 +392,23 @@ export async function restoreDrivers(folder, { runner, backupDir = defaultBackup
     return { success: false, added: 0, failed: 0, errorKey: 'advDrvRestoreBusy' };
   }
   if (typeof folder !== 'string' || !folder.trim()) {
-    return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
+    return { success: false, added: 0, failed: 0, errorKey: 'advDrvBackupErrFolder' };
   }
 
   const root = path.resolve(folder.trim());
   const inside = path.relative(path.resolve(backupDir), root);
   if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
-    return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
+    return { success: false, added: 0, failed: 0, errorKey: 'advDrvBackupErrPath' };
   }
 
   let stat;
   try {
     stat = fs.statSync(root);
   } catch {
-    return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
+    return { success: false, added: 0, failed: 0, errorKey: 'advDrvBackupErrFolder' };
   }
   if (!stat.isDirectory()) {
-    return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
+    return { success: false, added: 0, failed: 0, errorKey: 'advDrvBackupErrPath' };
   }
 
   /** @type {string[]} */
@@ -431,7 +431,7 @@ export async function restoreDrivers(folder, { runner, backupDir = defaultBackup
   walk(root, 0);
 
   if (infFiles.length === 0) {
-    return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
+    return { success: false, added: 0, failed: 0, errorKey: 'advDrvBackupErrNoInf' };
   }
 
   // A selection installs only what the person marked. Names outside the
