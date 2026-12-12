@@ -123,7 +123,9 @@ export function restoreScript(listFile, logFile, stopFile) {
     '  $code = $LASTEXITCODE',
     '  if ($null -eq $code) { $code = 1 }',
     '  $reason = ($text -replace "\\s+", " ").Trim()',
-    '  if ($reason.Length -gt 2000) { $reason = $reason.Substring(0, 2000) }',
+    // pnputil lists every device in its text: the limit only stops a runaway
+    // line, it does not cut a normal failure.
+    '  if ($reason.Length -gt 8000) { $reason = $reason.Substring(0, 8000) }',
     '  $name = [System.IO.Path]::GetFileName([string]$inf)',
     '  $line = [pscustomobject]@{ code = [int]$code; name = $name; reason = $reason } | ConvertTo-Json -Compress',
     '  [System.IO.File]::AppendAllText($log, $line + "`r`n", $utf8)',
@@ -153,8 +155,11 @@ export function readRestoreLog(logFile) {
       const row = JSON.parse(line);
       const reason = typeof row.reason === 'string' ? row.reason : '';
       // pnputil returns a non-zero code for a package that is already installed
-      // and still says it was added: that package is installed, not failed.
-      const code = /added successfully|is up-to-date/i.test(reason) ? 0 : Number(row?.code);
+      // and still says it was added. The text is its real result: only a line
+      // that says the add failed makes the package a failure.
+      const addFailed = /failed to add driver package/i.test(reason);
+      const addSucceeded = /added successfully|is up-to-date|already exists in the system/i.test(reason);
+      const code = !addFailed && addSucceeded ? 0 : Number(row?.code);
       if (Number.isFinite(code)) {
         rows.push({
           code,

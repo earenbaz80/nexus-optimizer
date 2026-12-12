@@ -99,6 +99,16 @@ describe('listDriverBackups', () => {
   });
 });
 
+describe('restoreScript', () => {
+  it('deja lugar para el texto completo de Windows', () => {
+    const script = restoreScript('C:/Temp/list.txt', 'C:/Temp/log.jsonl', 'C:/Temp/stop.txt');
+
+    expect(script).toContain('Substring(0, 8000)');
+    expect(script).not.toContain('Substring(0, 300)');
+    expect(script).toContain('stop.txt');
+  });
+});
+
 describe('restore batch', () => {
   it.runIf(process.platform === 'win32')('writes one result line per package of the list', () => {
     const dir = tempDir('batch');
@@ -167,6 +177,44 @@ describe('readRestoreLog', () => {
 
     expect(rows.map((row) => row.code)).toEqual([0, 0, 5]);
     expect(rows[2].reason).toContain('Access is denied');
+  });
+
+  it('guarda un motivo largo sin cortarlo en 300 caracteres', () => {
+    const dir = tempDir('long-reason');
+    const logFile = path.join(dir, 'log.jsonl');
+    const reason = `Failed to add driver package: ${'detalle '.repeat(200)}fin`;
+    fs.writeFileSync(logFile, JSON.stringify({ code: 5, name: 'oem7.inf', reason }));
+
+    const rows = readRestoreLog(logFile);
+
+    expect(rows[0].reason.length).toBeGreaterThan(1500);
+    expect(rows[0].reason.endsWith('fin')).toBe(true);
+  });
+
+  it('toma como instalado el aviso «Already exists in the system» aunque no diga más', () => {
+    const dir = tempDir('already-exists-short');
+    const logFile = path.join(dir, 'log.jsonl');
+    fs.writeFileSync(
+      logFile,
+      [
+        JSON.stringify({
+          code: 1,
+          name: 'oem5.inf',
+          reason: 'Adding driver package: oem5.inf. Already exists in the system.'
+        }),
+        JSON.stringify({
+          code: 5,
+          name: 'oem6.inf',
+          reason: 'Already exists in the system. Failed to add driver package: oem6.inf'
+        })
+      ].join('\r\n')
+    );
+
+    const rows = readRestoreLog(logFile);
+
+    expect(rows[0].code).toBe(0);
+    // Una línea que dice que el agregado falló sigue siendo un fallo.
+    expect(rows[1].code).toBe(5);
   });
 });
 
