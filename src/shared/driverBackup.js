@@ -33,11 +33,14 @@ export function defaultBackupDir() {
 }
 
 /**
- * Counts the .inf files under a folder without following errors.
+ * Counts the packages and the space of a backup folder. `fileCount` counts the
+ * .inf files, which are the packages a restore installs; `sizeBytes` counts
+ * every file, because the .sys and .dll files beside them are what takes the
+ * room.
  * @param {string} dir
  * @returns {{ fileCount: number, sizeBytes: number }}
  */
-function readInfTotals(dir) {
+function readBackupTotals(dir) {
   let fileCount = 0;
   let sizeBytes = 0;
   /** @type {fs.Dirent[]} */
@@ -50,13 +53,12 @@ function readInfTotals(dir) {
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      const inner = readInfTotals(full);
+      const inner = readBackupTotals(full);
       fileCount += inner.fileCount;
       sizeBytes += inner.sizeBytes;
       continue;
     }
-    if (!/\.inf$/i.test(entry.name)) continue;
-    fileCount += 1;
+    if (/\.inf$/i.test(entry.name)) fileCount += 1;
     try {
       sizeBytes += fs.statSync(full).size;
     } catch {
@@ -85,7 +87,7 @@ export async function listDriverBackups(dir = defaultBackupDir()) {
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const full = path.join(dir, entry.name);
-    const totals = readInfTotals(full);
+    const totals = readBackupTotals(full);
     if (totals.fileCount === 0) continue;
     let createdAt = null;
     try {
@@ -118,7 +120,7 @@ export async function exportDrivers() {
 
   try {
     await runPrivileged('pnputil.exe', ['/export-driver', '*', target], { timeout: 300000 });
-    const totals = readInfTotals(target);
+    const totals = readBackupTotals(target);
     if (totals.fileCount === 0) {
       // A folder with no package would restore nothing: drop it and say so.
       fs.rmSync(target, { recursive: true, force: true });

@@ -38,12 +38,14 @@ describe('listDriverBackups', () => {
     expect(result.backups).toEqual([]);
   });
 
-  it('counts the .inf files of each backup', async () => {
+  it('counts the .inf files and the size of every file of each backup', async () => {
     const root = tempDir('backups');
     const first = path.join(root, '2026-01-01');
     fs.mkdirSync(path.join(first, 'nested'), { recursive: true });
     fs.writeFileSync(path.join(first, 'oem1.inf'), 'x'.repeat(10));
     fs.writeFileSync(path.join(first, 'nested', 'oem2.inf'), 'y'.repeat(20));
+    fs.writeFileSync(path.join(first, 'oem1.sys'), 'z'.repeat(500));
+    fs.writeFileSync(path.join(first, 'nested', 'thing.dll'), 'w'.repeat(1000));
     fs.writeFileSync(path.join(first, 'readme.txt'), 'not a package');
     fs.mkdirSync(path.join(root, 'empty-backup'));
 
@@ -51,7 +53,17 @@ describe('listDriverBackups', () => {
     expect(result.success).toBe(true);
     expect(result.backups).toHaveLength(1);
     expect(result.backups[0].fileCount).toBe(2);
-    expect(result.backups[0].sizeBytes).toBe(30);
+    expect(result.backups[0].sizeBytes).toBe(10 + 20 + 500 + 1000 + 13);
+  });
+
+  it('skips a folder that holds files but no .inf package', async () => {
+    const root = tempDir('no-inf');
+    const folder = path.join(root, '2026-01-02');
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'notes.txt'), 'nothing to restore');
+
+    const result = await listDriverBackups(root);
+    expect(result.backups).toEqual([]);
   });
 });
 
