@@ -1,15 +1,16 @@
-import { powerShellFailure } from './powerShellFailure.js';
+import { commandFailure } from './commandFailure.js';
 
 /**
- * `exec` reports every failure of the PowerShell helper as
- * `Command failed: powershell.exe ... -File "C:\...\nexus-ps-1.ps1"`: that
- * sentence names our temporary script and hides what Windows printed, so it
- * must not reach a sentence that carries the reason.
+ * `exec` reports every failure of a child as
+ * `Command failed: powershell.exe ... -File "C:\...\nexus-ps-1.ps1"`, or with
+ * the path of pnputil, reg.exe, netsh or taskkill: that sentence names our
+ * command line and hides what the tool printed, so it must not reach a sentence
+ * that carries the reason.
  * @param {string} text
  * @returns {boolean}
  */
-function isPowerShellWrapper(text) {
-  return /command failed:.*powershell\.exe/i.test(text);
+function isCommandWrapper(text) {
+  return /^command failed:/i.test(text.trim());
 }
 
 /**
@@ -28,13 +29,13 @@ export function errorDetail(err) {
     return value.messageParams ? { key: value.messageKey, params: value.messageParams } : { key: value.messageKey };
   }
   const text = typeof value.message === 'string' && value.message ? value.message : String(err);
-  if (!isPowerShellWrapper(text)) return text;
+  if (!isCommandWrapper(text)) return text;
 
-  const { timedOut, reason } = powerShellFailure(value);
-  // What Windows printed is the reason; the wrapper is not.
+  const { timedOut, reason } = commandFailure(value);
+  // What the tool printed is the reason; the wrapper is not.
   if (reason) return reason;
-  // A run that printed nothing and never finished: say that, not the path of
-  // our temp script.
-  if (timedOut) return { key: 'hostPowerShellTimeout' };
+  // A run that printed nothing and never finished: say that, not our command
+  // line.
+  if (timedOut) return { key: 'hostCommandTimeout' };
   return text;
 }

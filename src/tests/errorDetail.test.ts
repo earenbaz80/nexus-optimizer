@@ -22,10 +22,21 @@ describe('errorDetail', () => {
     expect(errorDetail(err)).toBe('Set-Service : No se encuentra el servicio «NexusTest».');
   });
 
+  it('limpia el comando de una herramienta nativa', () => {
+    const err = Object.assign(
+      new Error('Command failed: reg.exe delete HKLM\\X /v Y /f\nERROR: The system was unable to find the specified registry key or value.\r\n'),
+      { code: 1, stderr: '' }
+    );
+
+    expect(errorDetail(err)).toBe(
+      'ERROR: The system was unable to find the specified registry key or value.'
+    );
+  });
+
   it('manda una clave cuando no hay motivo y el comando no terminó', () => {
     const err = Object.assign(new Error(wrapper), { killed: true, signal: 'SIGTERM' });
 
-    expect(errorDetail(err)).toEqual({ key: 'hostPowerShellTimeout' });
+    expect(errorDetail(err)).toEqual({ key: 'hostCommandTimeout' });
   });
 
   it('deja el texto de un error que no viene de PowerShell', () => {

@@ -5,7 +5,7 @@
 import { exec, execFile } from 'child_process';
 import { isPermissionError, permissionDetail, runPrivileged } from './privileges.js';
 import { runPowerShellSlot } from './powerShellGate.js';
-import { POWERSHELL_TIMEOUT_MS, powerShellFailure } from './powerShellFailure.js';
+import { POWERSHELL_TIMEOUT_MS, commandFailure } from './commandFailure.js';
 import { classifyDriverSignature } from './driverSignature.js';
 import { promisify } from 'util';
 import os from 'os';
@@ -16,6 +16,17 @@ const execFileAsync = promisify(execFile);
 const platform = os.platform();
 const isWindows = platform === 'win32';
 const isLinux = platform === 'linux';
+// English fallback for a reply, for a host that cannot resolve the key. It
+// carries the tool's words, not the command line Node prints, so the reason
+// is there too.
+function failureReason(err) {
+    // Windows prints a denial in the language of the machine, so the English
+    // fallback says what happened without repeating that text.
+    if (isPermissionError(err))
+        return 'permission denied by Windows';
+    const { reason } = commandFailure(err);
+    return reason || (err && err.message) || String(err);
+}
 // Helper to execute PowerShell with proper UTF-8 output & 30 s timeout.
 // Reads swallow a failure (an empty reading is valid); an action must not, or
 // a denied uninstall would be reported as done.
@@ -40,7 +51,7 @@ async function runPowerShell(command, { strict = false } = {}) {
         // `exec` reports the failure as `Command failed: powershell.exe ...
         // -File "C:\...\nexus-ps-1.ps1"`: that names our temp script and hides
         // what Windows printed, so a caller could not tell why it failed.
-        const failure = powerShellFailure(err);
+        const failure = commandFailure(err);
         if (err && typeof err === 'object') {
             if (failure.reason) {
                 err.powerShellReason = failure.reason;
@@ -719,7 +730,7 @@ export async function executeRealUninstall(data) {
                         message: `Windows did not answer the UWP uninstall within ${seconds} s: the app may still be installed.`
                     };
                 }
-                return { success: false, messageKey: 'hostUwpUninstallError', messageParams: { message: await permissionDetail(err) }, message: `Error uninstalling UWP: ${err.message}` };
+                return { success: false, messageKey: 'hostUwpUninstallError', messageParams: { message: await permissionDetail(err) }, message: `Error uninstalling UWP: ${failureReason(err)}` };
             }
         }
     }
@@ -738,7 +749,7 @@ export async function executeRealUninstall(data) {
                 return { success: true, messageKey: 'hostUninstallDone', message: 'Uninstall process completed.' };
             }
             catch (err) {
-                return { success: false, messageKey: 'hostUninstallRunError', messageParams: { message: await permissionDetail(err) }, message: `Error running the uninstaller: ${err.message}` };
+                return { success: false, messageKey: 'hostUninstallRunError', messageParams: { message: await permissionDetail(err) }, message: `Error running the uninstaller: ${failureReason(err)}` };
             }
         }
         else if (isLinux) {
@@ -815,7 +826,7 @@ export async function executeFixRegistryItem(data) {
         };
     }
     catch (err) {
-        return { success: false, messageKey: 'hostRegistryFixError', messageParams: { message: await permissionDetail(err) }, message: `Error changing the registry: ${err.message}` };
+        return { success: false, messageKey: 'hostRegistryFixError', messageParams: { message: await permissionDetail(err) }, message: `Error changing the registry: ${failureReason(err)}` };
     }
 }
 /**
@@ -906,13 +917,13 @@ export async function executeToggleStartupItem(data) {
         }
         catch (err) {
             // No copy, no delete: stopping here keeps the entry working.
-            return { success: false, messageKey: 'hostStartupError', messageParams: { message: (err && err.message) || String(err) }, message: `Startup error: ${err.message}` };
+            return { success: false, messageKey: 'hostStartupError', messageParams: { message: failureReason(err) }, message: `Startup error: ${failureReason(err)}` };
         }
         await runPrivileged('reg.exe', ['delete', data.regKey, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
         return { success: true, messageKey: 'hostStartupDisabled', messageParams: { name: data.valueName }, message: `Startup entry ${data.valueName} disabled in the registry. A copy was saved and can be restored from the app.` };
     }
     catch (err) {
-        return { success: false, messageKey: 'hostStartupError', messageParams: { message: await permissionDetail(err) }, message: `Startup error: ${err.message}` };
+        return { success: false, messageKey: 'hostStartupError', messageParams: { message: await permissionDetail(err) }, message: `Startup error: ${failureReason(err)}` };
     }
 }
 /**
