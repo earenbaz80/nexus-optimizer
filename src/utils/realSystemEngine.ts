@@ -590,7 +590,7 @@ function localizeHostResult(raw: unknown): { success: boolean; message: string; 
 /**
  * Trigger real software uninstaller
  */
-export async function executeRealUninstallApp(appData: unknown): Promise<{ success: boolean; message: string }> {
+export async function executeRealUninstallApp(appData: unknown): Promise<ActionResult> {
   if (typeof window !== 'undefined' && window.electronAPI?.uninstallApp) {
     try {
       return localizeHostResult(await window.electronAPI.uninstallApp(appData));

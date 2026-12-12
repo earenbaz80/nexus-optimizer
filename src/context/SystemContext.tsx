@@ -1778,6 +1778,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
+    // The removal ran but Windows did not hand back the package list: say it
+    // stays unverified and leave the row, instead of claiming it was removed.
+    if (result.verified === false) {
+      showToast(result.message || t('changeNotVerified'));
+      return;
+    }
+
     // The uninstaller ran, but that is not proof the app is gone: re-read the
     // host inventory and remove this row only if the host no longer lists it.
     const inventory = await readHostInventory();

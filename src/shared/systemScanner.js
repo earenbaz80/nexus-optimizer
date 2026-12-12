@@ -3,8 +3,9 @@
  * Performs 100% real Windows (PowerShell/WMI/Registry) & Linux system inspection and repairs.
  */
 import { exec, execFile } from 'child_process';
-import { permissionDetail, runPrivileged } from './privileges.js';
+import { isPermissionError, permissionDetail, runPrivileged } from './privileges.js';
 import { runPowerShellSlot } from './powerShellGate.js';
+import { POWERSHELL_TIMEOUT_MS, powerShellFailure } from './powerShellFailure.js';
 import { classifyDriverSignature } from './driverSignature.js';
 import { promisify } from 'util';
 import os from 'os';
@@ -15,7 +16,7 @@ const execFileAsync = promisify(execFile);
 const platform = os.platform();
 const isWindows = platform === 'win32';
 const isLinux = platform === 'linux';
-// Helper to execute PowerShell with proper UTF-8 output & 10s timeout.
+// Helper to execute PowerShell with proper UTF-8 output & 30 s timeout.
 // Reads swallow a failure (an empty reading is valid); an action must not, or
 // a denied uninstall would be reported as done.
 async function runPowerShell(command, { strict = false } = {}) {
@@ -27,7 +28,7 @@ async function runPowerShell(command, { strict = false } = {}) {
         try {
             const { stdout } = await runPowerShellSlot(() => execAsync(`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${tmpFile}"`, {
                 maxBuffer: 1024 * 1024 * 10,
-                timeout: 30000
+                timeout: POWERSHELL_TIMEOUT_MS
             }));
             return stdout.trim();
         }
@@ -36,9 +37,24 @@ async function runPowerShell(command, { strict = false } = {}) {
         }
     }
     catch (err) {
+        // `exec` reports the failure as `Command failed: powershell.exe ...
+        // -File "C:\...\nexus-ps-1.ps1"`: that names our temp script and hides
+        // what Windows printed, so a caller could not tell why it failed.
+        const failure = powerShellFailure(err);
+        if (err && typeof err === 'object') {
+            if (failure.reason) {
+                err.powerShellReason = failure.reason;
+                // A permission error already carries a key: its OS text stays out
+                // of the reply, so no toast shows Windows in another language.
+                if (!isPermissionError(err))
+                    err.message = failure.reason;
+            }
+            if (failure.timedOut)
+                err.timedOut = true;
+        }
         if (strict)
             throw err;
-        console.warn('PowerShell execution warning:', err.message || err);
+        console.warn('PowerShell execution warning:', failure.reason || err.message || err);
         return err.stdout || '';
     }
 }
@@ -661,9 +677,15 @@ export async function executeRealUninstall(data) {
                 await runPowerShell(`Remove-AppxPackage -Package "${data.packageName}" -ErrorAction Stop`, { strict: true });
                 // Exit 0 only says the cmdlet returned. Read the package back for
                 // this user: one that is still listed was not removed.
-                const left = await runPowerShell(
-                    `if (Get-AppxPackage -Package "${data.packageName}") { 'STILL' } else { 'GONE' }`
-                );
+                let left = '';
+                try {
+                    left = await runPowerShell(`if (Get-AppxPackage -Package "${data.packageName}") { 'STILL' } else { 'GONE' }`, { strict: true });
+                }
+                catch (readErr) {
+                    // A read that failed says nothing about the package: no
+                    // confirmation, so it cannot be called removed.
+                    left = '';
+                }
                 if (left.includes('STILL')) {
                     return {
                         success: false,
@@ -672,9 +694,31 @@ export async function executeRealUninstall(data) {
                         message: `Windows Store app (${data.packageName}) is still installed for this user.`
                     };
                 }
+                if (!left.includes('GONE')) {
+                    // The removal ran, but Windows did not hand back the package
+                    // list: unverified, not removed.
+                    return {
+                        success: true,
+                        verified: false,
+                        messageKey: 'hostUwpUninstallUnverified',
+                        messageParams: { name: data.packageName },
+                        message: `The uninstall of ${data.packageName} ran, but Windows did not return the package list: it stays unverified.`
+                    };
+                }
                 return { success: true, messageKey: 'hostUwpUninstalled', messageParams: { name: data.packageName }, message: `Windows Store app (${data.packageName}) uninstalled.` };
             }
             catch (err) {
+                // Windows may print the reason and then hang: keep that reason.
+                // With no text at all, say that Windows did not answer in time.
+                if (err && err.timedOut && !err.powerShellReason) {
+                    const seconds = Math.round(POWERSHELL_TIMEOUT_MS / 1000);
+                    return {
+                        success: false,
+                        messageKey: 'hostUwpUninstallTimeout',
+                        messageParams: { name: data.packageName, seconds },
+                        message: `Windows did not answer the UWP uninstall within ${seconds} s: the app may still be installed.`
+                    };
+                }
                 return { success: false, messageKey: 'hostUwpUninstallError', messageParams: { message: await permissionDetail(err) }, message: `Error uninstalling UWP: ${err.message}` };
             }
         }
