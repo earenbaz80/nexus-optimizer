@@ -8,7 +8,7 @@ import {
   listLeftoverBackups,
   restoreLeftoverBackup
 } from '../src/shared/leftovers.js';
-import { listDriverBackups, exportDrivers, restoreDrivers } from '../src/shared/driverBackup.js';
+import { listDriverBackups, exportDrivers, restoreDrivers, readRestoreProgress } from '../src/shared/driverBackup.js';
 import { listUpdatableSoftware, installSoftwareUpdate } from '../src/shared/softwareUpdates.js';
 import { readProcessDetails, startTask } from '../src/shared/processDetail.js';
 import { readPendingUpdates, readQuickSecurityChecks } from '../src/shared/securityCheck.js';
@@ -71,6 +71,11 @@ export function registerAdvancedRoutes(app: Express): void {
     } catch (err) {
       res.status(500).json(await permissionFailure(err));
     }
+  });
+
+  // The panel polls this while a restore runs: 144 packages take minutes.
+  app.get('/api/system/drivers/backup/restore/progress', (_req, res) => {
+    res.json(readRestoreProgress());
   });
 
   app.get('/api/system/security/checks', async (_req, res) => {

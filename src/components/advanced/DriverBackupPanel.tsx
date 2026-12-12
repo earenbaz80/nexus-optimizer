@@ -42,7 +42,13 @@ export const DriverBackupPanel: React.FC = () => {
   const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [confirmPath, setConfirmPath] = useState<string | null>(null);
-  const [lastRestore, setLastRestore] = useState<{ added: number; failed: number; canceled: boolean } | null>(null);
+  const [lastRestore, setLastRestore] = useState<{
+    added: number;
+    failed: number;
+    canceled: boolean;
+    failures: Array<{ name: string; reason: string }>;
+  } | null>(null);
+  const [progress, setProgress] = useState<{ total: number; done: number } | null>(null);
   const [lastExport, setLastExport] = useState<string | null>(null);
   const [leftovers, setLeftovers] = useState<SavedLeftoverBackup[]>([]);
   const [loadingLeftovers, setLoadingLeftovers] = useState(false);
@@ -86,6 +92,33 @@ export const DriverBackupPanel: React.FC = () => {
     void load();
     void loadLeftovers();
   }, [load, loadLeftovers]);
+
+  // While the batch runs, ask how many packages are done. 144 take minutes,
+  // and a silent screen looks like a stuck app.
+  useEffect(() => {
+    if (!restoring) {
+      setProgress(null);
+      return;
+    }
+    let stopped = false;
+    const read = async () => {
+      try {
+        const res = await apiFetch('/api/system/drivers/backup/restore/progress');
+        const data = await res.json();
+        if (!stopped && data?.running) {
+          setProgress({ total: Number(data.total) || 0, done: Number(data.done) || 0 });
+        }
+      } catch {
+        // A missed poll does not stop the restore.
+      }
+    };
+    void read();
+    const timer = window.setInterval(() => void read(), 1000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [restoring]);
 
   const restoreLeftovers = async (backup: SavedLeftoverBackup) => {
     setRestoringLeftovers(backup.path);
@@ -149,6 +182,7 @@ export const DriverBackupPanel: React.FC = () => {
     setRestoring(folder);
     setConfirmPath(null);
     setLastRestore(null);
+    setProgress(null);
     try {
       const res = await apiFetch('/api/system/drivers/backup/restore', {
         method: 'POST',
@@ -160,9 +194,17 @@ export const DriverBackupPanel: React.FC = () => {
       const failed = Number(data.failed ?? 0);
       const canceled = data.canceled === true;
       const total = added + failed;
+      const failures = Array.isArray(data.failures)
+        ? data.failures
+            .filter((item: { name?: unknown; reason?: unknown }) => item && typeof item.name === 'string')
+            .map((item: { name: string; reason?: unknown }) => ({
+              name: item.name,
+              reason: typeof item.reason === 'string' ? item.reason : ''
+            }))
+        : [];
       // The counts stay on screen, not only in the toast: a stopped restore is
       // the case where knowing what happened matters most.
-      setLastRestore({ added, failed, canceled });
+      setLastRestore({ added, failed, canceled, failures });
       if (canceled) {
         showToast(`${t('advDrvRestoreCanceled')} ${hostText({ key: 'advDrvRestoreCounts', params: { added, failed } }, t)}`, false);
       } else if (data.success) {
@@ -284,12 +326,41 @@ export const DriverBackupPanel: React.FC = () => {
         )}
       </div>
 
+      {restoring && (
+        <div className="border border-cyan-500/60 bg-[var(--panel-softest)] p-2 text-[11px] text-cyan-200">
+          {hostText(
+            {
+              key: 'advDrvRestoreProgress',
+              params: {
+                done: progress?.done ?? 0,
+                total: progress?.total ?? 0,
+                left: Math.max((progress?.total ?? 0) - (progress?.done ?? 0), 0)
+              }
+            },
+            t
+          )}
+        </div>
+      )}
+
       {lastRestore && (
         <div className="border border-cyan-500/60 bg-[var(--panel-softest)] p-2 space-y-1 text-[11px]">
           <p className="text-cyan-200">
             {hostText({ key: 'advDrvRestoreCounts', params: { added: lastRestore.added, failed: lastRestore.failed } }, t)}
           </p>
           {lastRestore.canceled && <p className="text-amber-200">{t('advDrvRestoreCanceled')}</p>}
+          {lastRestore.failures.length > 0 && (
+            <div className="pt-1 space-y-1">
+              <p className="text-amber-300 font-bold">{t('advDrvRestoreFailures')}</p>
+              <ul className="max-h-48 overflow-y-auto space-y-1">
+                {lastRestore.failures.map((item, index) => (
+                  <li key={`${item.name}-${index}`} className="border border-amber-500/40 bg-black/20 p-1.5">
+                    <span className="text-amber-200 font-bold break-all">{item.name || '—'}</span>
+                    {item.reason && <span className="block text-slate-300 break-words">{item.reason}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 

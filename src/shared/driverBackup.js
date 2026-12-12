@@ -106,8 +106,8 @@ function hasNoFiles(dir) {
  */
 export function restoreScript(listFile, logFile) {
   // The list is read with .NET, because Get-Content hands back wrapped objects
-  // that ended up inside the JSON line. Only the exit code is logged, so a path
-  // with quotes or spaces never needs escaping.
+  // that ended up inside the JSON line. Each line carries the package name and
+  // the Windows text, so a failure can be shown with its reason.
   return [
     "$ErrorActionPreference = 'Continue'",
     `$items = [System.IO.File]::ReadAllLines(${psQuote(listFile)})`,
@@ -118,7 +118,10 @@ export function restoreScript(listFile, logFile) {
     '  $text = (& pnputil.exe /add-driver $inf /install 2>&1 | Out-String)',
     '  $code = $LASTEXITCODE',
     '  if ($null -eq $code) { $code = 1 }',
-    '  $line = \'{"code":\' + [int]$code + \'}\'',
+    '  $reason = ($text -replace "\\s+", " ").Trim()',
+    '  if ($reason.Length -gt 300) { $reason = $reason.Substring(0, 300) }',
+    '  $name = [System.IO.Path]::GetFileName([string]$inf)',
+    '  $line = [pscustomobject]@{ code = [int]$code; name = $name; reason = $reason } | ConvertTo-Json -Compress',
     '  [System.IO.File]::AppendAllText($log, $line + "`r`n", $utf8)',
     '  Write-Output $text',
     '}',
@@ -129,7 +132,7 @@ export function restoreScript(listFile, logFile) {
 /**
  * Reads the one JSON line per package the batch wrote.
  * @param {string} logFile
- * @returns {Array<{ code: number }>}
+ * @returns {Array<{ code: number, name: string, reason: string }>}
  */
 export function readRestoreLog(logFile) {
   let text = '';
@@ -138,19 +141,47 @@ export function readRestoreLog(logFile) {
   } catch {
     return [];
   }
-  /** @type {Array<{ code: number }>} */
+  /** @type {Array<{ code: number, name: string, reason: string }>} */
   const rows = [];
   for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
     if (!line.trim()) continue;
     try {
       const row = JSON.parse(line);
       const code = Number(row?.code);
-      if (Number.isFinite(code)) rows.push({ code });
+      if (Number.isFinite(code)) {
+        rows.push({
+          code,
+          name: typeof row.name === 'string' ? row.name : '',
+          reason: typeof row.reason === 'string' ? row.reason : ''
+        });
+      }
     } catch {
       // A line cut by a run that stopped has no usable code.
     }
   }
   return rows;
+}
+
+/** The restore that is running now, so the panel can show its progress. */
+let activeRestore = null;
+
+/**
+ * Counts of the running restore, read from the log the batch writes one line at
+ * a time. The panel polls this while the request is open: 144 packages take
+ * minutes, and a frozen screen looks like a stuck app.
+ * @returns {{ running: boolean, total: number, done: number, added: number, failed: number }}
+ */
+export function readRestoreProgress() {
+  if (!activeRestore) return { running: false, total: 0, done: 0, added: 0, failed: 0 };
+  const rows = readRestoreLog(activeRestore.logFile);
+  const added = rows.filter((row) => row.code === 0).length;
+  return {
+    running: true,
+    total: activeRestore.total,
+    done: rows.length,
+    added,
+    failed: rows.length - added
+  };
 }
 
 /**
@@ -235,7 +266,7 @@ export async function exportDrivers() {
  * Installs every .inf in a backup folder. Only a folder this app created,
  * below its own backup directory, is accepted.
  * @param {string} folder
- * @returns {Promise<{ success: boolean, added: number, failed: number, canceled?: boolean, error?: string, errorKey?: string }>}
+ * @returns {Promise<{ success: boolean, added: number, failed: number, failures?: Array<{ name: string, reason: string }>, canceled?: boolean, error?: string, errorKey?: string }>}
  */
 export async function restoreDrivers(folder) {
   if (!isWindows) return { success: false, added: 0, failed: 0, errorKey: 'hostWindowsOnly' };
@@ -291,6 +322,7 @@ export async function restoreDrivers(folder) {
   try {
     fs.writeFileSync(listFile, infFiles.join('\r\n'), 'utf8');
     fs.writeFileSync(scriptFile, restoreScript(listFile, logFile), 'utf8');
+      activeRestore = { logFile, total: infFiles.length };
     const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptFile];
     // The whole batch runs inside one elevated process: Windows asks once. When
     // the app already has the token, no prompt is needed at all.
@@ -304,6 +336,7 @@ export async function restoreDrivers(folder) {
   }
 
   const rows = readRestoreLog(logFile);
+  activeRestore = null;
   try {
     fs.rmSync(dir, { recursive: true, force: true });
   } catch {
@@ -311,11 +344,17 @@ export async function restoreDrivers(folder) {
   }
 
   const added = rows.filter((row) => row.code === 0).length;
+  // A long batch can fail many times: the panel gets the first 50 with the
+  // Windows text, which is what the person needs to fix them.
+  const failures = rows
+    .filter((row) => row.code !== 0)
+    .slice(0, 50)
+    .map((row) => ({ name: row.name, reason: row.reason }));
   const failed = rows.filter((row) => row.code !== 0).length;
 
-  if (!failure) return { success: failed === 0, added, failed };
+  if (!failure) return { success: failed === 0, added, failed, failures };
   // Packages that did run keep their count even when the batch failed later.
-  if (rows.length > 0) return { success: false, added, failed };
+  if (rows.length > 0) return { success: false, added, failed, failures };
   if (isElevationCanceled(failure)) {
     // The prompt was dismissed before any package was touched: the batch never
     // ran, so nothing was installed and nothing failed.

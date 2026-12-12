@@ -112,6 +112,9 @@ describe('restore batch', () => {
     const rows = readRestoreLog(logFile);
     expect(rows).toHaveLength(2);
     expect(rows.every((row) => Number.isInteger(row.code))).toBe(true);
+    // The Windows text travels with the package, so a failure can show why.
+    expect(rows.map((row) => row.name)).toEqual(['oem1.inf', 'oem2.inf']);
+    expect(rows.every((row) => row.reason.length > 0)).toBe(true);
   });
 
   it('reads the log with a byte order mark and skips a cut line', () => {
@@ -119,11 +122,14 @@ describe('restore batch', () => {
     const logFile = path.join(dir, 'log.jsonl');
     fs.writeFileSync(
       logFile,
-      '\uFEFF{"inf":"a.inf","code":0}\r\n{"inf":"b.inf","code":5}\r\n{"inf":"cu',
+      '\uFEFF{"name":"a.inf","reason":"","code":0}\r\n{"name":"b.inf","reason":"","code":5}\r\n{"name":"cu',
       'utf8'
     );
 
-    expect(readRestoreLog(logFile)).toEqual([{ code: 0 }, { code: 5 }]);
+    expect(readRestoreLog(logFile)).toEqual([
+      { code: 0, name: 'a.inf', reason: '' },
+      { code: 5, name: 'b.inf', reason: '' }
+    ]);
   });
 });
 
