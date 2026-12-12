@@ -119,6 +119,8 @@ describe('isElevationCanceled', () => {
     expect(isElevationCanceled({ code: 1223 })).toBe(true);
     expect(isElevationCanceled('The operation was canceled by the user.')).toBe(true);
     expect(isElevationCanceled('La operación se canceló por el usuario.')).toBe(true);
+    // runElevated replaces the Windows text with the key before it throws.
+    expect(isElevationCanceled({ message: 'hostElevationCanceled', code: 'hostElevationCanceled' })).toBe(true);
   });
 
   it('no trata otros errores como cancelación', () => {

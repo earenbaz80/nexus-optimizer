@@ -8,12 +8,20 @@
  * holds, and the same package may already be installed.
  *
  * Every command runs through `runPrivileged`, which asks for the administrator
- * prompt only when Windows denies the action.
+ * prompt only when Windows denies the action. A restore is the exception: it
+ * installs the whole batch inside one elevated run, so Windows asks once.
  */
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
-import { permissionFailure, runPrivileged } from './privileges.js';
+import {
+  detectAdmin,
+  isElevationCanceled,
+  permissionFailure,
+  psQuote,
+  runElevated,
+  runPrivileged
+} from './privileges.js';
 
 const isWindows = process.platform === 'win32';
 
@@ -86,6 +94,63 @@ function hasNoFiles(dir) {
     if (!hasNoFiles(path.join(dir, entry.name))) return false;
   }
   return true;
+}
+
+/**
+ * The script that runs once with administrator rights: it installs every .inf
+ * of the list and writes one JSON line per package. A line per package keeps
+ * the count even when the run stops in the middle.
+ * @param {string} listFile
+ * @param {string} logFile
+ * @returns {string}
+ */
+export function restoreScript(listFile, logFile) {
+  // The list is read with .NET, because Get-Content hands back wrapped objects
+  // that ended up inside the JSON line. Only the exit code is logged, so a path
+  // with quotes or spaces never needs escaping.
+  return [
+    "$ErrorActionPreference = 'Continue'",
+    `$items = [System.IO.File]::ReadAllLines(${psQuote(listFile)})`,
+    `$log = ${psQuote(logFile)}`,
+    '$utf8 = New-Object System.Text.UTF8Encoding $false',
+    'foreach ($inf in $items) {',
+    '  if (-not $inf) { continue }',
+    '  $text = (& pnputil.exe /add-driver $inf /install 2>&1 | Out-String)',
+    '  $code = $LASTEXITCODE',
+    '  if ($null -eq $code) { $code = 1 }',
+    '  $line = \'{"code":\' + [int]$code + \'}\'',
+    '  [System.IO.File]::AppendAllText($log, $line + "`r`n", $utf8)',
+    '  Write-Output $text',
+    '}',
+    'exit 0'
+  ].join('\r\n');
+}
+
+/**
+ * Reads the one JSON line per package the batch wrote.
+ * @param {string} logFile
+ * @returns {Array<{ code: number }>}
+ */
+export function readRestoreLog(logFile) {
+  let text = '';
+  try {
+    text = fs.readFileSync(logFile, 'utf8');
+  } catch {
+    return [];
+  }
+  /** @type {Array<{ code: number }>} */
+  const rows = [];
+  for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const row = JSON.parse(line);
+      const code = Number(row?.code);
+      if (Number.isFinite(code)) rows.push({ code });
+    } catch {
+      // A line cut by a run that stopped has no usable code.
+    }
+  }
+  return rows;
 }
 
 /**
@@ -170,7 +235,7 @@ export async function exportDrivers() {
  * Installs every .inf in a backup folder. Only a folder this app created,
  * below its own backup directory, is accepted.
  * @param {string} folder
- * @returns {Promise<{ success: boolean, added: number, failed: number, error?: string, errorKey?: string }>}
+ * @returns {Promise<{ success: boolean, added: number, failed: number, canceled?: boolean, error?: string, errorKey?: string }>}
  */
 export async function restoreDrivers(folder) {
   if (!isWindows) return { success: false, added: 0, failed: 0, errorKey: 'hostWindowsOnly' };
@@ -217,24 +282,44 @@ export async function restoreDrivers(folder) {
     return { success: false, added: 0, failed: 0, errorKey: 'advInvalidBackupFolder' };
   }
 
-  let added = 0;
-  let failed = 0;
-  let firstFailure = null;
-  for (const inf of infFiles) {
-    try {
-      await runPrivileged('pnputil.exe', ['/add-driver', inf, '/install'], { timeout: 300000 });
-      added += 1;
-    } catch (err) {
-      failed += 1;
-      if (firstFailure === null) firstFailure = await permissionFailure(err);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-drivers-restore-'));
+  const listFile = path.join(dir, 'list.txt');
+  const logFile = path.join(dir, 'log.jsonl');
+  const scriptFile = path.join(dir, 'restore.ps1');
+
+  let failure = null;
+  try {
+    fs.writeFileSync(listFile, infFiles.join('\r\n'), 'utf8');
+    fs.writeFileSync(scriptFile, restoreScript(listFile, logFile), 'utf8');
+    const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptFile];
+    // The whole batch runs inside one elevated process: Windows asks once. When
+    // the app already has the token, no prompt is needed at all.
+    if (await detectAdmin()) {
+      await runPrivileged('powershell.exe', args, { timeout: 900000, elevate: false });
+    } else {
+      await runElevated('powershell.exe', args, { timeout: 900000 });
     }
+  } catch (err) {
+    failure = err;
   }
 
-  // The first failure carries the sentence; the panel shows it with the counts.
-  return {
-    success: failed === 0,
-    added,
-    failed,
-    ...(firstFailure ? { error: firstFailure.error, errorKey: firstFailure.errorKey } : {})
-  };
+  const rows = readRestoreLog(logFile);
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // A temp folder left behind is harmless.
+  }
+
+  const added = rows.filter((row) => row.code === 0).length;
+  const failed = rows.filter((row) => row.code !== 0).length;
+
+  if (!failure) return { success: failed === 0, added, failed };
+  // Packages that did run keep their count even when the batch failed later.
+  if (rows.length > 0) return { success: false, added, failed };
+  if (isElevationCanceled(failure)) {
+    // The prompt was dismissed before any package was touched: the batch never
+    // ran, so nothing was installed and nothing failed.
+    return { success: false, added: 0, failed: 0, canceled: true, errorKey: 'hostElevationCanceled' };
+  }
+  return { success: false, added: 0, failed: 0, ...(await permissionFailure(failure)) };
 }

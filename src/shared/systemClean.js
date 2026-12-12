@@ -41,18 +41,28 @@ export const WINDOWS_CLEAN_DIRS = {
 };
 
 /**
+ * PowerShell writes its output in the console code page (OEM), and Node reads
+ * it as UTF-8. Any name with an accent or an ñ then arrived as U+FFFD and could
+ * not be opened. Asking for UTF-8 first keeps the names intact.
+ */
+const UTF8_OUTPUT = [
+  `try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}`
+].join('\n');
+
+/**
  * Runs a PowerShell script through `-EncodedCommand`, so the script text is
  * never parsed by a shell and never appears in the process command line.
  * @param {string} script
+ * @param {{ timeout?: number }} [options] a longer read may need more time
  * @returns {Promise<string>}
  */
-export async function runPowerShellScript(script) {
-  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+export async function runPowerShellScript(script, { timeout = 120000 } = {}) {
+  const encoded = Buffer.from(`${UTF8_OUTPUT}\n${script}`, 'utf16le').toString('base64');
   const { stdout } = await runPowerShellSlot(() =>
     execFileAsync(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-      { timeout: 120000, maxBuffer: 4 * 1024 * 1024, windowsHide: true }
+      { timeout, maxBuffer: 4 * 1024 * 1024, windowsHide: true }
     )
   );
   return stdout.trim();

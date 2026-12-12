@@ -7,8 +7,9 @@ import { DriverBackupPanel } from './DriverBackupPanel';
 import { SoftwareUpdatesPanel } from './SoftwareUpdatesPanel';
 import { ProcessDetailPanel } from './ProcessDetailPanel';
 import { AutoShutdownPanel } from './AutoShutdownPanel';
+import { SecurityCheckPanel } from './SecurityCheckPanel';
 
-type AdvancedTab = 'space' | 'boot' | 'leftovers' | 'drivers' | 'software' | 'process' | 'power';
+type AdvancedTab = 'space' | 'boot' | 'leftovers' | 'drivers' | 'software' | 'process' | 'security' | 'power';
 
 /** The eight tools share one screen: the tab holds the tool that is open. */
 export const AdvancedToolsPanel: React.FC = () => {
@@ -22,6 +23,7 @@ export const AdvancedToolsPanel: React.FC = () => {
     { id: 'drivers', labelKey: 'advToolsTabDrivers' },
     { id: 'software', labelKey: 'advToolsTabSoftware' },
     { id: 'process', labelKey: 'advToolsTabProcess' },
+    { id: 'security', labelKey: 'advToolsTabSecurity' },
     { id: 'power', labelKey: 'advToolsTabPower' }
   ];
 
@@ -55,6 +57,7 @@ export const AdvancedToolsPanel: React.FC = () => {
       {tab === 'drivers' && <DriverBackupPanel />}
       {tab === 'software' && <SoftwareUpdatesPanel />}
       {tab === 'process' && <ProcessDetailPanel />}
+      {tab === 'security' && <SecurityCheckPanel />}
       {tab === 'power' && <AutoShutdownPanel />}
     </div>
   );

@@ -148,6 +148,23 @@ function sha256(chunks) {
 }
 
 /**
+ * Fills the whole buffer from `position`. A short read means the file changed
+ * while the scan ran: it throws instead of hashing zero bytes, so the file is
+ * dropped rather than reported with a wrong fingerprint.
+ * @param {import('node:fs/promises').FileHandle} handle
+ * @param {Buffer} buffer
+ * @param {number} position
+ */
+async function readExact(handle, buffer, position) {
+  let done = 0;
+  while (done < buffer.length) {
+    const { bytesRead } = await handle.read(buffer, done, buffer.length - done, position + done);
+    if (bytesRead === 0) throw new Error('The file changed while the scan read it.');
+    done += bytesRead;
+  }
+}
+
+/**
  * Head and tail of a file, hashed together. Two files with the same size and a
  * different head or tail stop here; only the rest reach the full hash. A file
  * no bigger than both windows is read whole, so its fingerprint is final.
@@ -161,13 +178,13 @@ async function partialFingerprint(file, size) {
   try {
     if (size <= PARTIAL_WINDOW * 2) {
       const whole = Buffer.alloc(size);
-      await handle.read(whole, 0, size, 0);
+      await readExact(handle, whole, 0);
       return { hash: sha256([whole]), complete: true };
     }
     const head = Buffer.alloc(PARTIAL_WINDOW);
     const tail = Buffer.alloc(PARTIAL_WINDOW);
-    await handle.read(head, 0, PARTIAL_WINDOW, 0);
-    await handle.read(tail, 0, PARTIAL_WINDOW, size - PARTIAL_WINDOW);
+    await readExact(handle, head, 0);
+    await readExact(handle, tail, size - PARTIAL_WINDOW);
     return { hash: sha256([head, tail]), complete: false };
   } finally {
     await handle.close();
@@ -207,6 +224,26 @@ async function mapLimit(items, limit, worker) {
 }
 
 /**
+ * Groups the items by key and keeps only the groups with more than one item:
+ * a single file under a key has no copy.
+ * @template T
+ * @param {Array<T | null>} items
+ * @param {(item: T) => string} keyOf
+ * @returns {T[]}
+ */
+function repeatedOnly(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    if (!item) continue;
+    const key = keyOf(item);
+    const list = groups.get(key) || [];
+    list.push(item);
+    groups.set(key, list);
+  }
+  return [...groups.values()].filter((list) => list.length > 1).flat();
+}
+
+/**
  * Files that share a size, then a quick fingerprint, then a full SHA-256.
  * Only a file whose head and tail match another one is read to the end.
  *
@@ -214,34 +251,22 @@ async function mapLimit(items, limit, worker) {
  * @returns {Promise<Array<{ sizeBytes: number, hash: string, files: string[] }>>}
  */
 export async function duplicateGroups(rows) {
-  const bySize = new Map();
-  for (const row of rows) {
-    if (!Number.isFinite(row.sizeBytes) || row.sizeBytes <= 0) continue;
-    const list = bySize.get(row.sizeBytes) || [];
-    list.push(row);
-    bySize.set(row.sizeBytes, list);
-  }
+  const sameSize = repeatedOnly(
+    rows.filter((row) => Number.isFinite(row.sizeBytes) && row.sizeBytes > 0),
+    (row) => String(row.sizeBytes)
+  );
 
-  const sameSize = [...bySize.values()].filter((list) => list.length > 1).flat();
   const printed = await mapLimit(sameSize, HASH_PARALLEL, async (row) => {
     try {
-      return { ...row, print: await partialFingerprint(row.path, row.sizeBytes) };
+      return { path: row.path, sizeBytes: row.sizeBytes, print: await partialFingerprint(row.path, row.sizeBytes) };
     } catch {
-      // A file that vanished or is locked is not offered; same as before.
+      // A file that vanished or is locked is not offered.
       return null;
     }
   });
 
-  const byPrint = new Map();
-  for (const row of printed) {
-    if (!row) continue;
-    const key = `${row.sizeBytes}:${row.print.hash}`;
-    const list = byPrint.get(key) || [];
-    list.push(row);
-    byPrint.set(key, list);
-  }
+  const candidates = repeatedOnly(printed, (row) => `${row.sizeBytes}:${row.print.hash}`);
 
-  const candidates = [...byPrint.values()].filter((list) => list.length > 1).flat();
   const hashed = await mapLimit(candidates, HASH_PARALLEL, async (row) => {
     try {
       return {

@@ -74,6 +74,46 @@ describe('buscadores de espacio', () => {
     }
   });
 
+  it('junta las tres copias grandes de un archivo y deja afuera la que cambia', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexus-dupes-big-'));
+    const same = Buffer.alloc(300 * 1024, 0x37);
+    const other = Buffer.alloc(300 * 1024, 0x37);
+    other[200 * 1024] = 0x38;
+    const write = (name: string, data: Buffer) => {
+      writeFileSync(join(dir, name), data);
+      return { path: join(dir, name), sizeBytes: data.length };
+    };
+
+    try {
+      const rows = [write('a.bin', same), write('b.bin', same), write('c.bin', same), write('x.bin', other)];
+
+      const groups = await duplicateGroups(rows);
+
+      expect(groups).toHaveLength(1);
+      expect(groups[0].files.map((file) => file.slice(-5)).sort()).toEqual(['a.bin', 'b.bin', 'c.bin']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ignora los archivos de tamaño cero', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexus-dupes-empty-'));
+    try {
+      const rows = [
+        { path: join(dir, 'vacio-a.txt'), sizeBytes: 0 },
+        { path: join(dir, 'vacio-b.txt'), sizeBytes: 0 }
+      ];
+      writeFileSync(rows[0].path, '');
+      writeFileSync(rows[1].path, '');
+
+      const groups = await duplicateGroups(rows);
+
+      expect(groups).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('limpia las rutas de carpetas vacías', () => {
     expect(parseEmptyFolderLines('  C:\\vacia \r\n\r\nD:\\otra\n')).toEqual(['C:\\vacia', 'D:\\otra']);
     expect(parseEmptyFolderLines(undefined)).toEqual([]);
@@ -124,6 +164,49 @@ describe('buscadores de espacio', () => {
     expect(await scanLargeFiles({ root: bad })).toMatchObject({ success: false, errorKey: 'advInvalidRoot' });
     expect(await scanDuplicates({ root: bad })).toMatchObject({ success: false, errorKey: 'advInvalidRoot' });
     expect(await scanEmptyFolders({ root: bad })).toMatchObject({ success: false, errorKey: 'advInvalidRoot' });
+  });
+
+  it.runIf(process.platform === 'win32')('devuelve la ruta con acentos y ñ tal como está en disco', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexus-scan-utf8-'));
+    // Windows writes the name; the test asks for the same one back.
+    const name = 'México ñandú 2024.bin';
+    const file = join(dir, name);
+    writeFileSync(file, Buffer.alloc(1200 * 1024, 2));
+    try {
+      const { scanLargeFiles } = await import('../shared/spaceScan.js');
+      const result = (await scanLargeFiles({ root: dir, minMb: 1, limit: 5 })) as {
+        success: boolean;
+        files?: Array<{ path: string }>;
+      };
+
+      expect(result.success).toBe(true);
+      expect(result.files?.[0]?.path).toBe(file);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.runIf(process.platform === 'win32')('agrupa los repetidos que están en una carpeta con nombre acentuado', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'nexus-dupes-utf8-'));
+    const dir = join(base, 'Fotos México');
+    mkdirSync(dir);
+    const a = join(dir, 'ñandú a.bin');
+    const b = join(dir, 'ñandú b.bin');
+    writeFileSync(a, Buffer.alloc(4096, 3));
+    writeFileSync(b, Buffer.alloc(4096, 3));
+    try {
+      const { scanDuplicates } = await import('../shared/spaceScan.js');
+      const result = (await scanDuplicates({ root: dir, minKb: 1, limit: 10 })) as {
+        success: boolean;
+        groups?: Array<{ files: string[] }>;
+      };
+
+      expect(result.success).toBe(true);
+      expect(result.groups).toHaveLength(1);
+      expect([...result.groups![0].files].sort()).toEqual([a, b].sort());
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 
   it('escanea archivos grandes y carpetas vacías en una carpeta real', async () => {

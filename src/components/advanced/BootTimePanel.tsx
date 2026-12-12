@@ -103,7 +103,9 @@ export const BootTimePanel: React.FC = () => {
           </div>
         )}
 
-        {!loading && !data?.needsAdmin && !last && (
+        {/* Only a successful read can say the log has no starts: a failed read
+            already shows its reason above, and two messages would contradict. */}
+        {!loading && !failure && !data?.needsAdmin && data?.success === true && !last && (
           <p className="text-[11px] text-slate-300 border border-cyan-700/60 p-2">{t('advBootNoSamples')}</p>
         )}
 

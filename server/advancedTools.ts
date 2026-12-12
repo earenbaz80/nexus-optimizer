@@ -2,10 +2,16 @@ import type { Express } from 'express';
 import { permissionFailure } from '../src/shared/privileges.js';
 import { scanLargeFiles, scanDuplicates, scanEmptyFolders, shredFile } from '../src/shared/spaceScan.js';
 import { readBootEvents } from '../src/shared/bootTime.js';
-import { scanLeftovers, deleteLeftovers } from '../src/shared/leftovers.js';
+import {
+  scanLeftovers,
+  deleteLeftovers,
+  listLeftoverBackups,
+  restoreLeftoverBackup
+} from '../src/shared/leftovers.js';
 import { listDriverBackups, exportDrivers, restoreDrivers } from '../src/shared/driverBackup.js';
 import { listUpdatableSoftware, installSoftwareUpdate } from '../src/shared/softwareUpdates.js';
 import { readProcessDetails, startTask } from '../src/shared/processDetail.js';
+import { readPendingUpdates, readQuickSecurityChecks } from '../src/shared/securityCheck.js';
 import { scheduleShutdown, cancelShutdown, readScheduledShutdown } from '../src/shared/autoShutdown.js';
 
 function number(value: unknown, fallback: number): number {
@@ -67,6 +73,23 @@ export function registerAdvancedRoutes(app: Express): void {
     }
   });
 
+  app.get('/api/system/security/checks', async (_req, res) => {
+    try {
+      res.json(await readQuickSecurityChecks());
+    } catch (err) {
+      res.status(500).json(await permissionFailure(err));
+    }
+  });
+
+  // The update search is its own request: the other five show at once.
+  app.get('/api/system/security/updates', async (_req, res) => {
+    try {
+      res.json(await readPendingUpdates());
+    } catch (err) {
+      res.status(500).json(await permissionFailure(err));
+    }
+  });
+
   app.get('/api/system/boot-times', async (_req, res) => {
     try {
       res.json(await readBootEvents());
@@ -91,6 +114,28 @@ export function registerAdvancedRoutes(app: Express): void {
     if (paths.length === 0) return res.json({ success: false, errorKey: 'advNoSelection' });
     try {
       res.json(await deleteLeftovers(paths));
+    } catch (err) {
+      res.status(500).json(await permissionFailure(err));
+    }
+  });
+
+  app.get('/api/system/apps/leftovers/backups', async (_req, res) => {
+    try {
+      res.json(await listLeftoverBackups());
+    } catch (err) {
+      res.status(500).json(await permissionFailure(err));
+    }
+  });
+
+  app.post('/api/system/apps/leftovers/restore', async (req, res) => {
+    const folder = text(req.body?.folder);
+    if (!folder) return res.json({ success: false, errorKey: 'advLeftoversBackupInvalid' });
+    const raw = req.body?.items;
+    const items = Array.isArray(raw)
+      ? raw.filter((item: unknown): item is string => typeof item === 'string').slice(0, 200)
+      : [];
+    try {
+      res.json(await restoreLeftoverBackup(folder, items));
     } catch (err) {
       res.status(500).json(await permissionFailure(err));
     }

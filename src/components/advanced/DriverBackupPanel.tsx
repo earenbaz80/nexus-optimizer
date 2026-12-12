@@ -2,8 +2,22 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Archive, HardDriveDownload, RefreshCw, RotateCcw } from 'lucide-react';
 import { useSystem } from '../../context/SystemContext';
 import { apiFetch } from '../../utils/realSystemEngine';
-import { responseText } from '../../shared/hostMessages';
+import { hostText, responseText } from '../../shared/hostMessages';
 import { formatBytes } from './format';
+
+interface SavedLeftoverItem {
+  name: string;
+  original: string;
+  sizeBytes: number;
+}
+
+interface SavedLeftoverBackup {
+  path: string;
+  name: string;
+  createdAt: string | null;
+  sizeBytes: number;
+  items: SavedLeftoverItem[];
+}
 
 interface DriverBackup {
   path: string;
@@ -28,7 +42,12 @@ export const DriverBackupPanel: React.FC = () => {
   const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [confirmPath, setConfirmPath] = useState<string | null>(null);
+  const [lastRestore, setLastRestore] = useState<{ added: number; failed: number; canceled: boolean } | null>(null);
   const [lastExport, setLastExport] = useState<string | null>(null);
+  const [leftovers, setLeftovers] = useState<SavedLeftoverBackup[]>([]);
+  const [loadingLeftovers, setLoadingLeftovers] = useState(false);
+  const [confirmLeftovers, setConfirmLeftovers] = useState<string | null>(null);
+  const [restoringLeftovers, setRestoringLeftovers] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,9 +66,60 @@ export const DriverBackupPanel: React.FC = () => {
     }
   }, [showToast, t]);
 
+  const loadLeftovers = useCallback(async () => {
+    setLoadingLeftovers(true);
+    try {
+      const res = await apiFetch('/api/system/apps/leftovers/backups');
+      const data = await res.json();
+      if (data.errorKey || data.error) {
+        showToast(responseText(data, t, t('advLbErrList')));
+      }
+      setLeftovers(Array.isArray(data.backups) ? data.backups : []);
+    } catch {
+      showToast(t('advLbErrList'));
+    } finally {
+      setLoadingLeftovers(false);
+    }
+  }, [showToast, t]);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadLeftovers();
+  }, [load, loadLeftovers]);
+
+  const restoreLeftovers = async (backup: SavedLeftoverBackup) => {
+    setRestoringLeftovers(backup.path);
+    setConfirmLeftovers(null);
+    try {
+      const res = await apiFetch('/api/system/apps/leftovers/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder: backup.path })
+      });
+      const data = await res.json();
+      const restored = Array.isArray(data.restored) ? data.restored.length : 0;
+      const failed: Array<{ path: string; error?: string; errorKey?: string }> = Array.isArray(data.failed)
+        ? data.failed
+        : [];
+      const total = restored + failed.length;
+      if (restored > 0) {
+        showToast(hostText({ key: 'advLbDone', params: { restored, total } }, t), true);
+      }
+      if (failed.length > 0) {
+        const first = failed[0];
+        const detail = first.errorKey ? t(first.errorKey) : first.error || t('advSpaceNoReason');
+        showToast(hostText({ key: 'advLbFailed', params: { detail } }, t), false);
+      }
+      if (total === 0) {
+        showToast(responseText(data, t, t('advLbErrRestore')), false);
+      }
+      await loadLeftovers();
+    } catch {
+      showToast(t('advLbErrRestore'));
+    } finally {
+      setRestoringLeftovers(null);
+    }
+  };
 
   const createBackup = async () => {
     setExporting(true);
@@ -78,6 +148,7 @@ export const DriverBackupPanel: React.FC = () => {
   const restore = async (folder: string) => {
     setRestoring(folder);
     setConfirmPath(null);
+    setLastRestore(null);
     try {
       const res = await apiFetch('/api/system/drivers/backup/restore', {
         method: 'POST',
@@ -85,12 +156,20 @@ export const DriverBackupPanel: React.FC = () => {
         body: JSON.stringify({ folder })
       });
       const data = await res.json();
-      const total = Number(data.added ?? 0) + Number(data.failed ?? 0);
-      if (data.success) {
-        showToast(`${t('advDrvBackupResult')} ${data.added} / ${total}`, true);
+      const added = Number(data.added ?? 0);
+      const failed = Number(data.failed ?? 0);
+      const canceled = data.canceled === true;
+      const total = added + failed;
+      // The counts stay on screen, not only in the toast: a stopped restore is
+      // the case where knowing what happened matters most.
+      setLastRestore({ added, failed, canceled });
+      if (canceled) {
+        showToast(`${t('advDrvRestoreCanceled')} ${hostText({ key: 'advDrvRestoreCounts', params: { added, failed } }, t)}`, false);
+      } else if (data.success) {
+        showToast(`${t('advDrvBackupResult')} ${added} / ${total}`, true);
       } else if (total > 0) {
         showToast(
-          `${t('advDrvBackupResult')} ${data.added ?? 0} / ${total} — ${responseText(data, t, t('advDrvBackupErrRestore'))}`
+          `${t('advDrvBackupResult')} ${added} / ${total} — ${responseText(data, t, t('advDrvBackupErrRestore'))}`
         );
       } else {
         showToast(responseText(data, t, t('advDrvBackupErrRestore')));
@@ -202,6 +281,91 @@ export const DriverBackupPanel: React.FC = () => {
               ))}
             </tbody>
           </table>
+        )}
+      </div>
+
+      {lastRestore && (
+        <div className="border border-cyan-500/60 bg-[var(--panel-softest)] p-2 space-y-1 text-[11px]">
+          <p className="text-cyan-200">
+            {hostText({ key: 'advDrvRestoreCounts', params: { added: lastRestore.added, failed: lastRestore.failed } }, t)}
+          </p>
+          {lastRestore.canceled && <p className="text-amber-200">{t('advDrvRestoreCanceled')}</p>}
+        </div>
+      )}
+
+      <div className="border-2 border-cyan-400 bg-[var(--panel-bar)] p-2 space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-yellow-300">{t('advLbTitle')}</h3>
+            <p className="text-[10px] text-slate-400 mt-1">{t('advLbSubtitle')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadLeftovers()}
+            disabled={loadingLeftovers}
+            className="px-2 py-1 text-[11px] font-bold bg-cyan-400 text-black hover:bg-cyan-300 disabled:opacity-60 cursor-pointer shrink-0"
+          >
+            {t('advDrvBackupRefresh')}
+          </button>
+        </div>
+
+        {leftovers.length === 0 ? (
+          <p className="text-[11px] text-slate-300 p-1">
+            {loadingLeftovers ? t('advLbLoading') : t('advLbEmpty')}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {leftovers.map((backup) => {
+              const known = backup.items.some((item) => item.original);
+              return (
+                <div key={backup.path} className="border border-cyan-700/60 bg-black/30 p-2 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                    <span className="text-slate-200 break-all">{backup.name}</span>
+                    <span className="text-slate-400">{formatDate(backup.createdAt)}</span>
+                    <span className="text-cyan-300">
+                      {t('advLbItems')}: {backup.items.length}
+                    </span>
+                    <span className="text-slate-300">{formatBytes(backup.sizeBytes)}</span>
+                    {confirmLeftovers === backup.path ? (
+                      <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void restoreLeftovers(backup)}
+                          className="px-1.5 py-0.5 bg-rose-500 text-white font-bold cursor-pointer"
+                        >
+                          {t('advDrvBackupRestoreConfirm')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmLeftovers(null)}
+                          className="px-1.5 py-0.5 bg-slate-600 text-white cursor-pointer"
+                        >
+                          {t('advDrvBackupRestoreCancel')}
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmLeftovers(backup.path)}
+                        disabled={!known || restoringLeftovers !== null}
+                        title={known ? undefined : t('advLbUnknownOrigin')}
+                        className="px-1.5 py-0.5 bg-cyan-400 text-black font-bold disabled:opacity-60 cursor-pointer"
+                      >
+                        {restoringLeftovers === backup.path ? t('advLbLoading') : t('advLbRestore')}
+                      </button>
+                    )}
+                  </div>
+                  <ul className="text-[10px] text-slate-400 space-y-0.5">
+                    {backup.items.map((item) => (
+                      <li key={item.name} className="truncate" title={item.original || item.name}>
+                        {item.original || `${item.name} — ${t('advLbUnknownOrigin')}`}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
     </div>

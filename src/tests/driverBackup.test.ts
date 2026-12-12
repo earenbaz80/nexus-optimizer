@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { defaultBackupDir, listDriverBackups, restoreDrivers } from '../shared/driverBackup.js';
+import { execFileSync } from 'node:child_process';
+import { defaultBackupDir, listDriverBackups, readRestoreLog, restoreDrivers, restoreScript } from '../shared/driverBackup.js';
 
 const created: string[] = [];
 
@@ -86,6 +87,43 @@ describe('listDriverBackups', () => {
 
     const result = await listDriverBackups(root);
     expect(result.backups).toEqual([]);
+  });
+});
+
+describe('restore batch', () => {
+  it.runIf(process.platform === 'win32')('writes one result line per package of the list', () => {
+    const dir = tempDir('batch');
+    const listFile = path.join(dir, 'list.txt');
+    const logFile = path.join(dir, 'log.jsonl');
+    const scriptFile = path.join(dir, 'restore.ps1');
+    const first = path.join(dir, 'oem1.inf');
+    const second = path.join(dir, 'oem2.inf');
+    fs.writeFileSync(first, 'not a package');
+    fs.writeFileSync(second, 'not a package either');
+    fs.writeFileSync(listFile, [first, second].join('\r\n'), 'utf8');
+    fs.writeFileSync(scriptFile, restoreScript(listFile, logFile), 'utf8');
+
+    // Without administrator rights every package fails, and that is enough: the
+    // test checks the log the batch writes, not the install.
+    execFileSync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptFile
+    ], { timeout: 120000, windowsHide: true });
+
+    const rows = readRestoreLog(logFile);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => Number.isInteger(row.code))).toBe(true);
+  });
+
+  it('reads the log with a byte order mark and skips a cut line', () => {
+    const dir = tempDir('log');
+    const logFile = path.join(dir, 'log.jsonl');
+    fs.writeFileSync(
+      logFile,
+      '\uFEFF{"inf":"a.inf","code":0}\r\n{"inf":"b.inf","code":5}\r\n{"inf":"cu',
+      'utf8'
+    );
+
+    expect(readRestoreLog(logFile)).toEqual([{ code: 0 }, { code: 5 }]);
   });
 });
 

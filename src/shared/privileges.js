@@ -124,8 +124,9 @@ export function isElevationCanceled(value) {
   const text = typeof value === 'object' && value !== null
     ? `${value.message || ''} ${value.stderr || ''} ${value.code || ''}`
     : String(value ?? '');
-  // 1223 is ERROR_CANCELLED: the user dismissed the UAC prompt.
-  return /1223|canceled by the user|cancelada por el usuario|operaci[oó]n se cancel[oó]/i.test(text);
+  // 1223 is ERROR_CANCELLED: the user dismissed the UAC prompt. The key also
+  // counts, because `runElevated` replaces the Windows text with it.
+  return /1223|canceled by the user|cancelada por el usuario|operaci[oó]n se cancel[oó]|hostElevationCanceled/i.test(text);
 }
 
 /**
@@ -244,7 +245,7 @@ export function resetAdminCache() {
  * @param {{ timeout?: number }} [options]
  * @returns {Promise<{ stdout: string, stderr: string }>}
  */
-async function runElevated(file, args, options = {}) {
+export async function runElevated(file, args, options = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-elev-'));
   const inner = path.join(dir, 'run.ps1');
   const outFile = path.join(dir, 'out.txt');
