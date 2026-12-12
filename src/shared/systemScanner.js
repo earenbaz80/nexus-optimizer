@@ -643,6 +643,13 @@ function isValidRegistryValue(value) {
     return REG_VALUE_PATTERN.test(value);
 }
 /**
+ * `HKCU:\Software\...` (PowerShell) and `HKCU\Software\...` name the same
+ * hive; reg.exe only accepts the second form, so the colon is dropped here.
+ */
+function normalizeRegistryKey(key) {
+    return String(key || '').replace(/^(HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE|HKCU|HKLM):(?=\\|$)/i, '$1');
+}
+/**
  * Split a Windows uninstall command into executable + arguments WITHOUT a
  * shell. Registry strings are data, not commands: we never let cmd.exe or
  * PowerShell interpret them.
@@ -789,7 +796,8 @@ export async function executeFixRegistryItem(data) {
     if (!isWindows) {
         return { success: false, messageKey: 'hostRegistryWindowsOnly', message: 'Registry cleanup applies to Windows only.' };
     }
-    if (!data.key || !isValidRegistryKey(data.key)) {
+    const key = normalizeRegistryKey(data.key);
+    if (!key || !isValidRegistryKey(key)) {
         return { success: false, messageKey: 'hostRegistryKeyInvalid', message: 'Invalid registry key, or outside the allowed hives.' };
     }
     if (data.valueName && data.valueName !== '(Default)' && !isValidRegistryValue(data.valueName)) {
@@ -804,8 +812,8 @@ export async function executeFixRegistryItem(data) {
         let backupInfo = '';
         try {
             const queryArgs = isDefaultValue
-                ? ['query', data.key, '/ve']
-                : ['query', data.key, '/v', data.valueName];
+                ? ['query', key, '/ve']
+                : ['query', key, '/v', data.valueName];
             const { stdout } = await execFileAsync('reg.exe', queryArgs, { timeout: 5000, windowsHide: true });
             backupInfo = stdout.trim();
         } catch {
@@ -813,10 +821,10 @@ export async function executeFixRegistryItem(data) {
         }
         if (backupInfo) {
             const backupFile = path.join(os.tmpdir(), 'nexus-reg-backup-' + Date.now() + '.txt');
-            fs.writeFileSync(backupFile, 'Key: ' + data.key + '\nValue: ' + valueLabel + '\n\n' + backupInfo + '\n', 'utf8');
+            fs.writeFileSync(backupFile, 'Key: ' + key + '\nValue: ' + valueLabel + '\n\n' + backupInfo + '\n', 'utf8');
         }
 
-        await runPrivileged('reg.exe', buildRegistryDeleteArgs(data.key, data.valueName), { timeout: 10000, windowsHide: true });
+        await runPrivileged('reg.exe', buildRegistryDeleteArgs(key, data.valueName), { timeout: 10000, windowsHide: true });
 
         return {
             success: true,
@@ -875,13 +883,14 @@ export async function executeToggleStartupItem(data) {
     if (!isWindows) {
         return { success: false, messageKey: 'hostStartupWindowsOnly', message: 'Startup management through the registry applies to Windows only.' };
     }
-    if (!data.regKey || !isValidRegistryKey(data.regKey)) {
+    const regKey = normalizeRegistryKey(data.regKey);
+    if (!regKey || !isValidRegistryKey(regKey)) {
         return { success: false, messageKey: 'hostStartupKeyInvalid', message: 'Invalid startup key.' };
     }
     if (!data.valueName || !isValidRegistryValue(data.valueName)) {
         return { success: false, messageKey: 'hostStartupValueInvalid', message: 'Invalid startup value name.' };
     }
-    const id = startupBackupId(data.regKey, data.valueName);
+    const id = startupBackupId(regKey, data.valueName);
     try {
         if (data.enabled) {
             const entries = readStartupBackup();
@@ -899,14 +908,14 @@ export async function executeToggleStartupItem(data) {
         }
 
         // Read the value first: the delete below cannot be undone without it.
-        const { stdout } = await execFileAsync('reg.exe', ['query', data.regKey, '/v', data.valueName], { timeout: 5000, windowsHide: true });
+        const { stdout } = await execFileAsync('reg.exe', ['query', regKey, '/v', data.valueName], { timeout: 5000, windowsHide: true });
         const value = parseRegValue(stdout);
         if (!value) {
             return { success: false, messageKey: 'hostStartupUnreadable' };
         }
         const entries = readStartupBackup();
         entries[id] = {
-            key: data.regKey,
+            key: regKey,
             name: data.valueName,
             type: value.type,
             data: value.data,
@@ -919,7 +928,7 @@ export async function executeToggleStartupItem(data) {
             // No copy, no delete: stopping here keeps the entry working.
             return { success: false, messageKey: 'hostStartupError', messageParams: { message: failureReason(err) }, message: `Startup error: ${failureReason(err)}` };
         }
-        await runPrivileged('reg.exe', ['delete', data.regKey, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
+        await runPrivileged('reg.exe', ['delete', regKey, '/v', data.valueName, '/f'], { timeout: 10000, windowsHide: true });
         return { success: true, messageKey: 'hostStartupDisabled', messageParams: { name: data.valueName }, message: `Startup entry ${data.valueName} disabled in the registry. A copy was saved and can be restored from the app.` };
     }
     catch (err) {
