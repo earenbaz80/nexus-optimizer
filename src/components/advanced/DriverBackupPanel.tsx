@@ -34,6 +34,36 @@ function formatDate(value: string | null): string {
   return date.toLocaleString();
 }
 
+const PICK_STORAGE_KEY = 'nexus_driver_pick';
+
+// The marks per backup folder, kept so that closing the window or changing
+// backup does not make a person mark ten .inf files again.
+function readPickedMarks(): Record<string, string[]> {
+  try {
+    const raw = localStorage.getItem(PICK_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const marks: Record<string, string[]> = {};
+    for (const [folder, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!Array.isArray(value)) continue;
+      const names = value.filter((item): item is string => typeof item === 'string');
+      if (names.length > 0) marks[folder] = names;
+    }
+    return marks;
+  } catch {
+    return {};
+  }
+}
+
+function savePickedMarks(marks: Record<string, string[]>): void {
+  try {
+    localStorage.setItem(PICK_STORAGE_KEY, JSON.stringify(marks));
+  } catch {
+    // A full or blocked storage must not break the picker.
+  }
+}
+
 export const DriverBackupPanel: React.FC = () => {
   const { showToast, t } = useSystem();
   const [backups, setBackups] = useState<DriverBackup[]>([]);
@@ -63,8 +93,10 @@ export const DriverBackupPanel: React.FC = () => {
   const [pickerFolder, setPickerFolder] = useState<string | null>(null);
   const [pickerFiles, setPickerFiles] = useState<Array<{ name: string; relative: string }>>([]);
   const [pickerLoading, setPickerLoading] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [pickedMarks, setPickedMarks] = useState<Record<string, string[]>>(readPickedMarks);
+  const picked = pickerFolder ? pickedMarks[pickerFolder] ?? [] : [];
   const [confirmPicked, setConfirmPicked] = useState(false);
+  const [pickFilter, setPickFilter] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -240,6 +272,8 @@ export const DriverBackupPanel: React.FC = () => {
       const data = await res.json();
       if (data.success) {
         showToast(t('advDrvBackupDeleted'), true);
+        // The folder is gone: its marks would point at nothing.
+        setPickedFor(folder, () => []);
       } else {
         showToast(responseText(data, t, t('advDrvBackupErrDelete')));
       }
@@ -285,9 +319,24 @@ export const DriverBackupPanel: React.FC = () => {
 
   // One backup can hold 144 packages: the picker lets a person reinstall a
   // few of them instead of the whole batch.
+  const setPickedFor = (folder: string, updater: (current: string[]) => string[]) => {
+    setConfirmPicked(false);
+    setPickedMarks((current) => {
+      const names = updater(current[folder] ?? []);
+      const next = { ...current };
+      if (names.length > 0) next[folder] = names;
+      else delete next[folder];
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    savePickedMarks(pickedMarks);
+  }, [pickedMarks]);
+
   const openPicker = async (folder: string) => {
     setConfirmPicked(false);
-    setPicked([]);
+    setPickFilter('');
     if (pickerFolder === folder) {
       setPickerFolder(null);
       return;
@@ -303,7 +352,11 @@ export const DriverBackupPanel: React.FC = () => {
         setPickerFolder(null);
         return;
       }
-      setPickerFiles(Array.isArray(data.files) ? data.files : []);
+      const files: Array<{ name: string; relative: string }> = Array.isArray(data.files) ? data.files : [];
+      setPickerFiles(files);
+      // A package that left the backup cannot be restored: drop its mark.
+      const names = new Set(files.map((file) => file.relative));
+      setPickedFor(folder, (current) => current.filter((item) => names.has(item)));
     } catch {
       showToast(t('advDrvBackupErrList'));
       setPickerFolder(null);
@@ -312,9 +365,13 @@ export const DriverBackupPanel: React.FC = () => {
     }
   };
 
+  // 144 names do not fit on a screen: the filter keeps only the ones typed.
+  const pickTerm = pickFilter.trim().toLowerCase();
+  const visibleFiles = pickerFiles.filter((file) => file.relative.toLowerCase().includes(pickTerm));
+
   const togglePicked = (relative: string) => {
-    setConfirmPicked(false);
-    setPicked((current) =>
+    if (!pickerFolder) return;
+    setPickedFor(pickerFolder, (current) =>
       current.includes(relative) ? current.filter((item) => item !== relative) : [...current, relative]
     );
   };
@@ -366,7 +423,6 @@ export const DriverBackupPanel: React.FC = () => {
       setRestoring(null);
       setConfirmPicked(false);
       setPickerFolder(null);
-      setPicked([]);
     }
   };
 
@@ -522,8 +578,11 @@ export const DriverBackupPanel: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setPicked(pickerFiles.map((file) => file.relative));
-                    setConfirmPicked(false);
+                    if (!pickerFolder) return;
+                    setPickedFor(pickerFolder, (current) => [
+                      ...current,
+                      ...visibleFiles.map((file) => file.relative).filter((item) => !current.includes(item))
+                    ]);
                   }}
                   disabled={pickerLoading || pickerFiles.length === 0}
                   className="px-1.5 py-0.5 bg-slate-600 text-white disabled:opacity-60 cursor-pointer"
@@ -533,8 +592,7 @@ export const DriverBackupPanel: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setPicked([]);
-                    setConfirmPicked(false);
+                    if (pickerFolder) setPickedFor(pickerFolder, () => []);
                   }}
                   disabled={pickerLoading || picked.length === 0}
                   className="px-1.5 py-0.5 bg-slate-600 text-white disabled:opacity-60 cursor-pointer"
@@ -545,8 +603,8 @@ export const DriverBackupPanel: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setPickerFolder(null);
-                    setPicked([]);
                     setConfirmPicked(false);
+                    setPickFilter('');
                   }}
                   className="px-1.5 py-0.5 bg-slate-700 text-white cursor-pointer"
                 >
@@ -561,8 +619,19 @@ export const DriverBackupPanel: React.FC = () => {
               <p className="text-[11px] text-slate-300">{t('advDrvPickEmpty')}</p>
             ) : (
               <>
+                <input
+                  type="search"
+                  value={pickFilter}
+                  onChange={(event) => setPickFilter(event.target.value)}
+                  placeholder={t('advDrvPickFilter')}
+                  aria-label={t('advDrvPickFilter')}
+                  className="w-full px-2 py-1 text-[11px] font-mono bg-black/40 border border-cyan-700/60 text-slate-100 placeholder:text-slate-500"
+                />
+                {visibleFiles.length === 0 && (
+                  <p className="text-[11px] text-slate-300">{t('advDrvPickNoMatch')}</p>
+                )}
                 <ul className="max-h-52 overflow-y-auto space-y-0.5 text-[11px] font-mono">
-                  {pickerFiles.map((file) => (
+                  {visibleFiles.map((file) => (
                     <li key={file.relative}>
                       <label className="flex items-center gap-2 cursor-pointer text-slate-200 break-all">
                         <input
