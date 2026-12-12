@@ -59,6 +59,7 @@ import {
   isMutationAllowed,
   shouldIssueSessionCookie
 } from './src/shared/requestOrigin.js';
+import { registerAdvancedRoutes } from './server/advancedTools.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -634,6 +635,10 @@ export async function createApp() {
     const result = await executeDeepSystemClean(targets);
     res.json(result);
   });
+
+  // 10b. Advanced tools: disk searches, shredder, boot time, leftovers, driver
+  // backups, winget updates, process detail and the power timer.
+  registerAdvancedRoutes(app);
 
   // 11. Kill Real Host Process (validated: real PID, real owner, no critical process)
   // The list and the name read are shared with the packaged app

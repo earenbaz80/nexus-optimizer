@@ -19,6 +19,7 @@ import {
   Download,
   RefreshCw,
   Flame,
+  Layers,
   ChevronDown
 } from 'lucide-react';
 
@@ -37,7 +38,8 @@ type NavEntry = {
 const DEFAULT_OPEN_GROUPS: Record<string, boolean> = {
   maintenance: true,
   system: true,
-  tools: true
+  tools: true,
+  advanced: true
 };
 
 function readOpenGroups(): Record<string, boolean> {
@@ -103,13 +105,15 @@ export const SidebarNav: React.FC = () => {
     { id: 'presets', labelKey: 'navPresets', hotkey: '', icon: Sparkles },
     { id: 'services', labelKey: 'navServices', hotkey: '', icon: Settings },
     { id: 'winupdate', labelKey: 'navWinUpdate', hotkey: '', icon: RefreshCw },
+    { id: 'advanced', labelKey: 'navAdvanced', hotkey: '', icon: Layers },
     { id: 'settings', labelKey: 'navSettings', hotkey: 'F8', icon: Settings }
   ];
 
   const navGroups = [
     { id: 'maintenance', labelKey: 'navGroupMaintenance', itemIds: ['dashboard', 'registry', 'startup', 'uninstaller'] },
     { id: 'system', labelKey: 'navGroupSystem', itemIds: ['drivers', 'monitor', 'services', 'winupdate', 'settings'] },
-    { id: 'tools', labelKey: 'navGroupTools', itemIds: ['toolkit', 'tweaks', 'wintools', 'appinstaller', 'presets'] }
+    { id: 'tools', labelKey: 'navGroupTools', itemIds: ['toolkit', 'tweaks', 'wintools', 'appinstaller', 'presets'] },
+    { id: 'advanced', labelKey: 'navGroupAdvanced', itemIds: ['advanced'] }
   ];
 
   const quickActions: NavEntry[] = [

@@ -22,6 +22,7 @@ const AppInstallerPanel = lazy(() => import('./components/apps/AppInstallerPanel
 const PresetsPanel = lazy(() => import('./components/presets/PresetsPanel').then(m => ({ default: m.PresetsPanel })));
 const ServiceManager = lazy(() => import('./components/services/ServiceManager').then(m => ({ default: m.ServiceManager })));
 const WindowsUpdatePanel = lazy(() => import('./components/windows/WindowsUpdatePanel').then(m => ({ default: m.WindowsUpdatePanel })));
+const AdvancedToolsPanel = lazy(() => import('./components/advanced/AdvancedToolsPanel').then(m => ({ default: m.AdvancedToolsPanel })));
 import { NotificationToast } from './components/common/NotificationToast';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { 
@@ -295,6 +296,7 @@ const AppContent: React.FC = () => {
             {activeTab === 'presets' && <PresetsPanel />}
             {activeTab === 'services' && <ServiceManager />}
             {activeTab === 'winupdate' && <WindowsUpdatePanel />}
+            {activeTab === 'advanced' && <AdvancedToolsPanel />}
           </Suspense>
         </main>
       </div>

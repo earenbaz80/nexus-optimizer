@@ -53,7 +53,8 @@ export type NavigationTab =
   | 'appinstaller'
   | 'presets'
   | 'services'
-  | 'winupdate';
+  | 'winupdate'
+  | 'advanced';
 
 export type BoostProfile = 'balanced' | 'gaming' | 'performance' | 'eco' | 'work';
 
