@@ -978,10 +978,20 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     // Without this guard the interval stacked overlapping reads, which is how
     // six process/host reads ended up in flight at once.
     let sampling = false;
-    const sampleHost = async () => {
+    /**
+     * Reads the host and merges it into the UI state.
+     *
+     * `full` also reads the process table and the ping and records a point in
+     * the series. The early retries after mount pass `false`: they only wait
+     * for the WMI snapshot (temperature, disk, GPU), and adding a point every
+     * 700 ms would draw a burst at the start of the chart.
+     */
+    const sampleHost = async (full = true): Promise<RealHostInfo | null> => {
       // A hidden window (minimized, on another desktop, in the background) is
       // not sampled: the series only holds measurements taken while visible.
-      if (sampling || isCancelled || !isTelemetryVisible(currentVisibility())) return;
+      if (sampling || isCancelled || !isTelemetryVisible(currentVisibility())) {
+        return null;
+      }
       sampling = true;
 
       try {
@@ -990,11 +1000,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         // refreshed them by hand or reopened the view.
         const [host, pingRes, procRows] = await Promise.all([
           fetchRealHostInfo(),
-          measureRealPing(),
-          fetchRealHostProcesses()
+          full ? measureRealPing() : Promise.resolve(null),
+          full ? fetchRealHostProcesses() : Promise.resolve([])
         ]);
 
-        if (isCancelled) return;
+        if (isCancelled) return null;
 
         // A failed read returns no rows: keep the list instead of blanking it.
         if (procRows.length > 0) setProcesses(toProcessItems(procRows));
@@ -1057,7 +1067,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ? Number((realDiskRead + realDiskWrite).toFixed(1))
               : null;
 
-          const nextTimeSeries = appendTelemetryPoint(prev.historyTimeSeries, {
+          const nextTimeSeries = !full ? prev.historyTimeSeries : appendTelemetryPoint(prev.historyTimeSeries, {
             // A gap stays a gap: the point records null, so the series shows a
             // hole instead of a 0% reading nobody measured.
             cpu: cpuLoad,
@@ -1093,11 +1103,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
           }
 
-          const nextCpuHistory = cpuLoad === null ? prev.history.cpu : appendHistoryValue(prev.history.cpu, cpuLoad);
-          const nextRamHistory = ramPct === null ? prev.history.ram : appendHistoryValue(prev.history.ram, ramPct);
+          const nextCpuHistory = !full || cpuLoad === null ? prev.history.cpu : appendHistoryValue(prev.history.cpu, cpuLoad);
+          const nextRamHistory = !full || ramPct === null ? prev.history.ram : appendHistoryValue(prev.history.ram, ramPct);
           const nextDiskHistory =
-            diskTotalMbps === null ? prev.history.disk : appendHistoryValue(prev.history.disk, Math.round(diskTotalMbps));
-          const nextNetHistory = appendHistoryValue(prev.history.net, pingRes?.latencyMs ?? null);
+            !full || diskTotalMbps === null ? prev.history.disk : appendHistoryValue(prev.history.disk, Math.round(diskTotalMbps));
+          const nextNetHistory = full
+            ? appendHistoryValue(prev.history.net, pingRes?.latencyMs ?? null)
+            : prev.history.net;
 
           return {
             ...prev,
@@ -1125,8 +1137,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             gpuDetails: host?.gpuDetails || prev.gpuDetails
           };
         });
+        return host || null;
       } catch (err) {
         console.warn('Telemetry poll error:', err);
+        return null;
       } finally {
         sampling = false;
       }
@@ -1136,7 +1150,19 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     // nothing measured; then on every interval, plus an immediate refresh when
     // the window becomes visible again.
     void sampleHost();
-    const interval = setInterval(sampleHost, TELEMETRY_POLL_MS);
+    // The mount sample runs before the WMI snapshot lands (about 2 s on a cold
+    // start), so temperature, disk counters and cores are still missing. Retry
+    // every 500 ms from 1.5 s until the snapshot answers, instead of waiting
+    // the whole 5 s interval.
+    let earlyTimer: ReturnType<typeof setTimeout> | null = null;
+    const earlySample = async (attempt: number) => {
+      const host = await sampleHost(false);
+      const hasSnapshot = host != null && typeof host.cpuTemp === 'number';
+      if (isCancelled || hasSnapshot || attempt >= 4) return;
+      earlyTimer = setTimeout(() => void earlySample(attempt + 1), 500);
+    };
+    earlyTimer = setTimeout(() => void earlySample(0), 1500);
+    const interval = setInterval(() => void sampleHost(), TELEMETRY_POLL_MS);
     const onVisibilityChange = () => {
       if (isTelemetryVisible(currentVisibility())) void sampleHost();
     };
@@ -1146,6 +1172,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     return () => {
       isCancelled = true;
+      if (earlyTimer) clearTimeout(earlyTimer);
       clearInterval(interval);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
