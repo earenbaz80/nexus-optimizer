@@ -11,6 +11,15 @@ export let cachedWinHw = null;
 let lastWinHwFetchTime = 0;
 
 /**
+ * One snapshot at a time. The temperature retries ask every 500 ms while the
+ * first snapshot is still running, and each ask used to spawn its own WMI
+ * child: six children during the boot, all asking the same thing and holding
+ * the slots the lists needed.
+ * @type {Promise<any> | null}
+ */
+let inFlightHw = null;
+
+/**
  * Windows hardware cache (WMI via PowerShell). Valid for 45s, then refetched.
  * Returns the cached object or null when unavailable. Never fabricates fallbacks.
  */
@@ -20,7 +29,14 @@ export async function getWindowsHardwareCached() {
   if (cachedWinHw && now - lastWinHwFetchTime < 45000) {
     return cachedWinHw;
   }
+  if (inFlightHw) return inFlightHw;
+  inFlightHw = fetchWindowsHardware(now).finally(() => {
+    inFlightHw = null;
+  });
+  return inFlightHw;
+}
 
+async function fetchWindowsHardware(now) {
   try {
     const psScript = `
 $ProgressPreference = 'SilentlyContinue'
@@ -62,12 +78,9 @@ $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorActi
   return cachedWinHw;
 }
 
-// Eager initial hardware query (Windows only)
-if (process.platform === 'win32') {
-  setTimeout(() => {
-    getWindowsHardwareCached().catch(() => {});
-  }, 100);
-}
+// No eager query here: this module is also loaded by the local API server, and
+// that copy spawned its own WMI snapshot at start for a port the window was
+// not reading yet. The first caller (`getRealSystemInfo`) starts the read.
 
 /**
  * Real CPU details. Uses cached WMI data on Windows, /proc/cpuinfo on Linux.

@@ -478,7 +478,9 @@ export async function fetchRealHostProcesses(): Promise<RealHostProcess[]> {
   if (typeof window !== 'undefined' && window.electronAPI?.getProcesses) {
     try {
       const procs = await window.electronAPI.getProcesses();
-      if (Array.isArray(procs) && procs.length > 0) return procs;
+      // An empty list is an answer. Falling back to the HTTP API after it read
+      // "none" spawned the same PowerShell query a second time.
+      if (Array.isArray(procs)) return procs;
     } catch (err) {
       console.warn('Electron getProcesses error:', err);
     }
@@ -502,7 +504,7 @@ export async function fetchRealHostDrivers(): Promise<any[]> {
   if (typeof window !== 'undefined' && window.electronAPI?.getDrivers) {
     try {
       const drvs = await window.electronAPI.getDrivers();
-      if (Array.isArray(drvs) && drvs.length > 0) return drvs;
+      if (Array.isArray(drvs)) return drvs;
     } catch (err) {
       console.warn('Electron getDrivers error:', err);
     }
@@ -559,7 +561,7 @@ export async function fetchRealHostServices(): Promise<any[]> {
   if (typeof window !== 'undefined' && window.electronAPI?.getStartupItems) {
     try {
       const items = await window.electronAPI.getStartupItems();
-      if (Array.isArray(items) && items.length > 0) return localizeEntries(items);
+      if (Array.isArray(items)) return localizeEntries(items);
     } catch (err) {
       console.warn('Electron getStartupItems error:', err);
     }
@@ -583,7 +585,7 @@ export async function fetchRealHostConfiguration(): Promise<any[]> {
   if (typeof window !== 'undefined' && window.electronAPI?.getRegistryIssues) {
     try {
       const issues = await window.electronAPI.getRegistryIssues();
-      if (Array.isArray(issues) && issues.length > 0) return localizeEntries(issues);
+      if (Array.isArray(issues)) return localizeEntries(issues);
     } catch (err) {
       console.warn('Electron getRegistryIssues error:', err);
     }

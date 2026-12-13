@@ -104,9 +104,32 @@ async function readCounters() {
 }
 
 /**
+ * The telemetry poll asks every 5 s, and each ask used to spawn a new
+ * `powershell.exe` (two when the primary source failed). During the boot those
+ * children took the slots the inventories needed. One sample every
+ * `MIN_SAMPLE_MS` is enough for a rate: the callers share the read in flight
+ * and get the last rate in between.
+ */
+export const MIN_SAMPLE_MS = 4500;
+
+let inFlightSample = null;
+let lastSampleAt = 0;
+let lastReading = null;
+
+/**
  * @returns {Promise<{ downMbps: number|null, upMbps: number|null, windowSec: number|null }>}
  */
 export async function readNetworkThroughput() {
+  if (inFlightSample) return inFlightSample;
+  if (lastReading && Date.now() - lastSampleAt < MIN_SAMPLE_MS) return lastReading;
+  inFlightSample = sampleThroughput().finally(() => {
+    inFlightSample = null;
+  });
+  return inFlightSample;
+}
+
+async function sampleThroughput() {
+  lastSampleAt = Date.now();
   const counters = await readCounters();
   const now = Date.now();
   if (!counters) {
@@ -116,16 +139,23 @@ export async function readNetworkThroughput() {
 
   const previous = previousSample;
   previousSample = { at: now, ...counters };
-  if (!previous) return NO_READING();
+  if (!previous) {
+    lastReading = NO_READING();
+    return lastReading;
+  }
 
   const seconds = (now - previous.at) / 1000;
-  if (!Number.isFinite(seconds) || seconds < 0.2) return NO_READING();
+  if (!Number.isFinite(seconds) || seconds < 0.2) {
+    lastReading = NO_READING();
+    return lastReading;
+  }
 
   const downBytes = Math.max(0, counters.rxBytes - previous.rxBytes);
   const upBytes = Math.max(0, counters.txBytes - previous.txBytes);
-  return {
+  lastReading = {
     downMbps: Number(((downBytes * 8) / 1e6 / seconds).toFixed(2)),
     upMbps: Number(((upBytes * 8) / 1e6 / seconds).toFixed(2)),
     windowSec: Number(seconds.toFixed(1))
   };
+  return lastReading;
 }
