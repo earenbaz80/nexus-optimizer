@@ -4,7 +4,11 @@ import { execFile } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { wrapPowerShellScript } from '../shared/powerShellScript.js';
+import {
+  POWER_SHELL_SCRIPT_BOM,
+  wrapPowerShellScript,
+  writePowerShellScript
+} from '../shared/powerShellScript.js';
 
 describe('wrapPowerShellScript', () => {
   it('convierte errores de cmdlet en terminantes', () => {
@@ -64,4 +68,36 @@ describe('wrapPowerShellScript', () => {
       }
     }
   );
+});
+
+describe('writePowerShellScript', () => {
+  it('escribe el .ps1 en UTF-8 con BOM, para que PowerShell no lo lea como ANSI', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-bom-'));
+    const file = path.join(dir, 'restore.ps1');
+    try {
+      writePowerShellScript(
+        file,
+        "$items = [System.IO.File]::ReadAllLines('C:\\Users\\José\\Temp\\list.txt')"
+      );
+
+      const bytes = fs.readFileSync(file);
+      // 0xEF 0xBB 0xBF: sin estos bytes, Windows PowerShell 5.1 lee ANSI y la
+      // ruta con tilde llega corrupta.
+      expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+      expect(bytes.subarray(3).toString('utf8')).toContain('José');
+    } finally {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
+  });
+
+  it('acepta un script vacío y deja solo el BOM', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-bom-'));
+    const file = path.join(dir, 'empty.ps1');
+    try {
+      writePowerShellScript(file, '');
+      expect(fs.readFileSync(file).toString('utf8')).toBe(POWER_SHELL_SCRIPT_BOM);
+    } finally {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
+  });
 });

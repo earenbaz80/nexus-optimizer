@@ -15,6 +15,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { errorDetail } from './errorDetail.js';
+import { writePowerShellScript } from './powerShellScript.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -252,7 +253,7 @@ export async function runElevated(file, args, options = {}) {
   const codeFile = path.join(dir, 'code.txt');
 
   try {
-    fs.writeFileSync(inner, buildElevatedWrapperScript({ file, args, outFile, codeFile }), 'utf8');
+    writePowerShellScript(inner, buildElevatedWrapperScript({ file, args, outFile, codeFile }));
     const launch = buildElevationLaunch(inner);
 
     // The wait must cover the user's decision at the Windows prompt, which is

@@ -36,7 +36,7 @@ import {
   isPermissionError,
   psQuote
 } from './src/shared/privileges.js';
-import { wrapPowerShellScript } from './src/shared/powerShellScript.js';
+import { wrapPowerShellScript, writePowerShellScript } from './src/shared/powerShellScript.js';
 import { defaultTweakStateFile, loadTweakState, saveTweakState } from './src/shared/tweakJournal.js';
 import {
   POWER_PROFILE_IDS,
@@ -1008,7 +1008,7 @@ export async function createApp() {
             // made the tweak report success without a single step.
             if (!psScript) throw new Error('El paso no tiene comando que ejecutar.');
             const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
-            fs.writeFileSync(tmpFile, psScript, 'utf8');
+            writePowerShellScript(tmpFile, psScript);
             try {
               await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
             } finally {
@@ -1024,7 +1024,7 @@ export async function createApp() {
         for (const s of scripts) {
           await attempt({ key: 'tweakStepInvokedScript' }, async () => {
             const tmpFile = path.join(os.tmpdir(), `nexus-tweak-${Date.now()}.ps1`);
-            fs.writeFileSync(tmpFile, wrapPowerShellScript(s), 'utf8');
+            writePowerShellScript(tmpFile, wrapPowerShellScript(s));
             try {
               await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
             } finally {
@@ -1475,7 +1475,7 @@ export async function createApp() {
         for (const s of scripts) {
           await attempt({ key: 'hostScriptStep' }, async () => {
             const tmpFile = path.join(os.tmpdir(), `nexus-preset-${Date.now()}.ps1`);
-            fs.writeFileSync(tmpFile, wrapPowerShellScript(s), 'utf8');
+            writePowerShellScript(tmpFile, wrapPowerShellScript(s));
             try {
               await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 60000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
             } finally {
@@ -1558,7 +1558,7 @@ export async function createApp() {
     try {
       const psScript = buildDisableScheduledTaskScript(taskName, resolvedTaskPath);
       const tmpFile = path.join(os.tmpdir(), `nexus-taskdis-${Date.now()}.ps1`);
-      fs.writeFileSync(tmpFile, psScript, 'utf8');
+      writePowerShellScript(tmpFile, psScript);
       try {
         await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile], { timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024 * 10 });
       } finally {

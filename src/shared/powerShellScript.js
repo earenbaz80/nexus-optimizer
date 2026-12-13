@@ -9,6 +9,24 @@
  *
  * Kept as plain ESM + JSDoc so it can be tested without running anything.
  */
+import fs from 'fs';
+
+/** byte order mark: Windows PowerShell 5.1 reads a .ps1 without one as ANSI. */
+export const POWER_SHELL_SCRIPT_BOM = '\ufeff';
+
+/**
+ * Writes a temporary .ps1 as UTF-8 with a BOM.
+ *
+ * `powershell.exe -File` decodes a BOM-less file with the system code page, so
+ * a path with a tilde or an ñ (`C:\\Users\\José\\AppData\\Local\\Temp`) arrived
+ * corrupted and the script could not find its own list or output files.
+ *
+ * @param {string} file
+ * @param {unknown} script
+ */
+export function writePowerShellScript(file, script) {
+  fs.writeFileSync(file, POWER_SHELL_SCRIPT_BOM + String(script ?? ''), 'utf8');
+}
 
 /**
  * @param {unknown} script

@@ -23,6 +23,7 @@ import {
   runPrivileged
 } from './privileges.js';
 import { moveFolderToRecycleBin } from './recycleBin.js';
+import { writePowerShellScript } from './powerShellScript.js';
 
 const isWindows = process.platform === 'win32';
 
@@ -454,7 +455,7 @@ export async function restoreDrivers(folder, { runner, backupDir = defaultBackup
   let failure = null;
   try {
     fs.writeFileSync(listFile, selected.join('\r\n'), 'utf8');
-    fs.writeFileSync(scriptFile, restoreScript(listFile, logFile, stopFile), 'utf8');
+    writePowerShellScript(scriptFile, restoreScript(listFile, logFile, stopFile));
     activeRestore = { logFile, stopFile, total: selected.length };
     if (runner) {
       await runner({ listFile, logFile, scriptFile, total: selected.length });
