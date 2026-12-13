@@ -121,6 +121,8 @@ export const DiskSpaceAnalyzer: React.FC = () => {
   const [selectedItem, setSelectedItem] = useState<TreemapItem | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  // Until the host answers, an empty tree means "not read yet", not "no files".
+  const [disksRead, setDisksRead] = useState(false);
 
   const pathStack = pathIds
     .map((id) => findNode(directoryTree, id))
@@ -178,6 +180,8 @@ export const DiskSpaceAnalyzer: React.FC = () => {
         }
       } catch (err) {
         console.warn('Failed to load real disks in analyzer:', err);
+      } finally {
+        if (!isCancelled) setDisksRead(true);
       }
     };
 
@@ -288,7 +292,10 @@ export const DiskSpaceAnalyzer: React.FC = () => {
               <div className="flex items-center justify-between text-xs sm:text-[13px] text-cyan-300 font-bold px-0.5">
                 <span>{t('treemap_partition_map')}</span>
                 <span className="text-yellow-300 tabular-nums font-orbitron">
-                  {t('active_folder_label')}: {currentFolderUsedGb.toFixed(1)} GB
+                  {/* 0.0 GB before the disks are read is not a size. */}
+                  {disksRead
+                    ? `${t('active_folder_label')}: ${currentFolderUsedGb.toFixed(1)} GB`
+                    : `${t('active_folder_label')}: —`}
                 </span>
               </div>
 
@@ -344,13 +351,17 @@ export const DiskSpaceAnalyzer: React.FC = () => {
                   ) : (
                     <div className="col-span-full flex flex-col items-center justify-center p-6 text-slate-300">
                       <FolderSearch className="w-8 h-8 text-cyan-400 mb-2 animate-pulse" />
-                      <span className="text-xs sm:text-sm text-white font-bold">{t('treemap_clean_folder')}</span>
-                      <button
-                        onClick={() => handleGoToBreadcrumb(0)}
-                        className="mt-2 px-3 py-1.5 bg-cyan-400 text-black text-xs sm:text-[13px] font-bold cursor-pointer font-orbitron"
-                      >
-                        {t('treemap_back_root')}
-                      </button>
+                      <span className="text-xs sm:text-sm text-white font-bold">
+                        {disksRead ? t('treemap_clean_folder') : t('treemap_disks_reading')}
+                      </span>
+                      {disksRead && (
+                        <button
+                          onClick={() => handleGoToBreadcrumb(0)}
+                          className="mt-2 px-3 py-1.5 bg-cyan-400 text-black text-xs sm:text-[13px] font-bold cursor-pointer font-orbitron"
+                        >
+                          {t('treemap_back_root')}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

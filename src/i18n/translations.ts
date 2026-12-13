@@ -88,6 +88,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     treemap_partition_map: "MAPA VISUAL DE PARTICIONES (Haz clic para explorar / zoom)",
     active_folder_label: "Carpeta activa",
     treemap_clean_folder: "Esta carpeta está limpia o no contiene subdirectorios.",
+    treemap_disks_reading: "Leyendo los discos…",
     treemap_back_root: "Volver al inicio",
     registry_entry_count: "ENTRADAS",
     // Native Scripts
@@ -1831,6 +1832,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     treemap_partition_map: "VISUAL PARTITION MAP (Click to explore / zoom)",
     active_folder_label: "Active folder",
     treemap_clean_folder: "This folder is clean or contains no subdirectories.",
+    treemap_disks_reading: "Reading the disks…",
     treemap_back_root: "Back to the top",
     registry_entry_count: "ENTRIES",
     // Native Scripts
@@ -3094,6 +3096,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     treemap_partition_map: "VISUELLE PARTITIONSKARTE (Klicken zum Erkunden)",
     active_folder_label: "Aktiver Ordner",
     treemap_clean_folder: "Dieser Ordner ist sauber oder enthält keine Unterordner.",
+    treemap_disks_reading: "Datenträger werden gelesen…",
     treemap_back_root: "Zurück zum Anfang",
     registry_entry_count: "EINTRÄGE",
     // Native Scripts
@@ -4589,6 +4592,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     treemap_partition_map: "CARTE VISUELLE DES PARTITIONS (Cliquer pour zoomer)",
     active_folder_label: "Dossier actif",
     treemap_clean_folder: "Ce dossier est propre ou ne contient aucun sous-dossier.",
+    treemap_disks_reading: "Lecture des disques…",
     treemap_back_root: "Retour au début",
     registry_entry_count: "ENTRÉES",
     // Native Scripts
@@ -6084,6 +6088,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     treemap_partition_map: "MAPPA VISIVA PARTIZIONI (Clicca per zoomare)",
     active_folder_label: "Cartella attiva",
     treemap_clean_folder: "Questa cartella è pulita o non ha sottocartelle.",
+    treemap_disks_reading: "Lettura dei dischi…",
     treemap_back_root: "Torna all'inizio",
     registry_entry_count: "VOCI",
     // Native Scripts
@@ -7579,6 +7584,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     treemap_partition_map: "MAPA VISUAL DE PARTIÇÕES (Clique para navegar)",
     active_folder_label: "Pasta ativa",
     treemap_clean_folder: "Esta pasta está limpa ou não contém subpastas.",
+    treemap_disks_reading: "Lendo os discos…",
     treemap_back_root: "Voltar ao início",
     registry_entry_count: "ENTRADAS",
     // Native Scripts
@@ -9074,6 +9080,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     treemap_partition_map: "ビジュアル パーティション マップ (クリックして探索)",
     active_folder_label: "アクティブ フォルダ",
     treemap_clean_folder: "このフォルダは空かサブディレクトリを含みません。",
+    treemap_disks_reading: "ディスクを読み込み中…",
     treemap_back_root: "先頭に戻る",
     registry_entry_count: "項目",
     // Native Scripts

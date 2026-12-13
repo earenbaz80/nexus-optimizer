@@ -95,29 +95,9 @@ const AppContent: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [setActiveTab, scanState, startSystemScan, boostProfile, setBoostProfile]);
 
-  // Initializing state: probing real hardware
-  if (!hasCheckedSystem && isInspectingHardware) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-soft)] text-cyan-300 font-mono p-4">
-        <div className="w-full max-w-lg border-2 border-cyan-400 bg-[var(--chrome)] p-4 space-y-3 shadow-[0_0_20px_rgba(0,255,255,0.4)]">
-          <div className="flex items-center gap-2 border-b border-cyan-500 pb-2">
-            <Cpu className="w-5 h-5 text-yellow-300 animate-spin" />
-            <span className="font-bold text-sm text-yellow-300">NEXUS BIOS / POST TELEMETRY</span>
-          </div>
-          <div className="text-xs space-y-1.5 text-slate-200">
-            <p>&gt; {t('appPostCpu')}</p>
-            <p>&gt; {t('appPostOs')}</p>
-            <p>&gt; {t('appPostGpu')}</p>
-            <p className="text-yellow-300 font-bold">&gt; {t('appPostDirective')}</p>
-          </div>
-          <div className="pt-2 flex items-center justify-center gap-2 text-xs text-cyan-300">
-            <RefreshCw className="w-4 h-4 animate-spin text-cyan-400" />
-            <span>{t('appPostValidating')}</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // While the host read is in flight the shell draws with its placeholders.
+  // Blocking it behind a boot card held the whole window back for as long as a
+  // single PowerShell read took, so the readings fill in as they arrive.
 
   // 0. Host layer: the local server did not answer. This is not a mobile
   // device, so it must not show the "computers only" guard; it says what
@@ -165,8 +145,9 @@ const AppContent: React.FC = () => {
     );
   }
 
-  // 1. Restriction: Mobile or Tablet Devices Blocked
-  if (!isDesktopEnvironment) {
+  // 1. Restriction: Mobile or Tablet Devices Blocked. The check runs only after
+  // the host answered: before that, "not read yet" is not "not a desktop".
+  if (hasCheckedSystem && !isDesktopEnvironment) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6 selection:bg-rose-500">
         <div className="max-w-xl w-full border-4 border-rose-500 bg-[var(--chrome)] p-6 space-y-4 shadow-[0_0_30px_rgba(244,63,94,0.5)]">
@@ -205,7 +186,7 @@ const AppContent: React.FC = () => {
   }
 
   // 2. Restriction: Unsupported Operating System (Not Windows or Linux)
-  if (!isSupportedOS) {
+  if (hasCheckedSystem && !isSupportedOS) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
         <div className="max-w-xl w-full border-4 border-rose-600 bg-[var(--chrome)] p-6 space-y-4 shadow-[0_0_30px_rgba(225,29,72,0.5)]">
@@ -243,7 +224,7 @@ const AppContent: React.FC = () => {
   }
 
   // 3. Restriction: No Real Hardware Detected (Show Nothing / Empty Guard)
-  if (!isRealHardwareDetected) {
+  if (hasCheckedSystem && !isRealHardwareDetected) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
         <div className="max-w-lg w-full border-2 border-yellow-400 bg-[var(--chrome)] p-5 space-y-3 shadow-[0_0_20px_rgba(234,179,8,0.4)]">
