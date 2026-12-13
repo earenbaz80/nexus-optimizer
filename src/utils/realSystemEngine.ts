@@ -318,7 +318,9 @@ async function checkJsonEndpoint(url: string, init?: RequestInit): Promise<Respo
   try {
     const res = await fetch(url, init);
     const ct = res.headers.get('content-type') || '';
-    if (res.ok && ct.includes('application/json')) {
+    // A JSON answer is this host's answer, error included: the caller shows the
+    // error it carries instead of waiting for every other port to fail.
+    if (ct.includes('application/json')) {
       return res;
     }
   } catch {
