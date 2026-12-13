@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import { permissionFailure } from '../src/shared/privileges.js';
-import { scanLargeFiles, scanDuplicates, scanEmptyFolders, shredFile } from '../src/shared/spaceScan.js';
+import { scanLargeFiles, scanDuplicates, scanEmptyFolders, shredFile, createScannedFiles } from '../src/shared/spaceScan.js';
 import { readBootEvents } from '../src/shared/bootTime.js';
 import {
   scanLeftovers,
@@ -36,15 +36,36 @@ function text(value: unknown): string {
  *  winget updates, process detail and the power timer. Each route answers the
  *  result its module built: no value is filled in here. */
 export function registerAdvancedRoutes(app: Express): void {
+  // A scan of this app instance records every file it offered. The shredder
+  // accepts only those paths: a request cannot erase a file that never came
+  // from a list the person saw.
+  const scanned = createScannedFiles();
+  const rememberScan = (reply: unknown): void => {
+    const data = reply as {
+      files?: Array<{ path?: unknown }>;
+      groups?: Array<{ files?: unknown }>;
+    } | null;
+    if (!data) return;
+    const paths: string[] = [];
+    for (const file of Array.isArray(data.files) ? data.files : []) {
+      if (file && typeof file.path === 'string') paths.push(file.path);
+    }
+    for (const group of Array.isArray(data.groups) ? data.groups : []) {
+      if (!group || !Array.isArray(group.files)) continue;
+      for (const file of group.files) if (typeof file === 'string') paths.push(file);
+    }
+    scanned.remember(paths);
+  };
+
   app.get('/api/system/space/large', async (req, res) => {
     try {
-      res.json(
-        await scanLargeFiles({
-          root: text(req.query.root),
-          minMb: number(req.query.minMb, 50),
-          limit: number(req.query.limit, 200)
-        })
-      );
+      const reply = await scanLargeFiles({
+        root: text(req.query.root),
+        minMb: number(req.query.minMb, 50),
+        limit: number(req.query.limit, 200)
+      });
+      rememberScan(reply);
+      res.json(reply);
     } catch (err) {
       res.status(500).json(await permissionFailure(err));
     }
@@ -52,13 +73,13 @@ export function registerAdvancedRoutes(app: Express): void {
 
   app.get('/api/system/space/duplicates', async (req, res) => {
     try {
-      res.json(
-        await scanDuplicates({
-          root: text(req.query.root),
-          minKb: number(req.query.minKb, 512),
-          limit: number(req.query.limit, 100)
-        })
-      );
+      const reply = await scanDuplicates({
+        root: text(req.query.root),
+        minKb: number(req.query.minKb, 512),
+        limit: number(req.query.limit, 100)
+      });
+      rememberScan(reply);
+      res.json(reply);
     } catch (err) {
       res.status(500).json(await permissionFailure(err));
     }
@@ -75,8 +96,13 @@ export function registerAdvancedRoutes(app: Express): void {
   app.post('/api/system/space/shred', async (req, res) => {
     const target = text(req.body?.path);
     if (!target) return res.json({ success: false, errorKey: 'advShredMissingPath' });
+    if (!scanned.has(target)) {
+      return res.status(403).json({ success: false, errorKey: 'advShredNotScanned' });
+    }
     try {
-      res.json(await shredFile(target, { passes: number(req.body?.passes, 3) }));
+      const reply = await shredFile(target, { passes: number(req.body?.passes, 3) });
+      if (reply.success) scanned.take(target);
+      res.json(reply);
     } catch (err) {
       res.status(500).json(await permissionFailure(err));
     }

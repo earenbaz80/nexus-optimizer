@@ -11,6 +11,7 @@
  *   returning an empty list that reads as "nothing found".
  */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { execFile } from 'child_process';
 import { pipeline } from 'stream/promises';
@@ -56,6 +57,42 @@ export function isValidRootPath(value) {
   } catch {
     return false;
   }
+}
+
+/** True when `child` is `parent` or lives below it. */
+function isInside(parent, child) {
+  const relative = path.relative(parent, child);
+  return relative === '' || (Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+/**
+ * Folders the space scans may walk.
+ *
+ * The scans fill the shredder's list, so a folder the person is not meant to
+ * touch must never reach it. Allowed: anything under the home folder or the
+ * temp folder and, on Windows, any folder on a drive other than the system
+ * one. The check uses the real path, so a junction cannot stand in for
+ * `C:\\Windows`.
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isAllowedScanRoot(value) {
+  if (!isValidRootPath(value)) return false;
+  let real;
+  let home;
+  let temp;
+  try {
+    real = fs.realpathSync(path.resolve(String(value).trim()));
+    home = fs.realpathSync(os.homedir());
+    temp = fs.realpathSync(os.tmpdir());
+  } catch {
+    return false;
+  }
+  if (isInside(home, real) || isInside(temp, real)) return true;
+  if (!isWindows) return false;
+  const systemDrive = (process.env.SystemDrive || 'C:').replace(/[\\/]+$/, '').toLowerCase();
+  const drive = path.parse(real).root.replace(/[\\/]+$/, '').toLowerCase();
+  return Boolean(drive) && drive !== systemDrive;
 }
 
 /** Row format written by the PowerShell scans: `<bytes>\t<path>`. */
@@ -325,6 +362,7 @@ async function unixEmptyFolders(root) {
  */
 export async function scanLargeFiles({ root, minMb = LIMITS.minMb.fallback, limit = LIMITS.limit.fallback } = {}) {
   if (!isValidRootPath(root)) return { success: false, errorKey: 'advInvalidRoot' };
+  if (!isAllowedScanRoot(root)) return { success: false, errorKey: 'advScanRootNotAllowed' };
   const size = clampInt(minMb, LIMITS.minMb);
   const max = clampInt(limit, LIMITS.limit);
   try {
@@ -349,6 +387,7 @@ export async function scanLargeFiles({ root, minMb = LIMITS.minMb.fallback, limi
  */
 export async function scanDuplicates({ root, minKb = LIMITS.minKb.fallback, limit = LIMITS.limit.fallback } = {}) {
   if (!isValidRootPath(root)) return { success: false, errorKey: 'advInvalidRoot' };
+  if (!isAllowedScanRoot(root)) return { success: false, errorKey: 'advScanRootNotAllowed' };
   if (!isWindows) return { success: false, errorKey: 'advDuplicatesWindowsOnly' };
   const size = clampInt(minKb, LIMITS.minKb);
   const max = clampInt(limit, LIMITS.limit);
@@ -372,6 +411,7 @@ export async function scanDuplicates({ root, minKb = LIMITS.minKb.fallback, limi
  */
 export async function scanEmptyFolders({ root, limit = LIMITS.limit.fallback } = {}) {
   if (!isValidRootPath(root)) return { success: false, errorKey: 'advInvalidRoot' };
+  if (!isAllowedScanRoot(root)) return { success: false, errorKey: 'advScanRootNotAllowed' };
   const max = clampInt(limit, LIMITS.limit);
   try {
     const text = isWindows ? await windowsEmptyFolders(root, max) : await unixEmptyFolders(root);
@@ -385,6 +425,47 @@ export async function scanEmptyFolders({ root, limit = LIMITS.limit.fallback } =
   } catch (err) {
     return failureReply(err);
   }
+}
+
+/**
+ * The files a scan offered in this app session.
+ *
+ * The shredder accepts only these paths, so a request that names a file the
+ * person never saw in a list cannot erase it. Keys are resolved, and compared
+ * without case on Windows. The list is bounded: the oldest entry leaves first.
+ *
+ * @param {{ max?: number }} [options]
+ */
+export function createScannedFiles({ max = 20000 } = {}) {
+  /** @type {Set<string>} */
+  const files = new Set();
+  /** @param {unknown} value */
+  const keyOf = (value) => {
+    const resolved = path.resolve(String(value));
+    return isWindows ? resolved.toLowerCase() : resolved;
+  };
+  return {
+    /** @param {unknown} values paths the scan returned */
+    remember(values) {
+      for (const value of Array.isArray(values) ? values : []) {
+        if (typeof value !== 'string' || !value.trim()) continue;
+        files.add(keyOf(value));
+      }
+      while (files.size > max) {
+        const oldest = files.values().next().value;
+        if (oldest === undefined) break;
+        files.delete(oldest);
+      }
+    },
+    /** @param {unknown} value */
+    has(value) {
+      return typeof value === 'string' && files.has(keyOf(value));
+    },
+    /** @param {unknown} value a file that was just shredded */
+    take(value) {
+      if (typeof value === 'string') files.delete(keyOf(value));
+    }
+  };
 }
 
 /**

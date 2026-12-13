@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  createScannedFiles,
   duplicateGroups,
   groupByHash,
+  isAllowedScanRoot,
   isValidRootPath,
   parseEmptyFolderLines,
   parseLargeFileRows,
@@ -231,5 +233,56 @@ describe('buscadores de espacio', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('isAllowedScanRoot', () => {
+  it('acepta una carpeta temporal', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexus-root-'));
+    try {
+      expect(isAllowedScanRoot(dir)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform !== 'win32')('rechaza C:\\Windows y la raíz del disco del sistema', () => {
+    expect(isAllowedScanRoot('C:\\Windows')).toBe(false);
+    expect(isAllowedScanRoot(`${process.env.SystemDrive || 'C:'}\\`)).toBe(false);
+  });
+
+  it('rechaza una carpeta que no existe o una ruta vacía', () => {
+    expect(isAllowedScanRoot(join(tmpdir(), 'nexus-no-existe-12345'))).toBe(false);
+    expect(isAllowedScanRoot('')).toBe(false);
+  });
+});
+
+describe('createScannedFiles', () => {
+  it('acepta solo las rutas que recordó', () => {
+    const scanned = createScannedFiles();
+    scanned.remember(['C:\\datos\\a.bin', 42, '']);
+
+    expect(scanned.has('C:\\datos\\a.bin')).toBe(true);
+    expect(scanned.has('C:\\datos\\otro.bin')).toBe(false);
+    expect(scanned.has(42)).toBe(false);
+  });
+
+  it('compara la ruta resuelta, así una forma relativa no la esquiva', () => {
+    const scanned = createScannedFiles();
+    scanned.remember(['C:\\datos\\a.bin']);
+
+    expect(scanned.has('C:\\datos\\..\\datos\\a.bin')).toBe(true);
+  });
+
+  it('olvida la ruta después de tomarla, y respeta el tope', () => {
+    const scanned = createScannedFiles({ max: 2 });
+    scanned.remember(['C:\\datos\\a.bin', 'C:\\datos\\b.bin', 'C:\\datos\\c.bin']);
+
+    // El más viejo sale cuando la lista supera el tope.
+    expect(scanned.has('C:\\datos\\a.bin')).toBe(false);
+    expect(scanned.has('C:\\datos\\c.bin')).toBe(true);
+
+    scanned.take('C:\\datos\\c.bin');
+    expect(scanned.has('C:\\datos\\c.bin')).toBe(false);
   });
 });
