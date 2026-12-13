@@ -186,9 +186,15 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
       // not compete with the probe's own PowerShell reads.
       publish();
       void load('drivers', fetchRealHostDrivers);
-      // The registry list goes next: the uninstaller waits for it, and the
-      // Store packages are asked for right after it lands.
-      void load('software', fetchRealHostRegisteredApps).then(() => {
+      // The startup list goes right after the drivers: the boot screen waits
+      // for it. The registry list takes the next slot; the uninstaller can
+      // wait a little longer. The Store packages go last, after every other
+      // read is in the queue, so they do not take a slot from the others.
+      void load('services', fetchRealHostServices);
+      const softwareLoaded = load('software', fetchRealHostRegisteredApps);
+      void load('processes', fetchRealHostProcesses);
+      void load('configs', fetchRealHostConfiguration);
+      void softwareLoaded.then(() => {
         if (runId !== runRef.current || !ready.software) return;
         void fetchRealHostStoreApps().then(
           (store) => {
@@ -214,9 +220,6 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
           }
         );
       });
-      void load('processes', fetchRealHostProcesses);
-      void load('services', fetchRealHostServices);
-      void load('configs', fetchRealHostConfiguration);
     } catch (err) {
       if (runId !== runRef.current) return;
       console.error('Host inspection failed:', err);
