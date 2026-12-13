@@ -177,6 +177,15 @@ export const RealTimeMonitor: React.FC = () => {
     void refreshProcesses();
   };
 
+  // The table stays live only while its section is open: the 5 s telemetry
+  // poll no longer reads the process list, so no other screen pays for it.
+  useEffect(() => {
+    if (!processesOpen) return;
+    void refreshProcesses(false);
+    const timer = setInterval(() => void refreshProcesses(false), 5000);
+    return () => clearInterval(timer);
+  }, [processesOpen, refreshProcesses]);
+
   const filteredProcesses = processes.filter((proc) => {
     const matchesCategory = selectedProcessCategory === 'all' || proc.category === selectedProcessCategory;
     const matchesSearch = proc.name.toLowerCase().includes(searchProcess.toLowerCase()) || proc.pid.toString().includes(searchProcess);

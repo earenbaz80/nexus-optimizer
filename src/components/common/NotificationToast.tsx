@@ -6,12 +6,10 @@ import { Sparkles } from 'lucide-react';
 /**
  * Aviso de estado.
  *
- * La región tiene una altura fija y el aviso se dibuja en posición absoluta
- * dentro de ella: aparecer y desaparecer no cambia el layout, así que el área
- * de trabajo no se achica ni el scroll se mueve. La franja vive debajo del
- * workspace, por lo que tampoco se superpone a botones, y no captura clicks.
- * La región viva queda siempre montada para que el lector de pantalla anuncie
- * el texto cuando cambia.
+ * Flota sobre la esquina inferior derecha y no ocupa lugar en el layout: antes
+ * reservaba una franja de 46 px a todo el ancho, y esa franja quedaba como un
+ * pie azul permanente en la ventana. La región viva queda siempre montada para
+ * que el lector de pantalla anuncie el texto cuando cambia, y no captura clicks.
  */
 export const NotificationToast: React.FC = () => {
   const { toastMessage } = useSystem();
@@ -25,7 +23,7 @@ export const NotificationToast: React.FC = () => {
       aria-live="polite"
       aria-atomic="true"
       data-testid="notification-toast-region"
-      className="relative shrink-0 w-full h-[46px] pointer-events-none font-mono select-none"
+      className="fixed bottom-0 right-0 z-50 pointer-events-none font-mono select-none"
     >
       <AnimatePresence>
         {toastMessage && (
@@ -34,7 +32,7 @@ export const NotificationToast: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="absolute inset-x-0 bottom-0 flex items-end justify-end px-1.5"
+            className="flex items-end justify-end p-1.5"
           >
             <div className="flex items-center gap-2 max-w-md px-2.5 py-1.5 bg-[var(--panel-bar)] border-2 border-yellow-300 text-white text-xs font-bold shadow-[2px_2px_0px_rgba(0,0,0,0.8)]">
               <div

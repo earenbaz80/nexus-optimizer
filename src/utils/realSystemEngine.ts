@@ -746,8 +746,27 @@ export async function executeRealSystemClean(targets: string[] = []): Promise<{ 
 
 /**
  * Fetch real disks from /api/system/disk
+ *
+ * The disk panel asked again when the client report landed, by remounting, and
+ * each ask spawned another PowerShell child. The answer is kept for 30 s and
+ * the asks share the read in flight: an empty answer is not kept, so a host
+ * that was not ready is asked again.
  */
+let disksCache: { at: number; value: RealDiskPartition[] } | null = null;
+let disksInFlight: Promise<RealDiskPartition[]> | null = null;
+
 export async function fetchRealHostDisks(): Promise<RealDiskPartition[]> {
+  if (disksCache && Date.now() - disksCache.at < 30000) return disksCache.value;
+  if (disksInFlight) return disksInFlight;
+  disksInFlight = readDisks().finally(() => {
+    disksInFlight = null;
+  });
+  const value = await disksInFlight;
+  if (value.length > 0) disksCache = { at: Date.now(), value };
+  return value;
+}
+
+async function readDisks(): Promise<RealDiskPartition[]> {
   if (typeof window !== 'undefined' && window.electronAPI?.getDisks) {
     try {
       const disks = await window.electronAPI.getDisks();

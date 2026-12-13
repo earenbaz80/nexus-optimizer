@@ -132,7 +132,7 @@ interface SystemContextType {
     configs: boolean;
   };
   /** Re-reads only the running process list, without the full hardware report. */
-  refreshProcesses: () => Promise<void>;
+  refreshProcesses: (showFeedback?: boolean) => Promise<void>;
   isRefreshingProcesses: boolean;
   /**
    * Explicit user action: opens an AudioContext, reads frequency and latency,
@@ -801,11 +801,12 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Dedicated process refresh. The full inspection also re-reads hardware,
   // drivers, services and the client report (34 s warm, 118 s cold), which is
   // far more than the list needs: this only re-reads the process table.
-  const refreshProcesses = useCallback(async () => {
+  const refreshProcesses = useCallback(async (showFeedback = true) => {
     setIsRefreshingProcesses(true);
     try {
       const rows = toProcessItems(await fetchRealHostProcesses());
       setProcesses(rows);
+      if (!showFeedback) return;
       showToast(rows.length > 0
         ? t('toastProcessesReloaded').replace('{count}', String(rows.length))
         : t('toastProcessesEmpty'));
@@ -1011,19 +1012,15 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       sampling = true;
 
       try {
-        // The process table is part of the 5 s reading: without it the memory
-        // panel kept the rows from the last full inspection until the user
-        // refreshed them by hand or reopened the view.
-        const [host, pingRes, procRows] = await Promise.all([
+        // The process table is not part of the poll: reading it here spawned a
+        // PowerShell child every 5 s on every screen. The monitor asks for it
+        // while it is open, and the first inspection brings it at boot.
+        const [host, pingRes] = await Promise.all([
           fetchRealHostInfo(),
-          full ? measureRealPing() : Promise.resolve(null),
-          full ? fetchRealHostProcesses() : Promise.resolve([])
+          full ? measureRealPing() : Promise.resolve(null)
         ]);
 
         if (isCancelled) return null;
-
-        // A failed read returns no rows: keep the list instead of blanking it.
-        if (procRows.length > 0) setProcesses(toProcessItems(procRows));
 
         if (host) {
           setHostInfo(host);
@@ -1167,17 +1164,18 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     // the window becomes visible again.
     void sampleHost();
     // The mount sample runs before the WMI snapshot lands (about 2 s on a cold
-    // start), so temperature, disk counters and cores are still missing. Retry
-    // every 500 ms from 1.5 s until the snapshot answers, instead of waiting
-    // the whole 5 s interval.
+    // start), so temperature, disk counters and cores are still missing. Read
+    // the host again at 2 s and then every 300 ms until the snapshot answers:
+    // four attempts stopped at 3.5 s, before a slow snapshot, and the reading
+    // then waited for the 5 s poll.
     let earlyTimer: ReturnType<typeof setTimeout> | null = null;
     const earlySample = async (attempt: number) => {
       const host = await sampleHost(false);
       const hasSnapshot = host != null && typeof host.cpuTemp === 'number';
-      if (isCancelled || hasSnapshot || attempt >= 4) return;
-      earlyTimer = setTimeout(() => void earlySample(attempt + 1), 500);
+      if (isCancelled || hasSnapshot || attempt >= 10) return;
+      earlyTimer = setTimeout(() => void earlySample(attempt + 1), 300);
     };
-    earlyTimer = setTimeout(() => void earlySample(0), 1500);
+    earlyTimer = setTimeout(() => void earlySample(0), 2000);
     const interval = setInterval(() => void sampleHost(), TELEMETRY_POLL_MS);
     const onVisibilityChange = () => {
       if (isTelemetryVisible(currentVisibility())) void sampleHost();
