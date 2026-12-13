@@ -1341,6 +1341,15 @@ export async function createApp() {
         message: 'Invalid feature name.'
       });
     }
+    // `enable` picks the cmdlet. A truthy string such as "false" used to turn
+    // the feature ON, so the type is checked here, not the truthiness.
+    if (typeof enable !== 'boolean') {
+      return res.status(400).json({
+        success: false,
+        messageKey: 'hostInvalidFeatureState',
+        message: 'Invalid enable value: it must be true or false.'
+      });
+    }
     if (process.platform !== 'win32') {
       return res.status(400).json({
         success: false,
