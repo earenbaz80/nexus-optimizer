@@ -101,8 +101,53 @@ describe('useHostInspection', () => {
 
     expect(latest?.phase).toBe('ready');
     expect(latest?.error).toBeNull();
-    expect(apply).toHaveBeenCalledTimes(1);
+    // Host first, then the client probes, then the lists.
+    expect(apply).toHaveBeenCalledTimes(3);
     expect(apply.mock.calls[0][0].host).toBe(host);
+    expect(apply.mock.calls[0][0].report).toBeNull();
+    expect(apply.mock.calls[2][0].report).toBe(report);
+  });
+
+  it('reaches ready before the client report answers', async () => {
+    m.fetchRealHostInfo.mockResolvedValue(host);
+    let releaseReport: (value: any) => void = () => {};
+    m.getFullSystemReport.mockReturnValue(new Promise((resolve) => { releaseReport = resolve; }));
+    const apply = vi.fn();
+
+    await mount(apply);
+
+    expect(latest?.phase).toBe('ready');
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply.mock.calls[0][0].report).toBeNull();
+
+    await act(async () => {
+      releaseReport(report);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(apply).toHaveBeenCalledTimes(3);
+    expect(apply.mock.calls[1][0].report).toBe(report);
+  });
+
+  it('reaches ready before the inventories answer', async () => {
+    m.fetchRealHostInfo.mockResolvedValue(host);
+    let releaseSoftware: (value: any) => void = () => {};
+    m.fetchRealHostSoftware.mockReturnValue(new Promise((resolve) => { releaseSoftware = resolve; }));
+    const apply = vi.fn();
+
+    await mount(apply);
+
+    expect(latest?.phase).toBe('ready');
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(apply.mock.calls[1][0].software).toEqual([]);
+
+    await act(async () => {
+      releaseSoftware([{ name: 'uno' }]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(apply).toHaveBeenCalledTimes(3);
+    expect(apply.mock.calls[2][0].software).toEqual([{ name: 'uno' }]);
   });
 
   it('reaches error, with a reason, when the server returns no host', async () => {
@@ -116,15 +161,28 @@ describe('useHostInspection', () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it('reaches error when the read throws', async () => {
-    m.getFullSystemReport.mockRejectedValue(new Error('detección del cliente caída'));
+  it('reaches error when the host read throws', async () => {
+    m.fetchRealHostInfo.mockRejectedValue(new Error('lectura del host caída'));
     const apply = vi.fn();
 
     await mount(apply);
 
     expect(latest?.phase).toBe('error');
-    expect(latest?.error).toContain('detección del cliente caída');
+    expect(latest?.error).toContain('lectura del host caída');
     expect(apply).not.toHaveBeenCalled();
+  });
+
+  it('keeps the host reading when the client probe fails', async () => {
+    m.fetchRealHostInfo.mockResolvedValue(host);
+    m.getFullSystemReport.mockRejectedValue(new Error('sonda del cliente caída'));
+    const apply = vi.fn();
+
+    await mount(apply);
+
+    expect(latest?.phase).toBe('ready');
+    expect(latest?.error).toBeNull();
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply.mock.calls[0][0].host).toBe(host);
   });
 
   it('shows loading during the retry and ready when the host answers it', async () => {
@@ -146,6 +204,6 @@ describe('useHostInspection', () => {
 
     expect(latest?.phase).toBe('ready');
     expect(latest?.error).toBeNull();
-    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledTimes(3);
   });
 });

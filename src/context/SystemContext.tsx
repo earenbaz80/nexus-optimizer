@@ -118,6 +118,11 @@ interface SystemContextType {
   isAdmin: boolean | null;
   refreshRealHardwareReport: () => Promise<void>;
   isInspectingHardware: boolean;
+  /**
+   * True while the inventories (drivers, software, apps, services) are still
+   * being read: an empty list then means "not read yet", not "none".
+   */
+  isInventoryLoading: boolean;
   /** Re-reads only the running process list, without the full hardware report. */
   refreshProcesses: () => Promise<void>;
   isRefreshingProcesses: boolean;
@@ -494,6 +499,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // System validation states: strictly Windows or Linux, desktop only, real hardware detected
   const [hasCheckedSystem, setHasCheckedSystem] = useState<boolean>(false);
+  const [isInventoryLoading, setIsInventoryLoading] = useState<boolean>(true);
   const [isSupportedOS, setIsSupportedOS] = useState<boolean>(false);
   const [isRealHardwareDetected, setIsRealHardwareDetected] = useState<boolean>(false);
   const [isDesktopEnvironment, setIsDesktopEnvironment] = useState<boolean>(false);
@@ -810,10 +816,27 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       pingMs
     } = inspection;
 
+      setHostInfo(host);
+      setIsInventoryLoading(!inspection.listsReady);
+
+      // First pass: the host answered and the client probe is still running.
+      // Only what the host can tell is set here, so the app can draw instead of
+      // holding the POST card until every probe finishes.
+      if (!report) {
+        setIsSupportedOS(host.platform === 'linux' || host.platform === 'win32');
+        setIsDesktopEnvironment(true);
+        // The core count comes from WMI and lands with the second poll. The CPU
+        // model comes from `os`, so it is a real reading right now: without it
+        // the "no real hardware" guard flashed until the WMI query returned.
+        setIsRealHardwareDetected(Boolean(host.cpuModel) || host.cpuCoresCount > 0);
+        setDriverPlatformState(host.platform === 'win32' ? 'windows' : 'linux');
+        setHasCheckedSystem(true);
+        return;
+      }
+
       // A fresh inspection re-reads everything but audio: keep the frequency
       // and latency the user probed, instead of dropping them back to null.
       setRealReport((prev) => carryAudioReading(report, prev));
-      setHostInfo(host);
 
       // Verify Operating System: strictly Windows or Linux
       const hostIsSupported = host ? (host.platform === 'linux' || host.platform === 'win32') : false;
@@ -826,7 +849,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setIsDesktopEnvironment(verifiedDesktop);
 
       // Verify Real Hardware
-      const verifiedHardware = (report.isRealHardwareDetected || (host != null && host.cpuCoresCount > 0));
+      const verifiedHardware =
+        report.isRealHardwareDetected ||
+        (host != null && (host.cpuCoresCount > 0 || Boolean(host.cpuModel)));
       setIsRealHardwareDetected(verifiedHardware);
 
       setHasCheckedSystem(true);
@@ -851,9 +876,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return;
       }
 
-      // Update scan categories with actual live measurements
-      scanReadingsRef.current = { audit, host, report, pingMs, unavailable: t('measurementUnavailable') };
-      setScanCategories(buildScanCategories(scanReadingsRef.current, scanCategoryTexts(t)));
+      // Update scan categories with actual live measurements. Without the
+      // storage audit there is nothing to score yet: keep the categories from
+      // the previous read instead of scoring a gap as zero.
+      if (audit) {
+        scanReadingsRef.current = { audit, host, report, pingMs, unavailable: t('measurementUnavailable') };
+        setScanCategories(buildScanCategories(scanReadingsRef.current, scanCategoryTexts(t)));
+      }
 
       // Build 100% Real Drivers list
       const combinedDrivers: DriverItem[] = [...hostDrivers];
@@ -1940,6 +1969,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         hostInfo,
         refreshRealHardwareReport,
         isInspectingHardware,
+        isInventoryLoading,
         refreshProcesses,
         isRefreshingProcesses,
         probeAudio,
