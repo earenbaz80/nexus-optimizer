@@ -314,6 +314,37 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: Ho
 
 let discoveredApiBase: string | null = null;
 
+const SESSION_RELOAD_KEY = 'nexus_session_reload';
+
+/**
+ * A 401 means this page has no session cookie, and the cookie comes only with
+ * a navigation of the app shell. Reload once to get it. The flag in
+ * sessionStorage survives that reload: if the answer is still 401, the caller
+ * shows the host message instead of reloading again and again.
+ */
+function handleSessionAnswer(res: Response): Response {
+  if (typeof window === 'undefined' || !res) return res;
+  if (res.status !== 401) {
+    if (res.ok) {
+      try {
+        sessionStorage.removeItem(SESSION_RELOAD_KEY);
+      } catch {
+        // No storage: nothing to clear.
+      }
+    }
+    return res;
+  }
+  try {
+    if (sessionStorage.getItem(SESSION_RELOAD_KEY) === '1') return res;
+    sessionStorage.setItem(SESSION_RELOAD_KEY, '1');
+  } catch {
+    // No storage: a reload could loop, so keep the host message.
+    return res;
+  }
+  window.location.reload();
+  return res;
+}
+
 async function checkJsonEndpoint(url: string, init?: RequestInit): Promise<Response | null> {
   try {
     const res = await fetch(url, init);
@@ -348,7 +379,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   // 1. If we already found the working backend base URL, use it first
   if (discoveredApiBase !== null) {
     const res = await checkJsonEndpoint(`${discoveredApiBase}${normPath}`, opts);
-    if (res) return res;
+    if (res) return handleSessionAnswer(res);
     discoveredApiBase = null; // reset if port changed
   }
 
@@ -356,7 +387,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   const localRes = await checkJsonEndpoint(normPath, opts);
   if (localRes) {
     discoveredApiBase = '';
-    return localRes;
+    return handleSessionAnswer(localRes);
   }
 
   // 3. Probe candidate loopback ports where server.ts could be listening
@@ -370,12 +401,12 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
     const res = await checkJsonEndpoint(`${candidateBase}${normPath}`, opts);
     if (res) {
       discoveredApiBase = candidateBase;
-      return res;
+      return handleSessionAnswer(res);
     }
   }
 
   // Fallback to direct fetch
-  return fetch(normPath, opts);
+  return handleSessionAnswer(await fetch(normPath, opts));
 }
 
 /**

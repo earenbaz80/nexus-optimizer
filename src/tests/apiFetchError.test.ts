@@ -43,6 +43,70 @@ describe('apiFetch y las respuestas de error', () => {
     expect(calls).toEqual(['/api/system/space/shred']);
   });
 
+  it('recarga una vez cuando el host responde 401', async () => {
+    const reload = vi.fn();
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', { location: { reload } });
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key)
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(401, { errorKey: 'hostUnauthorized' })));
+
+    const { apiFetch } = await import('../utils/realSystemEngine');
+    const res = await apiFetch('/api/system/space/large');
+
+    expect(res.status).toBe(401);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(store.get('nexus_session_reload')).toBe('1');
+  });
+
+  it('no vuelve a recargar si el 401 sigue después de recargar', async () => {
+    const reload = vi.fn();
+    const store = new Map<string, string>([['nexus_session_reload', '1']]);
+    vi.stubGlobal('window', { location: { reload } });
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key)
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(401, { errorKey: 'hostUnauthorized' })));
+
+    const { apiFetch } = await import('../utils/realSystemEngine');
+    const res = await apiFetch('/api/system/space/large');
+
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ errorKey: 'hostUnauthorized' });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('vuelve a permitir la recarga después de una respuesta buena', async () => {
+    const reload = vi.fn();
+    const store = new Map<string, string>([['nexus_session_reload', '1']]);
+    vi.stubGlobal('window', { location: { reload } });
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key)
+    });
+    let answer = 200;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        answer === 200 ? jsonResponse(200, { isAdmin: false }) : jsonResponse(401, { errorKey: 'hostUnauthorized' })
+      )
+    );
+
+    const { apiFetch } = await import('../utils/realSystemEngine');
+    await apiFetch('/api/system/privileges');
+    expect(store.has('nexus_session_reload')).toBe(false);
+
+    answer = 401;
+    await apiFetch('/api/system/privileges');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('sigue probando cuando el origen contesta HTML', async () => {
     const calls: string[] = [];
     vi.stubGlobal(
