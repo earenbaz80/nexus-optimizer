@@ -3,7 +3,7 @@
  * Performs 100% real Windows (PowerShell/WMI/Registry) & Linux system inspection and repairs.
  */
 import { exec, execFile } from 'child_process';
-import { isPermissionError, permissionDetail, runPrivileged } from './privileges.js';
+import { isPermissionError, permissionDetail, psQuote, runPrivileged } from './privileges.js';
 import { writePowerShellScript } from './powerShellScript.js';
 import { runPowerShellSlot } from './powerShellGate.js';
 import { POWERSHELL_TIMEOUT_MS, commandFailure } from './commandFailure.js';
@@ -693,12 +693,12 @@ export async function executeRealUninstall(data) {
         }
         if (isWindows) {
             try {
-                await runPowerShell(`Remove-AppxPackage -Package "${data.packageName}" -ErrorAction Stop`, { strict: true });
+                await runPowerShell(`Remove-AppxPackage -Package ${psQuote(data.packageName)} -ErrorAction Stop`, { strict: true });
                 // Exit 0 only says the cmdlet returned. Read the package back for
                 // this user: one that is still listed was not removed.
                 let left = '';
                 try {
-                    left = await runPowerShell(`if (Get-AppxPackage -Package "${data.packageName}") { 'STILL' } else { 'GONE' }`, { strict: true });
+                    left = await runPowerShell(`if (Get-AppxPackage -Package ${psQuote(data.packageName)}) { 'STILL' } else { 'GONE' }`, { strict: true });
                 }
                 catch (readErr) {
                     // A read that failed says nothing about the package: no
