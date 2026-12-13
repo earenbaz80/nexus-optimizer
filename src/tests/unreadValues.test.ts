@@ -3,6 +3,9 @@ import { generateAsciiReport } from '../utils/reportExporter';
 import { buildSysInfoText } from '../shared/sysinfoReport';
 import { NO_READING, measured } from '../shared/measurement';
 
+// The app starts in English now; these cases check the Spanish texts.
+localStorage.setItem('nexus_lang', 'es');
+
 /**
  * Guard across both text surfaces: with nothing read, the report and `sysinfo`
  * must not print any of the values the app used to invent. If a fallback comes

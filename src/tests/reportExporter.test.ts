@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest';
+
+// The app starts in English now; these cases check the Spanish texts.
+localStorage.setItem('nexus_lang', 'es');
 import { generateAsciiReport, generateBenchmarkReport, type AuditReportData } from '../utils/reportExporter';
 import type { FullSystemReport } from '../utils/hardwareDetector';
 

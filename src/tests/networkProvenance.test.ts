@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { generateAsciiReport, type AuditReportData } from '../utils/reportExporter';
 import { inspectRealHardware, type FullSystemReport, type RealHardwareInfo } from '../utils/hardwareDetector';
 
+// The app starts in English now; these cases check the Spanish texts.
+localStorage.setItem('nexus_lang', 'es');
+
 /**
  * Without the Network Information API the detector used to report
  * "Ethernet / LAN", 50 Mbps and 20 ms. Those are defaults, not readings: the

@@ -6,6 +6,9 @@ import { NO_READING, measured } from '../shared/measurement';
 import { buildSysInfoText } from '../shared/sysinfoReport';
 import type { FullSystemReport } from '../utils/hardwareDetector';
 import { RealTimeMonitor } from '../components/monitor/RealTimeMonitor';
+
+// The app starts in English now; these cases check the Spanish texts.
+localStorage.setItem('nexus_lang', 'es');
 import { TRANSLATIONS } from '../i18n/translations';
 
 /**

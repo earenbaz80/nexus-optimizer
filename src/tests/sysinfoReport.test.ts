@@ -3,6 +3,9 @@ import { buildSysInfoText } from '../shared/sysinfoReport';
 import { NO_READING, measured } from '../shared/measurement';
 import type { RealHardwareInfo, RealSoftwareInfo } from '../utils/hardwareDetector';
 
+// The app starts in English now; these cases check the Spanish texts.
+localStorage.setItem('nexus_lang', 'es');
+
 const labels = { detected: 'detectado', indexLabel: 'ÍNDICE' };
 
 const baseHardware = {

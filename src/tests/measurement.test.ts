@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest';
+
+// The app starts in English now; these cases check the Spanish texts.
+localStorage.setItem('nexus_lang', 'es');
 import {
   NO_READING,
   unavailableText,

@@ -9,6 +9,9 @@ import {
 } from '../utils/realSystemEngine';
 import { TRANSLATIONS } from '../i18n/translations';
 
+// The app starts in English now; these cases check the Spanish texts.
+localStorage.setItem('nexus_lang', 'es');
+
 type MutableWindow = Window & { electronAPI?: unknown };
 
 afterEach(() => {

@@ -6,6 +6,9 @@ import fs from 'fs';
 import path from 'path';
 import ErrorBoundary from '../components/common/ErrorBoundary';
 
+// The app starts in English now; these cases check the Spanish texts.
+localStorage.setItem('nexus_lang', 'es');
+
 /**
  * `main.tsx` passed `fallback={<App />}`: an error remounted the very tree that
  * failed, and a second throw left the window blank. The boundary must show its
