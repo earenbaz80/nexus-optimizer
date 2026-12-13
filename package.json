@@ -16,7 +16,7 @@
     "lint": "tsc --noEmit",
     "electron:dev": "node scripts/dev-electron.cjs",
     "clean:dist": "node scripts/clean-dist.cjs",
-    "dist": "npm run clean:dist && npm run electron:build",
+    "dist": "node scripts/dist.cjs",
     "electron:build": "npm run build && electron-builder",
     "electron:build:win": "npm run build && electron-builder --win",
     "electron:build:mac": "npm run build && electron-builder --mac",
