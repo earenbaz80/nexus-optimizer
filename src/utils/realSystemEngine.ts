@@ -316,6 +316,15 @@ let discoveredApiBase: string | null = null;
 
 const SESSION_RELOAD_KEY = 'nexus_session_reload';
 
+/** The session store, or null when the browser has none or blocks it. */
+function sessionStore(): Storage | null {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A 401 means this page has no session cookie, and the cookie comes only with
  * a navigation of the app shell. Reload once to get it. The flag in
@@ -324,12 +333,13 @@ const SESSION_RELOAD_KEY = 'nexus_session_reload';
  */
 async function handleSessionAnswer(res: Response): Promise<Response> {
   if (typeof window === 'undefined' || !res) return res;
+  const store = sessionStore();
   if (res.status !== 401) {
-    if (res.ok) {
+    if (res.ok && store) {
       try {
-        sessionStorage.removeItem(SESSION_RELOAD_KEY);
+        store.removeItem(SESSION_RELOAD_KEY);
       } catch {
-        // No storage: nothing to clear.
+        // The store refused: nothing to clear.
       }
     }
     return res;
@@ -346,11 +356,13 @@ async function handleSessionAnswer(res: Response): Promise<Response> {
   }
   if (code !== 'NEXUS_AUTH_REQUIRED') return res;
 
+  // Without a store there is no cap for the reload, so the host keeps its
+  // message: reloading on every 401 would loop when cookies stay blocked.
+  if (!store) return res;
   try {
-    if (sessionStorage.getItem(SESSION_RELOAD_KEY) === '1') return res;
-    sessionStorage.setItem(SESSION_RELOAD_KEY, '1');
+    if (store.getItem(SESSION_RELOAD_KEY) === '1') return res;
+    store.setItem(SESSION_RELOAD_KEY, '1');
   } catch {
-    // No storage: a reload could loop, so keep the host message.
     return res;
   }
   window.location.reload();

@@ -142,6 +142,45 @@ describe('apiFetch y las respuestas de error', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('no recarga cuando el navegador no tiene sessionStorage', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('window', { location: { reload } });
+    vi.stubGlobal('sessionStorage', undefined);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(401, { errorKey: 'hostUnauthorized', code: 'NEXUS_AUTH_REQUIRED' })
+      )
+    );
+
+    const { apiFetch } = await import('../utils/realSystemEngine');
+    const res = await apiFetch('/api/system/privileges');
+
+    expect(res.status).toBe(401);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('no recarga cuando el almacenamiento falla', async () => {
+    const reload = vi.fn();
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+    vi.stubGlobal('window', { location: { reload } });
+    vi.stubGlobal('sessionStorage', { getItem: blocked, setItem: blocked, removeItem: blocked });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(401, { errorKey: 'hostUnauthorized', code: 'NEXUS_AUTH_REQUIRED' })
+      )
+    );
+
+    const { apiFetch } = await import('../utils/realSystemEngine');
+    const res = await apiFetch('/api/system/privileges');
+
+    expect(res.status).toBe(401);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('sigue probando cuando el origen contesta HTML', async () => {
     const calls: string[] = [];
     vi.stubGlobal(
