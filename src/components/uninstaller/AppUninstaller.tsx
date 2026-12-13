@@ -18,9 +18,12 @@ export const AppUninstaller: React.FC = () => {
     refreshInstalledApps,
     refreshRealHardwareReport,
     isInspectingHardware,
-    isInventoryLoading,
+    inventoryReady,
     t
   } = useSystem();
+  // The list arrives on its own: waiting for every inventory kept the header
+  // saying "reading" while this one was already here.
+  const isInventoryLoading = !inventoryReady?.software;
 
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'bloatware' | 'large' | 'rarely'>('all');
   const [searchQuery, setSearchQuery] = useState('');

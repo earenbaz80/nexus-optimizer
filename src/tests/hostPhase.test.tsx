@@ -11,6 +11,10 @@ import {
  * The host read used to live inside SystemContext: a failed read left
  * isDesktopEnvironment at false, and App showed "computers only". The hook
  * keeps a phase instead, so the screens can tell a failed read from a phone.
+ *
+ * The read goes in three steps (host, client probes, inventories), and each
+ * inventory is published as it arrives: a screen stops saying "reading" when
+ * its own list lands, not when the slowest one does.
  */
 
 const m = vi.hoisted(() => ({
@@ -77,6 +81,9 @@ function resolveHostReads() {
   m.measureRealPing.mockResolvedValue({ latencyMs: 4, jitterMs: 1 });
 }
 
+/** The last state the provider would have applied. */
+const lastApplied = (apply: ReturnType<typeof vi.fn>) => apply.mock.calls.at(-1)![0] as HostInspection;
+
 describe('useHostInspection', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -101,11 +108,21 @@ describe('useHostInspection', () => {
 
     expect(latest?.phase).toBe('ready');
     expect(latest?.error).toBeNull();
-    // Host first, then the client probes, then the lists.
-    expect(apply).toHaveBeenCalledTimes(3);
+    // Host first, with no report and no inventory.
     expect(apply.mock.calls[0][0].host).toBe(host);
     expect(apply.mock.calls[0][0].report).toBeNull();
-    expect(apply.mock.calls[2][0].report).toBe(report);
+    expect(apply.mock.calls[0][0].listsReady).toBe(false);
+    // The last state carries the report and every inventory.
+    const last = lastApplied(apply);
+    expect(last.report).toBe(report);
+    expect(last.listsReady).toBe(true);
+    expect(last.inventoryReady).toEqual({
+      processes: true,
+      drivers: true,
+      software: true,
+      services: true,
+      configs: true
+    });
   });
 
   it('reaches ready before the client report answers', async () => {
@@ -125,11 +142,11 @@ describe('useHostInspection', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    expect(apply).toHaveBeenCalledTimes(3);
-    expect(apply.mock.calls[1][0].report).toBe(report);
+    expect(lastApplied(apply).report).toBe(report);
+    expect(lastApplied(apply).listsReady).toBe(true);
   });
 
-  it('reaches ready before the inventories answer', async () => {
+  it('reaches ready before the inventories answer, without publishing them', async () => {
     m.fetchRealHostInfo.mockResolvedValue(host);
     let releaseSoftware: (value: any) => void = () => {};
     m.fetchRealHostSoftware.mockReturnValue(new Promise((resolve) => { releaseSoftware = resolve; }));
@@ -138,16 +155,42 @@ describe('useHostInspection', () => {
     await mount(apply);
 
     expect(latest?.phase).toBe('ready');
-    expect(apply).toHaveBeenCalledTimes(2);
-    expect(apply.mock.calls[1][0].software).toEqual([]);
+    // The software list has not arrived: its flag stays false, so the screen
+    // keeps saying "reading" instead of showing an empty list.
+    expect(lastApplied(apply).inventoryReady.software).toBe(false);
+    expect(lastApplied(apply).software).toEqual([]);
 
     await act(async () => {
       releaseSoftware([{ name: 'uno' }]);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    expect(apply).toHaveBeenCalledTimes(3);
-    expect(apply.mock.calls[2][0].software).toEqual([{ name: 'uno' }]);
+    expect(lastApplied(apply).inventoryReady.software).toBe(true);
+    expect(lastApplied(apply).software).toEqual([{ name: 'uno' }]);
+  });
+
+  it('publishes each inventory as it arrives instead of waiting for all', async () => {
+    m.fetchRealHostInfo.mockResolvedValue(host);
+    let releaseSoftware: (value: any) => void = () => {};
+    m.fetchRealHostSoftware.mockReturnValue(new Promise((resolve) => { releaseSoftware = resolve; }));
+    m.fetchRealHostDrivers.mockResolvedValue([{ name: 'driver' }]);
+    const apply = vi.fn();
+
+    await mount(apply);
+
+    // Drivers are here while software is still in flight.
+    const last = lastApplied(apply);
+    expect(last.inventoryReady.drivers).toBe(true);
+    expect(last.drivers).toEqual([{ name: 'driver' }]);
+    expect(last.inventoryReady.software).toBe(false);
+    expect(last.listsReady).toBe(false);
+
+    await act(async () => {
+      releaseSoftware([{ name: 'uno' }]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(lastApplied(apply).listsReady).toBe(true);
   });
 
   it('reaches error, with a reason, when the server returns no host', async () => {
@@ -204,6 +247,6 @@ describe('useHostInspection', () => {
 
     expect(latest?.phase).toBe('ready');
     expect(latest?.error).toBeNull();
-    expect(apply).toHaveBeenCalledTimes(3);
+    expect(lastApplied(apply).listsReady).toBe(true);
   });
 });

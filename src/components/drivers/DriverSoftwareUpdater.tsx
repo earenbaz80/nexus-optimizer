@@ -31,9 +31,11 @@ export const DriverSoftwareUpdater: React.FC = () => {
     setDriverPlatform,
     updateAllDrivers,
     verifySingleDriver,
-    isInventoryLoading,
+    inventoryReady,
     t
   } = useSystem();
+  const driversLoading = !inventoryReady?.drivers;
+  const softwareLoading = !inventoryReady?.software;
 
   const [activeSubTab, setActiveSubTab] = useState<'all' | 'drivers' | 'software' | 'tools' | 'inspector'>('all');
   const [filterQuery, setFilterQuery] = useState('');
@@ -117,11 +119,11 @@ export const DriverSoftwareUpdater: React.FC = () => {
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               {/* While the lists are read, a zero would read as "none installed". */}
               <span>
-                {isInventoryLoading
+                {driversLoading
                   ? t('hostInventoryReading')
                   : t('drvHeroDriversCount').replace('{count}', String(drivers.length))}
               </span>
-              {!isInventoryLoading && (
+              {!softwareLoading && (
                 <span className="text-[10px] px-1.5 py-0.5 bg-cyan-950 text-cyan-300 border border-cyan-700 font-bold">
                   {t('drvHeroSoftwareCount').replace('{count}', String(software.length))}
                 </span>

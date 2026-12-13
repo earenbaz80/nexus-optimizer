@@ -36,8 +36,19 @@ export interface HostInspection {
   host: RealHostInfo;
   /** null on the first pass, with the report. */
   audit: Awaited<ReturnType<typeof auditRealClientStorage>> | null;
-  /** false until the inventories (drivers, software, apps, services) arrived. */
+  /** false until every inventory arrived. */
   listsReady: boolean;
+  /**
+   * Which inventory already arrived. Each screen reads its own entry: an empty
+   * list whose flag is false means "not read yet", not "none installed".
+   */
+  inventoryReady: {
+    processes: boolean;
+    drivers: boolean;
+    software: boolean;
+    services: boolean;
+    configs: boolean;
+  };
   processes: RealHostProcess[];
   drivers: any[];
   software: any[];
@@ -95,11 +106,14 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
         return;
       }
 
+      const noLists = { processes: false, drivers: false, software: false, services: false, configs: false };
+
       applyRef.current({
         report: null,
         audit: null,
         host,
         listsReady: false,
+        inventoryReady: noLists,
         processes: [],
         drivers: [],
         software: [],
@@ -109,11 +123,49 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
       });
       setPhase('ready');
 
+      // Each inventory is applied as soon as it arrives, after the report:
+      // the screens stop saying "reading" one by one, and an empty list is
+      // never published before its flag is true.
+      const lists: {
+        processes: RealHostProcess[];
+        drivers: any[];
+        software: any[];
+        services: any[];
+        configs: any[];
+      } = { processes: [], drivers: [], software: [], services: [], configs: [] };
+      const ready = { ...noLists };
+      let report: Awaited<ReturnType<typeof getFullSystemReport>> | null = null;
+      let audit: Awaited<ReturnType<typeof auditRealClientStorage>> | null = null;
+      let ping: Awaited<ReturnType<typeof measureRealPing>> | null = null;
+      let reportApplied = false;
+
+      // The report draws the rest of the screen; a partial list waits for it so
+      // no inventory is published while the host reading is still alone.
+      const publish = () => {
+        if (!reportApplied || !report || runId !== runRef.current) return;
+        applyRef.current({
+          report,
+          audit,
+          host,
+          listsReady: ready.processes && ready.drivers && ready.software && ready.services && ready.configs,
+          inventoryReady: { ...ready },
+          ...lists,
+          pingMs: ping?.latencyMs ?? null
+        });
+      };
+
+      const load = (key: keyof typeof lists, fetcher: () => Promise<any>) =>
+        fetcher().then(
+          (value) => {
+            lists[key] = value;
+            ready[key] = true;
+            publish();
+          },
+          (err) => console.warn(`Host inventory read failed (${key}):`, err)
+        );
+
       // Second read: the client probes that depend on the renderer. A failure
       // here keeps the host reading on screen; the app stays usable without it.
-      let report: Awaited<ReturnType<typeof getFullSystemReport>>;
-      let audit: Awaited<ReturnType<typeof auditRealClientStorage>>;
-      let ping: Awaited<ReturnType<typeof measureRealPing>>;
       try {
         [report, audit, ping] = await Promise.all([
           getFullSystemReport(),
@@ -126,52 +178,15 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
       }
 
       if (runId !== runRef.current) return;
-
-      applyRef.current({
-        report,
-        audit,
-        host,
-        listsReady: false,
-        processes: [],
-        drivers: [],
-        software: [],
-        services: [],
-        configs: [],
-        pingMs: ping?.latencyMs ?? null
-      });
-
-      // Third read: the lists fill in behind the screen. A failure here keeps
-      // the host reading on screen instead of replacing it with the error card.
-      let lists: {
-        processes: Awaited<ReturnType<typeof fetchRealHostProcesses>>;
-        drivers: any[];
-        software: any[];
-        services: any[];
-        configs: any[];
-      };
-      try {
-        const [processes, drivers, software, services, configs] = await Promise.all([
-          fetchRealHostProcesses(),
-          fetchRealHostDrivers(),
-          fetchRealHostSoftware(),
-          fetchRealHostServices(),
-          fetchRealHostConfiguration()
-        ]);
-        lists = { processes, drivers, software, services, configs };
-      } catch (err) {
-        console.warn('Host inventory read failed:', err);
-        return;
-      }
-
-      if (runId !== runRef.current) return;
-      applyRef.current({
-        report,
-        audit,
-        host,
-        listsReady: true,
-        ...lists,
-        pingMs: ping?.latencyMs ?? null
-      });
+      reportApplied = true;
+      // Publishes the report before any list: the lists start now, so they do
+      // not compete with the probe's own PowerShell reads.
+      publish();
+      void load('processes', fetchRealHostProcesses);
+      void load('drivers', fetchRealHostDrivers);
+      void load('software', fetchRealHostSoftware);
+      void load('services', fetchRealHostServices);
+      void load('configs', fetchRealHostConfiguration);
     } catch (err) {
       if (runId !== runRef.current) return;
       console.error('Host inspection failed:', err);

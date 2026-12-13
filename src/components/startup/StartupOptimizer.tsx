@@ -9,9 +9,10 @@ export const StartupOptimizer: React.FC = () => {
   const {
     startupItems,
     toggleStartupItem,
-    isInventoryLoading,
+    inventoryReady,
     t
   } = useSystem();
+  const isInventoryLoading = !inventoryReady?.services;
 
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');

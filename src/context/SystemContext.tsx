@@ -123,6 +123,14 @@ interface SystemContextType {
    * being read: an empty list then means "not read yet", not "none".
    */
   isInventoryLoading: boolean;
+  /** Which inventory already arrived; each screen reads its own entry. */
+  inventoryReady: {
+    processes: boolean;
+    drivers: boolean;
+    software: boolean;
+    services: boolean;
+    configs: boolean;
+  };
   /** Re-reads only the running process list, without the full hardware report. */
   refreshProcesses: () => Promise<void>;
   isRefreshingProcesses: boolean;
@@ -501,6 +509,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // System validation states: strictly Windows or Linux, desktop only, real hardware detected
   const [hasCheckedSystem, setHasCheckedSystem] = useState<boolean>(false);
   const [isInventoryLoading, setIsInventoryLoading] = useState<boolean>(true);
+  const [inventoryReady, setInventoryReady] = useState({
+    processes: false,
+    drivers: false,
+    software: false,
+    services: false,
+    configs: false
+  });
   const [isSupportedOS, setIsSupportedOS] = useState<boolean>(false);
   const [isRealHardwareDetected, setIsRealHardwareDetected] = useState<boolean>(false);
   const [isDesktopEnvironment, setIsDesktopEnvironment] = useState<boolean>(false);
@@ -819,6 +834,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       setHostInfo(host);
       setIsInventoryLoading(!inspection.listsReady);
+      if (inspection.inventoryReady) setInventoryReady(inspection.inventoryReady);
 
       // First pass: the host answered and the client probe is still running.
       // Only what the host can tell is set here, so the app can draw instead of
@@ -1998,6 +2014,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         refreshRealHardwareReport,
         isInspectingHardware,
         isInventoryLoading,
+        inventoryReady,
         refreshProcesses,
         isRefreshingProcesses,
         probeAudio,
