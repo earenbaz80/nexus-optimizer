@@ -46,7 +46,11 @@ export const ManualDriverScanner: React.FC = () => {
             <h3 className="text-sm font-bold text-white uppercase tracking-wider flex flex-wrap items-center gap-2">
               <span>{t('manualScanTitle')}</span>
               <span className="text-[10px] px-1.5 py-0.2 bg-cyan-900/80 text-cyan-200 border border-cyan-500 font-normal">
-                {driverPlatform === 'windows' ? 'Windows' : 'GNU/Linux'}
+                {driverPlatform === 'windows'
+                  ? 'Windows'
+                  : driverPlatform === 'linux'
+                    ? 'GNU/Linux'
+                    : t('measurementUnavailable')}
               </span>
             </h3>
             <p className="text-[11px] text-slate-300">
@@ -163,7 +167,10 @@ export const ManualDriverScanner: React.FC = () => {
               <span className="text-[10px] text-slate-300 font-normal">({driverScanResults.lastScanTime})</span>
             </div>
             <div className="text-[11px] text-slate-300">
-              {t('manualScanPlatformAudited')} <span className="text-cyan-300 font-bold">{driverPlatform.toUpperCase()}</span>
+              {t('manualScanPlatformAudited')}{" "}
+              <span className="text-cyan-300 font-bold">
+                {driverPlatform ? driverPlatform.toUpperCase() : t('measurementUnavailable')}
+              </span>
             </div>
           </div>
 

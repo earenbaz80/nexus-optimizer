@@ -31,6 +31,7 @@ export const DriverSoftwareUpdater: React.FC = () => {
     setDriverPlatform,
     updateAllDrivers,
     verifySingleDriver,
+    isInventoryLoading,
     t
   } = useSystem();
 
@@ -65,12 +66,19 @@ export const DriverSoftwareUpdater: React.FC = () => {
             <div className="text-xs font-bold text-white uppercase flex flex-wrap items-center gap-2">
               <span>{t('drvEnvDetected')}</span>
               <span className="px-1.5 py-0.2 text-[10px] font-bold border bg-cyan-950 text-cyan-300 border-cyan-400">
-                {driverPlatform === 'windows' ? 'WINDOWS DESKTOP PC' : 'GNU/LINUX DESKTOP'}
+                {/* Until the host answers, the platform is unknown: no claim. */}
+                {driverPlatform === 'windows'
+                  ? 'WINDOWS DESKTOP PC'
+                  : driverPlatform === 'linux'
+                    ? 'GNU/LINUX DESKTOP'
+                    : t('measurementUnavailable')}
               </span>
             </div>
-            <p className="text-[11px] text-slate-300">
-              {driverPlatform === 'windows' ? t('drvPlatformDescWindows') : t('drvPlatformDescLinux')}
-            </p>
+            {driverPlatform && (
+              <p className="text-[11px] text-slate-300">
+                {driverPlatform === 'windows' ? t('drvPlatformDescWindows') : t('drvPlatformDescLinux')}
+              </p>
+            )}
           </div>
         </div>
 
@@ -107,15 +115,24 @@ export const DriverSoftwareUpdater: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
           <div className="space-y-0.5">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <span>{t('drvHeroDriversCount').replace('{count}', String(drivers.length))}</span>
-              <span className="text-[10px] px-1.5 py-0.5 bg-cyan-950 text-cyan-300 border border-cyan-700 font-bold">
-                {t('drvHeroSoftwareCount').replace('{count}', String(software.length))}
+              {/* While the lists are read, a zero would read as "none installed". */}
+              <span>
+                {isInventoryLoading
+                  ? t('hostInventoryReading')
+                  : t('drvHeroDriversCount').replace('{count}', String(drivers.length))}
               </span>
+              {!isInventoryLoading && (
+                <span className="text-[10px] px-1.5 py-0.5 bg-cyan-950 text-cyan-300 border border-cyan-700 font-bold">
+                  {t('drvHeroSoftwareCount').replace('{count}', String(software.length))}
+                </span>
+              )}
             </h2>
             <p className="text-xs text-slate-300">
               {driverPlatform === 'windows'
                 ? `${t('drvHeroDescWindows')}${t('hostNoUpdateNote')}`
-                : t('drvHeroDescLinux')}
+                : driverPlatform === 'linux'
+                  ? t('drvHeroDescLinux')
+                  : t('measurementUnavailable')}
             </p>
           </div>
 

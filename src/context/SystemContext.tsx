@@ -175,7 +175,8 @@ interface SystemContextType {
   // Real Drivers & Software Management (Windows & Linux Only)
   drivers: DriverItem[];
   software: SoftwareItem[];
-  driverPlatform: 'windows' | 'linux';
+  /** null until the host reports its platform: a guess is not a reading. */
+  driverPlatform: 'windows' | 'linux' | null;
   setDriverPlatform: (platform: 'windows' | 'linux') => void;
   isScanningDrivers: boolean;
   driverScanProgress: number;
@@ -505,7 +506,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isDesktopEnvironment, setIsDesktopEnvironment] = useState<boolean>(false);
 
   // Platform (Windows vs Linux) - default based on server/client
-  const [driverPlatform, setDriverPlatformState] = useState<'windows' | 'linux'>('linux');
+  const [driverPlatform, setDriverPlatformState] = useState<'windows' | 'linux' | null>(null);
 
   // Real Hardware and Software Storage - starts 100% empty, never mock
   const [drivers, setDrivers] = useState<DriverItem[]>([]);

@@ -18,6 +18,7 @@ export const AppUninstaller: React.FC = () => {
     refreshInstalledApps,
     refreshRealHardwareReport,
     isInspectingHardware,
+    isInventoryLoading,
     t
   } = useSystem();
 
@@ -73,7 +74,11 @@ export const AppUninstaller: React.FC = () => {
           <div>
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <span>
-                {t('total_software_mgmt')}: {t('uninstProgramsCount').replace('{count}', String(installedApps.length))}
+                {/* The list arrives after the host answers: 0 is not "none". */}
+                {t('total_software_mgmt')}:{" "}
+                {isInventoryLoading
+                  ? t('hostInventoryReading')
+                  : t('uninstProgramsCount').replace('{count}', String(installedApps.length))}
               </span>
               {bloatwareCount > 0 && (
                 <span className="text-xs bg-amber-500 text-black font-extrabold px-2 py-0.5 border border-yellow-300">
@@ -123,7 +128,7 @@ export const AppUninstaller: React.FC = () => {
       <CollapsibleSection
         id="uninstaller-apps"
         title={t('uninstInstalledPrograms')}
-        badge={filteredApps.length}
+        badge={isInventoryLoading ? t('hostInventoryReading') : filteredApps.length}
         contentClassName="space-y-2"
       >
       {/* Filter toolbar */}
@@ -135,7 +140,7 @@ export const AppUninstaller: React.FC = () => {
               selectedCategory === 'all' ? 'bg-cyan-400 text-black' : 'text-slate-300 hover:text-white'
             }`}
           >
-            {t('all_tab')} ({installedApps.length})
+            {t('all_tab')} ({isInventoryLoading ? '…' : installedApps.length})
           </button>
           <button
             onClick={() => setSelectedCategory('bloatware')}
@@ -143,7 +148,7 @@ export const AppUninstaller: React.FC = () => {
               selectedCategory === 'bloatware' ? 'bg-cyan-400 text-black' : 'text-slate-300 hover:text-white'
             }`}
           >
-            {t('bloatware_tab')} ({bloatwareCount})
+            {t('bloatware_tab')} ({isInventoryLoading ? '…' : bloatwareCount})
           </button>
           <button
             onClick={() => setSelectedCategory('large')}

@@ -69,7 +69,7 @@ export const ServiceManager: React.FC = () => {
         <CollapsibleSection
           id="services-list"
           title={t('svcSectionTitle')}
-          badge={filtered.length}
+          badge={loading ? t('hostInventoryReading') : filtered.length}
           contentClassName="space-y-2"
         >
         <div className="flex items-center gap-2 mb-3">

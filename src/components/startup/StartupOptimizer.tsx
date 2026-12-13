@@ -9,6 +9,7 @@ export const StartupOptimizer: React.FC = () => {
   const {
     startupItems,
     toggleStartupItem,
+    isInventoryLoading,
     t
   } = useSystem();
 
@@ -38,9 +39,12 @@ export const StartupOptimizer: React.FC = () => {
             {t('startup_card_no_timing')}
           </p>
           <span className="text-[10px] text-cyan-300">
-            {t('startup_count')
-              .replace('{count}', String(startupItems.length))
-              .replace('{enabled}', String(startupItems.filter((item) => item.enabled).length))}
+            {/* An empty list while the host is read is not "0 entries". */}
+            {isInventoryLoading
+              ? t('hostInventoryReading')
+              : t('startup_count')
+                  .replace('{count}', String(startupItems.length))
+                  .replace('{enabled}', String(startupItems.filter((item) => item.enabled).length))}
           </span>
         </div>
       </LiquidGlassCard>
