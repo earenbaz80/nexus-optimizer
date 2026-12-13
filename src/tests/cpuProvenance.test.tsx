@@ -149,7 +149,9 @@ describe('núcleos y arquitectura sin medición', () => {
     expect(html).toContain('no disponible');
   });
 
-  it('telemetría muestra los valores cuando la lectura está marcada como detectada', () => {
+  it('telemetría no imprime la concurrencia del navegador como núcleos', () => {
+    // hardwareConcurrency cuenta hilos: con 8 núcleos y 16 hilos el navegador
+    // informa 16. Ese número no es un conteo de núcleos.
     systemMock.realReport.hardware.cpuCores = 16;
     systemMock.realReport.hardware.cpuCoresDetected = true;
     systemMock.realReport.hardware.cpuArchitecture = 'x86_64';
@@ -157,7 +159,17 @@ describe('núcleos y arquitectura sin medición', () => {
 
     const html = renderToStaticMarkup(<RealTimeMonitor />);
 
-    expect(html).toContain('16 CORES');
+    expect(html).not.toContain('16 CORES');
+    expect(html).toContain('no disponible');
     expect(html).toContain('x86_64');
+  });
+
+  it('telemetría imprime los núcleos que informa el host', () => {
+    systemMock.hostInfo = { cpuCoresCount: 8 } as any;
+
+    const html = renderToStaticMarkup(<RealTimeMonitor />);
+
+    expect(html).toContain('8 CORES');
+    systemMock.hostInfo = null;
   });
 });

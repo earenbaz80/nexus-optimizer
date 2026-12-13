@@ -105,7 +105,10 @@ export const RealTimeMonitor: React.FC = () => {
 
   // Defaults (4 cores, x86_64) are not readings: honour the detected flags.
   const cpuIdentity = readCpuIdentity(realReport?.hardware);
-  const detectedCores = hostInfo?.cpuCoresCount ?? cpuIdentity.cores;
+  // The browser reports hardwareConcurrency, which counts threads. Printing it
+  // as cores showed "16 CORES · 16 THREADS" until the host answered. Cores come
+  // only from the host snapshot.
+  const detectedCores = hostInfo?.cpuCoresCount ?? null;
   const detectedSpeed = hostInfo?.cpuSpeedMhz || (cpuDetails?.mhz) || null;
   const detectedVendor = cpuDetails?.vendor || (hostInfo?.cpuModel?.toLowerCase().includes('intel') ? 'GenuineIntel' : hostInfo?.cpuModel?.toLowerCase().includes('amd') ? 'AuthenticAMD' : 'Host Processor');
   const detectedModel = cpuDetails?.modelName || hostInfo?.cpuModel || t('rtmHostProcessor');
@@ -275,9 +278,10 @@ export const RealTimeMonitor: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <span className="text-[10px] bg-[var(--chrome)] text-yellow-300 px-1.5 py-0.5 border border-yellow-400 font-bold">
+                        {/* A missing count is "not available", never "null". */}
                         {t('rtmCoresThreads')
-                          .replace('{cores}', String(resolvedCpu.cores))
-                          .replace('{threads}', String(resolvedCpu.threads))}
+                          .replace('{cores}', resolvedCpu.cores != null ? String(resolvedCpu.cores) : t('measurementUnavailable'))
+                          .replace('{threads}', resolvedCpu.threads != null ? String(resolvedCpu.threads) : t('measurementUnavailable'))}
                       </span>
                       <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1.5 py-0.5 border border-cyan-400 font-bold">
                         {resolvedCpu.ghz}

@@ -176,12 +176,13 @@ export const Header: React.FC<HeaderProps> = () => {
     healthSampleCount: registryItems.length + startupItems.length
   });
 
-  // Host reading first; navigator.deviceMemory is only a labelled fallback.
+  // Only the host total is shown. navigator.deviceMemory is rounded and capped
+  // by the browser, so "—/32 GB" before the host answers was a hint, not a
+  // reading. Until it arrives the header shows a dash.
   const ramReading = readTotalRam({ hostInfo, deviceMemoryGb: realReport?.hardware.deviceMemoryGb });
 
-  const displayRamTotalGb: number | null = isAvailable(ramReading)
-    ? ramReading.value.gb
-    : telemetry.ramTotalGb > 0 ? telemetry.ramTotalGb : null;
+  const displayRamTotalGb: number | null =
+    isAvailable(ramReading) && ramReading.value.source === 'host' ? ramReading.value.gb : null;
 
   return (
     <>
