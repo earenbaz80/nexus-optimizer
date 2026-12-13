@@ -482,14 +482,46 @@ export async function shredFile(targetPath, { passes = LIMITS.passes.fallback } 
   }
   const resolved = path.resolve(targetPath.trim());
   let handle = null;
+  const closeHandle = () => {
+    if (handle === null) return;
+    try {
+      fs.closeSync(handle);
+    } catch {
+      // Already closed.
+    }
+    handle = null;
+  };
   try {
-    const stat = fs.statSync(resolved);
-    if (!stat.isFile()) {
+    // The path is read without following links: through a link, the overwrite
+    // would land on another file and only the link would be deleted.
+    const before = fs.lstatSync(resolved, { bigint: true });
+    if (before.isSymbolicLink()) {
+      return { success: false, errorKey: 'advShredLinked' };
+    }
+    if (!before.isFile()) {
       return { success: false, errorKey: 'advShredNotFile' };
     }
-    const size = stat.size;
-    const count = clampInt(passes, LIMITS.passes);
+
+    // The file is opened first and the handle is checked, not the path: the
+    // path can point to another file by the time the open runs.
     handle = fs.openSync(resolved, 'r+');
+    const opened = fs.fstatSync(handle, { bigint: true });
+    if (!opened.isFile()) {
+      closeHandle();
+      return { success: false, errorKey: 'advShredNotFile' };
+    }
+    if (opened.dev !== before.dev || opened.ino !== before.ino) {
+      closeHandle();
+      return { success: false, errorKey: 'advShredChanged' };
+    }
+    // More than one name: the content belongs to another path too.
+    if (opened.nlink !== 1n) {
+      closeHandle();
+      return { success: false, errorKey: 'advShredLinked' };
+    }
+
+    const size = Number(opened.size);
+    const count = clampInt(passes, LIMITS.passes);
     const chunk = Buffer.allocUnsafe(256 * 1024);
     for (let pass = 0; pass < count; pass += 1) {
       let written = 0;
@@ -502,18 +534,11 @@ export async function shredFile(targetPath, { passes = LIMITS.passes.fallback } 
       fs.fsyncSync(handle);
       fs.ftruncateSync(handle, size);
     }
-    fs.closeSync(handle);
-    handle = null;
+    closeHandle();
     fs.unlinkSync(resolved);
     return { success: true, path: resolved, passes: count, sizeBytes: size };
   } catch (err) {
-    if (handle !== null) {
-      try {
-        fs.closeSync(handle);
-      } catch {
-        // Already closed.
-      }
-    }
+    closeHandle();
     return failureReply(err);
   }
 }

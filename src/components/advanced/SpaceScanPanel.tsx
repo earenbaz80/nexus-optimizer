@@ -43,6 +43,9 @@ export const SpaceScanPanel: React.FC = () => {
   const [shredPath, setShredPath] = useState('');
   const [passes, setPasses] = useState(3);
   const [shredding, setShredding] = useState(false);
+  // The list can shred a row without going to the shredder tab: the route still
+  // accepts only the paths the last scan offered.
+  const [shreddingPath, setShreddingPath] = useState('');
   // The empty message only belongs after a scan ran for this tab: before it,
   // "nothing to show" would read as a result nobody measured.
   const [scannedTab, setScannedTab] = useState<Tab | null>(null);
@@ -115,6 +118,25 @@ export const SpaceScanPanel: React.FC = () => {
       showToast(t('advSpaceRequestFailed'));
     } finally {
       setShredding(false);
+    }
+  };
+
+  const shredFromList = async (filePath: string) => {
+    if (!window.confirm(t('advSpaceShredConfirm'))) return;
+    setShreddingPath(filePath);
+    try {
+      const res = await apiFetch('/api/system/space/shred', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: filePath, passes })
+      });
+      const data = await res.json();
+      showToast(replyText(data, t, 'advSpaceShredDone', 'advSpaceNoReason'), Boolean(data.success));
+      if (data.success) setFiles((previous) => previous.filter((file) => file.path !== filePath));
+    } catch {
+      showToast(t('advSpaceRequestFailed'));
+    } finally {
+      setShreddingPath('');
     }
   };
 
@@ -218,6 +240,20 @@ export const SpaceScanPanel: React.FC = () => {
 
           {tab === 'large' && files.length > 0 && (
             <div className="space-y-1 max-h-72 overflow-y-auto">
+              {/* The row button uses the same passes as the shredder tab: the
+                  number is shown and changed here, where the button is. */}
+              <div className="flex items-center gap-2 text-[11px] text-slate-300">
+                <label htmlFor="adv-space-list-passes">{t('advSpaceShredPasses')}</label>
+                <input
+                  id="adv-space-list-passes"
+                  type="number"
+                  min={1}
+                  max={3}
+                  value={passes}
+                  onChange={(event) => setPasses(Math.min(3, Math.max(1, Number(event.target.value) || 1)))}
+                  className="w-14 bg-[var(--panel-sunken)] border border-cyan-800 px-1 py-0.5 text-[11px] text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
               <div className="flex justify-between text-[11px] text-yellow-300 border-b border-cyan-800 pb-1">
                 <span>{t('advSpacePathHeader')}</span>
                 <span>{t('advSpaceSizeHeader')}</span>
@@ -228,7 +264,17 @@ export const SpaceScanPanel: React.FC = () => {
                   className="flex items-start justify-between gap-2 p-1.5 bg-[var(--panel-sunken)] border border-cyan-800 text-[11px]"
                 >
                   <span className="text-slate-200 break-all">{file.path}</span>
-                  <span className="text-cyan-300 font-bold shrink-0">{formatBytes(file.sizeBytes)}</span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    <span className="text-cyan-300 font-bold">{formatBytes(file.sizeBytes)}</span>
+                    <button
+                      onClick={() => void shredFromList(file.path)}
+                      disabled={Boolean(shreddingPath)}
+                      title={`${t('advSpaceShredPasses')}: ${passes}`}
+                      className="px-2 py-0.5 text-[11px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/40 hover:bg-rose-500/30 cursor-pointer disabled:opacity-50"
+                    >
+                      {shreddingPath === file.path ? t('advSpaceShredding') : `${t('advSpaceShredBtn')} ${passes}×`}
+                    </button>
+                  </span>
                 </div>
               ))}
             </div>

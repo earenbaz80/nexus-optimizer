@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, existsSync, mkdirSync, linkSync, symlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -254,6 +254,70 @@ describe('isAllowedScanRoot', () => {
   it('rechaza una carpeta que no existe o una ruta vacía', () => {
     expect(isAllowedScanRoot(join(tmpdir(), 'nexus-no-existe-12345'))).toBe(false);
     expect(isAllowedScanRoot('')).toBe(false);
+  });
+});
+
+// The probe answers whether this system lets the test user make a file link.
+const canCreateSymlink = (() => {
+  const dir = mkdtempSync(join(tmpdir(), 'nexus-symlink-probe-'));
+  try {
+    writeFileSync(join(dir, 'a.txt'), 'a');
+    symlinkSync(join(dir, 'a.txt'), join(dir, 'b.txt'), 'file');
+    return true;
+  } catch {
+    return false;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+
+describe('shredFile y archivos con más de un nombre', () => {
+  it('rechaza un enlace duro y deja el contenido intacto', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexus-shred-hard-'));
+    const target = join(dir, 'documento.txt');
+    const link = join(dir, 'escaneado.txt');
+    writeFileSync(target, 'contenido original');
+    linkSync(target, link);
+    try {
+      const result = await shredFile(link, { passes: 1 });
+
+      expect(result).toMatchObject({ success: false, errorKey: 'advShredLinked' });
+      expect(readFileSync(target, 'utf8')).toBe('contenido original');
+      expect(existsSync(link)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(!canCreateSymlink)('rechaza un enlace simbólico y no toca el destino', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexus-shred-sym-'));
+    const target = join(dir, 'destino.txt');
+    const link = join(dir, 'escaneado.txt');
+    writeFileSync(target, 'destino intacto');
+    symlinkSync(target, link, 'file');
+    try {
+      const result = await shredFile(link, { passes: 1 });
+
+      expect(result).toMatchObject({ success: false, errorKey: 'advShredLinked' });
+      expect(readFileSync(target, 'utf8')).toBe('destino intacto');
+      expect(existsSync(link)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('sigue triturando un archivo con un solo nombre', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexus-shred-single-'));
+    const file = join(dir, 'solo.txt');
+    writeFileSync(file, 'se borra');
+    try {
+      const result = await shredFile(file, { passes: 1 });
+
+      expect(result).toMatchObject({ success: true, passes: 1 });
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
