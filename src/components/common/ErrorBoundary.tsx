@@ -2,16 +2,16 @@ import React, { Component, ReactNode } from 'react';
 import { SUPPORTED_LANGUAGES, TRANSLATIONS, type Language } from '../../i18n/translations';
 
 // This boundary sits above SystemProvider, so it cannot use the context `t`.
-// It reads the same stored language key and falls back to Spanish.
+// It reads the same stored language key and falls back to English.
 function translate(key: string): string {
-  let language: Language = 'es';
+  let language: Language = 'en';
   try {
     const saved = localStorage.getItem('nexus_lang') || localStorage.getItem('aerocore_lang');
     if (saved && SUPPORTED_LANGUAGES.includes(saved as Language)) language = saved as Language;
   } catch {
-    // Storage unavailable: keep Spanish.
+    // Storage unavailable: keep English.
   }
-  return TRANSLATIONS[language]?.[key] || TRANSLATIONS.es?.[key] || key;
+  return TRANSLATIONS[language]?.[key] || TRANSLATIONS.en?.[key] || key;
 }
 
 interface ErrorBoundaryState {

@@ -10502,12 +10502,12 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
  * that render before the provider): reads the saved language directly.
  */
 export function translateStored(key: string): string {
-  let language: Language = 'es';
+  let language: Language = 'en';
   try {
     const saved = localStorage.getItem('nexus_lang') || localStorage.getItem('aerocore_lang');
     if (saved && SUPPORTED_LANGUAGES.includes(saved as Language)) language = saved as Language;
   } catch {
-    // No storage: Spanish is the default, as in ErrorBoundary.
+    // No storage: English is the default, as in ErrorBoundary.
   }
-  return TRANSLATIONS[language]?.[key] || TRANSLATIONS.es?.[key] || key;
+  return TRANSLATIONS[language]?.[key] || TRANSLATIONS.en?.[key] || key;
 }

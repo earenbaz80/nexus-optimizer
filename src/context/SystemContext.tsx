@@ -327,7 +327,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch {
       // ignore
     }
-    return 'es';
+    return 'en';
   });
 
   const setLanguage = useCallback((lang: Language) => {
@@ -341,7 +341,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const t = useCallback((key: string): string => {
-    return TRANSLATIONS[language]?.[key] || TRANSLATIONS['es']?.[key] || key;
+    return TRANSLATIONS[language]?.[key] || TRANSLATIONS['en']?.[key] || key;
   }, [language]);
 
   useEffect(() => {
