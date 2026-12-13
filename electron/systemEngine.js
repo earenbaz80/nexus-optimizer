@@ -69,14 +69,28 @@ function linuxDistro() {
   }
 }
 
+/* Last network sample. The counters come from a PowerShell query; the answer
+   does not wait for it, so the previous sample is served and the fresh one is
+   used by the next poll. */
+let lastNetStats = null;
+
 // Inline getRealSystemInfo (fixed: nulls instead of fabricated 36/0.8/1.2/5)
 export async function getRealSystemInfo() {
-  // Ask the cache on every read: it keeps its own 45 s TTL. Calling it only
-  // when it was empty left the temperature and disk counters at startup values.
-  if (isWindows) await _getWindowsHardwareCached().catch(() => {});
+  // The WMI snapshot takes seconds on a cold start (temperature, disk counters,
+  // physical memory type, GPU). RAM, CPU usage, cores and the CPU model come
+  // from `os`, so the first snapshot answers now and the snapshot fills the
+  // rest behind it: the next poll reads the cache this query fills.
+  if (isWindows) _getWindowsHardwareCached().catch(() => {});
   const cached = _cachedWinHw;
   const cpus = os.cpus();
-  const cpuMetrics = _getLiveCpuMetrics();
+  let cpuMetrics = _getLiveCpuMetrics();
+  if (!cpuMetrics) {
+    // The first call has no previous sample to compare with. A 120 ms window
+    // still measures the load instead of leaving the header empty until the
+    // next poll.
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    cpuMetrics = _getLiveCpuMetrics();
+  }
   const cpuDetails = _getRealCpuDetails();
   const ramDetails = _getRealRamDetails();
   const gpuDetails = _getRealGpuDetails();
@@ -92,7 +106,12 @@ export async function getRealSystemInfo() {
     writeMbps: cached && cached.disk && cached.disk.DiskWriteBytesPerSec ? Number((cached.disk.DiskWriteBytesPerSec / (1024 * 1024)).toFixed(1)) : null,
     diskTimePercent: cached && cached.disk ? (cached.disk.PercentDiskTime ?? null) : null
   };
-  const netStats = await readNetworkThroughput();
+  const netStats = lastNetStats ?? { downMbps: null, upMbps: null, windowSec: null };
+  readNetworkThroughput()
+    .then((sample) => {
+      lastNetStats = sample;
+    })
+    .catch(() => {});
 
   return {
     platform,

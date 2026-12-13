@@ -27,8 +27,11 @@ import {
 import { getRealProcesses } from './src/shared/processes.js';
 import { getRealDisks } from './src/shared/disks.js';
 import { readNetworkThroughput } from './src/shared/networkStats.js';
-import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics } from './src/shared/hardwareEngine.js';
+import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw } from './src/shared/hardwareEngine.js';
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
+
+/** Last network sample; the counters are refreshed behind each answer. */
+let lastNetStats: Awaited<ReturnType<typeof readNetworkThroughput>> | null = null;
 import { normalizeRegistryType } from './src/shared/registryType.js';
 import {
   runPrivileged,
@@ -457,17 +460,24 @@ export async function createApp() {
 
   // 1. Real System Hardware & OS Info
   app.get('/api/system/info', async (req, res) => {
-    // Refresh on every request: the cache refetches itself once 45 s have gone
-    // by, but only when it is asked. Reading the imported cache here kept the
-    // temperature and the disk counters frozen at the boot sample.
-    const winHw = isWindows ? await getWindowsHardwareCached().catch(() => null) : null;
+    // The WMI snapshot is not awaited: RAM and CPU come from `os`, so the first
+    // request answers at once and the snapshot fills temperature, disk counters
+    // and GPU behind it. The cache keeps its 45 s TTL and refetches only when it
+    // is asked, so the query is started on every request.
+    if (isWindows) getWindowsHardwareCached().catch(() => null);
+    const winHw = isWindows ? cachedWinHw : null;
 
     const cpus = os.cpus();
     const distro = isLinux ? getLinuxDistroName() : isWindows ? `Microsoft Windows NT ${os.release()}` : os.type();
     const cpuDetails = getRealCpuDetails();
     const ramDetails = getRealRamDetails();
     const gpuDetails = getRealGpuDetails();
-    const cpuMetrics = getLiveCpuMetrics();
+    let cpuMetrics = getLiveCpuMetrics();
+    if (!cpuMetrics) {
+      // No previous sample on the first call: a short window still measures load.
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      cpuMetrics = getLiveCpuMetrics();
+    }
 
     let cpuTemp: number | null = null;
     if (typeof winHw?.temp === 'number' && winHw.temp > 0) {
@@ -486,7 +496,14 @@ export async function createApp() {
       diskTimePercent:
         typeof winHw?.disk?.PercentDiskTime === 'number' ? winHw.disk.PercentDiskTime : null
     };
-    const netStats = await readNetworkThroughput();
+    // Counters come from a PowerShell query: serve the last sample and let the
+    // next request use the fresh one.
+    const netStats = lastNetStats ?? { downMbps: null, upMbps: null, windowSec: null };
+    readNetworkThroughput()
+      .then((sample) => {
+        lastNetStats = sample;
+      })
+      .catch(() => {});
 
     res.json({
       platform,
