@@ -19,6 +19,7 @@ export const AppUninstaller: React.FC = () => {
     refreshRealHardwareReport,
     isInspectingHardware,
     inventoryReady,
+    storeAppsPending,
     t
   } = useSystem();
   // The list arrives on its own: waiting for every inventory kept the header
@@ -83,6 +84,9 @@ export const AppUninstaller: React.FC = () => {
                   ? t('hostInventoryReading')
                   : t('uninstProgramsCount').replace('{count}', String(installedApps.length))}
               </span>
+              {storeAppsPending && (
+                <span className="text-xs text-cyan-300 normal-case">{t('uninstStoreAppsReading')}</span>
+              )}
               {bloatwareCount > 0 && (
                 <span className="text-xs bg-amber-500 text-black font-extrabold px-2 py-0.5 border border-yellow-300">
                   {bloatwareCount} bloatware

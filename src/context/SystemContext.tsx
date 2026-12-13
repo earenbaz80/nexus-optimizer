@@ -128,9 +128,13 @@ interface SystemContextType {
     processes: boolean;
     drivers: boolean;
     software: boolean;
+    /** false while the Store packages are still on their way. */
+    storeApps: boolean;
     services: boolean;
     configs: boolean;
   };
+  /** True while the program list is on screen but the Store apps are not. */
+  storeAppsPending: boolean;
   /** Re-reads only the running process list, without the full hardware report. */
   refreshProcesses: (showFeedback?: boolean) => Promise<void>;
   isRefreshingProcesses: boolean;
@@ -513,9 +517,13 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     processes: false,
     drivers: false,
     software: false,
+    storeApps: false,
     services: false,
     configs: false
   });
+  // The registry list is on screen but the Store packages are still coming:
+  // the count is real and will grow, so the screen says so.
+  const storeAppsPending = inventoryReady.software && !inventoryReady.storeApps;
   const [isSupportedOS, setIsSupportedOS] = useState<boolean>(false);
   const [isRealHardwareDetected, setIsRealHardwareDetected] = useState<boolean>(false);
   const [isDesktopEnvironment, setIsDesktopEnvironment] = useState<boolean>(false);
@@ -2013,6 +2021,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isInspectingHardware,
         isInventoryLoading,
         inventoryReady,
+        storeAppsPending,
         refreshProcesses,
         isRefreshingProcesses,
         probeAudio,

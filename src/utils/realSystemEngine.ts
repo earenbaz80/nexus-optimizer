@@ -555,6 +555,45 @@ export async function fetchRealHostSoftware(): Promise<any[]> {
 }
 
 /**
+ * The registry half of the software list. It answers in about 1,5 s, so the
+ * screen shows programs while the Store packages are still being read.
+ */
+export async function readHostRegisteredApps(): Promise<any[] | null> {
+  if (typeof window !== 'undefined' && window.electronAPI?.getRegisteredApps) {
+    try {
+      const apps = await window.electronAPI.getRegisteredApps();
+      if (Array.isArray(apps)) return localizeEntries(apps);
+    } catch (err) {
+      console.warn('Electron getRegisteredApps error:', err);
+    }
+  }
+
+  // The server answers with the full list: it is the answer this build has.
+  return readHostSoftware();
+}
+
+/** The Store packages, appended to the registry list when they arrive. */
+export async function readHostStoreApps(): Promise<any[]> {
+  if (typeof window !== 'undefined' && window.electronAPI?.getStoreApps) {
+    try {
+      const apps = await window.electronAPI.getStoreApps();
+      if (Array.isArray(apps)) return localizeEntries(apps);
+    } catch (err) {
+      console.warn('Electron getStoreApps error:', err);
+    }
+  }
+  return [];
+}
+
+export async function fetchRealHostRegisteredApps(): Promise<any[]> {
+  return (await readHostRegisteredApps()) ?? [];
+}
+
+export async function fetchRealHostStoreApps(): Promise<any[]> {
+  return readHostStoreApps();
+}
+
+/**
  * Fetch real system startup items & services
  */
 export async function fetchRealHostServices(): Promise<any[]> {

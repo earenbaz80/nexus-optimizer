@@ -8,7 +8,8 @@ import {
   fetchRealHostInfo,
   fetchRealHostProcesses,
   fetchRealHostServices,
-  fetchRealHostSoftware,
+  fetchRealHostRegisteredApps,
+  fetchRealHostStoreApps,
   measureRealPing,
   type RealHostInfo,
   type RealHostProcess
@@ -46,6 +47,8 @@ export interface HostInspection {
     processes: boolean;
     drivers: boolean;
     software: boolean;
+    /** false while the Store packages are still on their way. */
+    storeApps: boolean;
     services: boolean;
     configs: boolean;
   };
@@ -106,7 +109,7 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
         return;
       }
 
-      const noLists = { processes: false, drivers: false, software: false, services: false, configs: false };
+      const noLists = { processes: false, drivers: false, software: false, storeApps: false, services: false, configs: false };
 
       applyRef.current({
         report: null,
@@ -147,7 +150,7 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
           report,
           audit,
           host,
-          listsReady: ready.processes && ready.drivers && ready.software && ready.services && ready.configs,
+          listsReady: ready.processes && ready.drivers && ready.software && ready.storeApps && ready.services && ready.configs,
           inventoryReady: { ...ready },
           ...lists,
           pingMs: ping?.latencyMs ?? null
@@ -182,9 +185,36 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
       // Publishes the report before any list: the lists start now, so they do
       // not compete with the probe's own PowerShell reads.
       publish();
-      void load('processes', fetchRealHostProcesses);
       void load('drivers', fetchRealHostDrivers);
-      void load('software', fetchRealHostSoftware);
+      // The registry list goes next: the uninstaller waits for it, and the
+      // Store packages are asked for right after it lands.
+      void load('software', fetchRealHostRegisteredApps).then(() => {
+        if (runId !== runRef.current || !ready.software) return;
+        void fetchRealHostStoreApps().then(
+          (store) => {
+            if (runId !== runRef.current) return;
+            // A package the registry also lists is one program.
+            const seen = new Set(lists.software.map((app: any) => String(app?.name || '').toLowerCase()));
+            const extra = store.filter((app: any) => {
+              const key = String(app?.name || '').toLowerCase();
+              if (!key || seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            });
+            if (extra.length) lists.software = [...lists.software, ...extra];
+            ready.storeApps = true;
+            publish();
+          },
+          (err) => {
+            // A failed package read ends the wait: the registry list is the
+            // answer, and the notice must not stay on screen.
+            ready.storeApps = true;
+            console.warn('Host inventory read failed (storeApps):', err);
+            publish();
+          }
+        );
+      });
+      void load('processes', fetchRealHostProcesses);
       void load('services', fetchRealHostServices);
       void load('configs', fetchRealHostConfiguration);
     } catch (err) {

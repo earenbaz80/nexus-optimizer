@@ -7,6 +7,8 @@ import { promisify } from 'util';
 import os from 'os';
 import {
   getRealInstalledApps, 
+  getRegisteredApps,
+  getStoreApps,
   getRealDrivers, 
   getRealRegistryIssues, 
   getRealStartupItems, 
@@ -239,6 +241,16 @@ ipcMain.handle('app:is-packaged', () => {
 // Deep Real System IPC Handlers
 ipcMain.handle('system:get-installed-apps', async () => {
   return await getRealInstalledApps();
+});
+
+// The two halves of that list: the registry answers first, the Store packages
+// come after it, so the screen shows programs before the packages arrive.
+ipcMain.handle('system:get-registered-apps', async () => {
+  return await getRegisteredApps();
+});
+
+ipcMain.handle('system:get-store-apps', async () => {
+  return await getStoreApps();
 });
 
 ipcMain.handle('system:get-drivers', async () => {

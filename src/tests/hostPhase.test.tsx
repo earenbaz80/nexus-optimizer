@@ -23,7 +23,8 @@ const m = vi.hoisted(() => ({
   fetchRealHostInfo: vi.fn(),
   fetchRealHostProcesses: vi.fn(),
   fetchRealHostDrivers: vi.fn(),
-  fetchRealHostSoftware: vi.fn(),
+  fetchRealHostRegisteredApps: vi.fn(),
+  fetchRealHostStoreApps: vi.fn(),
   fetchRealHostServices: vi.fn(),
   fetchRealHostConfiguration: vi.fn(),
   measureRealPing: vi.fn()
@@ -38,7 +39,8 @@ vi.mock('../utils/realSystemEngine', () => ({
   fetchRealHostInfo: m.fetchRealHostInfo,
   fetchRealHostProcesses: m.fetchRealHostProcesses,
   fetchRealHostDrivers: m.fetchRealHostDrivers,
-  fetchRealHostSoftware: m.fetchRealHostSoftware,
+  fetchRealHostRegisteredApps: m.fetchRealHostRegisteredApps,
+  fetchRealHostStoreApps: m.fetchRealHostStoreApps,
   fetchRealHostServices: m.fetchRealHostServices,
   fetchRealHostConfiguration: m.fetchRealHostConfiguration,
   measureRealPing: m.measureRealPing
@@ -75,7 +77,8 @@ function resolveHostReads() {
   m.auditRealClientStorage.mockResolvedValue({} as any);
   m.fetchRealHostProcesses.mockResolvedValue([]);
   m.fetchRealHostDrivers.mockResolvedValue([]);
-  m.fetchRealHostSoftware.mockResolvedValue([]);
+  m.fetchRealHostRegisteredApps.mockResolvedValue([]);
+  m.fetchRealHostStoreApps.mockResolvedValue([]);
   m.fetchRealHostServices.mockResolvedValue([]);
   m.fetchRealHostConfiguration.mockResolvedValue([]);
   m.measureRealPing.mockResolvedValue({ latencyMs: 4, jitterMs: 1 });
@@ -120,6 +123,7 @@ describe('useHostInspection', () => {
       processes: true,
       drivers: true,
       software: true,
+      storeApps: true,
       services: true,
       configs: true
     });
@@ -149,7 +153,7 @@ describe('useHostInspection', () => {
   it('reaches ready before the inventories answer, without publishing them', async () => {
     m.fetchRealHostInfo.mockResolvedValue(host);
     let releaseSoftware: (value: any) => void = () => {};
-    m.fetchRealHostSoftware.mockReturnValue(new Promise((resolve) => { releaseSoftware = resolve; }));
+    m.fetchRealHostRegisteredApps.mockReturnValue(new Promise((resolve) => { releaseSoftware = resolve; }));
     const apply = vi.fn();
 
     await mount(apply);
@@ -166,13 +170,57 @@ describe('useHostInspection', () => {
     });
 
     expect(lastApplied(apply).inventoryReady.software).toBe(true);
+    expect(lastApplied(apply).inventoryReady.storeApps).toBe(true);
+    expect(lastApplied(apply).software).toEqual([{ name: 'uno' }]);
+  });
+
+  it('publishes the registry list, then adds the Store apps when they arrive', async () => {
+    m.fetchRealHostInfo.mockResolvedValue(host);
+    let releaseStore: (value: any) => void = () => {};
+    m.fetchRealHostRegisteredApps.mockResolvedValue([{ name: 'uno' }]);
+    m.fetchRealHostStoreApps.mockReturnValue(new Promise((resolve) => { releaseStore = resolve; }));
+    const apply = vi.fn();
+
+    await mount(apply);
+
+    // The registry list is on screen while the packages are still coming, and
+    // the flag says so: the count is real and will grow.
+    expect(lastApplied(apply).inventoryReady.software).toBe(true);
+    expect(lastApplied(apply).inventoryReady.storeApps).toBe(false);
+    expect(lastApplied(apply).software).toEqual([{ name: 'uno' }]);
+    expect(lastApplied(apply).listsReady).toBe(false);
+
+    await act(async () => {
+      releaseStore([{ name: 'Uno (Windows Store App)' }, { name: 'dos' }]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(lastApplied(apply).inventoryReady.storeApps).toBe(true);
+    // The Store entry keeps its own name and comes after the registry ones.
+    expect(lastApplied(apply).software.map((app: any) => app.name)).toEqual([
+      'uno',
+      'Uno (Windows Store App)',
+      'dos'
+    ]);
+    expect(lastApplied(apply).listsReady).toBe(true);
+  });
+
+  it('ends the Store wait when the package read fails', async () => {
+    m.fetchRealHostInfo.mockResolvedValue(host);
+    m.fetchRealHostRegisteredApps.mockResolvedValue([{ name: 'uno' }]);
+    m.fetchRealHostStoreApps.mockRejectedValue(new Error('paquetes caídos'));
+    const apply = vi.fn();
+
+    await mount(apply);
+
+    expect(lastApplied(apply).inventoryReady.storeApps).toBe(true);
     expect(lastApplied(apply).software).toEqual([{ name: 'uno' }]);
   });
 
   it('publishes each inventory as it arrives instead of waiting for all', async () => {
     m.fetchRealHostInfo.mockResolvedValue(host);
     let releaseSoftware: (value: any) => void = () => {};
-    m.fetchRealHostSoftware.mockReturnValue(new Promise((resolve) => { releaseSoftware = resolve; }));
+    m.fetchRealHostRegisteredApps.mockReturnValue(new Promise((resolve) => { releaseSoftware = resolve; }));
     m.fetchRealHostDrivers.mockResolvedValue([{ name: 'driver' }]);
     const apply = vi.fn();
 

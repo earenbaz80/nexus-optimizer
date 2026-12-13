@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Real System Deep Inspection & Execution APIs
   getSystemInfo: () => ipcRenderer.invoke('system:get-info'),
   getInstalledApps: () => ipcRenderer.invoke('system:get-installed-apps'),
+  getRegisteredApps: () => ipcRenderer.invoke('system:get-registered-apps'),
+  getStoreApps: () => ipcRenderer.invoke('system:get-store-apps'),
   getDrivers: () => ipcRenderer.invoke('system:get-drivers'),
   getRegistryIssues: () => ipcRenderer.invoke('system:get-registry-issues'),
   getStartupItems: () => ipcRenderer.invoke('system:get-startup-items'),

@@ -14,6 +14,8 @@ export interface ElectronAPI {
   setMenuLabels?: (labels: Record<string, string>) => void;
   getSystemInfo?: () => Promise<any>;
   getInstalledApps?: () => Promise<any[]>;
+  getRegisteredApps?: () => Promise<any[]>;
+  getStoreApps?: () => Promise<any[]>;
   getDrivers?: () => Promise<any[]>;
   getRegistryIssues?: () => Promise<any[]>;
   getStartupItems?: () => Promise<any[]>;

@@ -73,10 +73,13 @@ async function runPowerShell(command, { strict = false, priority = POWER_SHELL_P
 /**
  * 1. REAL INSTALLED SOFTWARE & UWP APPS
  */
-export async function getRealInstalledApps() {
-    const apps = [];
-    if (isWindows) {
-        const psScript = `
+/**
+ * 1. REAL INSTALLED SOFTWARE & UWP APPS
+ *
+ * Two reads instead of one: the registry answers first and the Store packages
+ * after it, so the list is on screen before the packages arrive.
+ */
+const REGISTRY_APPS_SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
 $apps = [System.Collections.Generic.List[PSCustomObject]]::new()
 
@@ -128,6 +131,13 @@ Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall
     })
 }
 
+$apps | ConvertTo-Json -Depth 2 -Compress
+`;
+
+const STORE_APPS_SCRIPT = `
+$ErrorActionPreference = 'SilentlyContinue'
+$apps = [System.Collections.Generic.List[PSCustomObject]]::new()
+
 # 4. UWP / Windows Store Packages
 Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.NonRemovable -ne $true -and $_.SignatureKind -ne "System" } | ForEach-Object {
     $cleanName = if ($_.Name) { $_.Name.Split('.')[-1] } else { $_.PackageFullName }
@@ -146,47 +156,108 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.NonRemova
 }
 
 $apps | ConvertTo-Json -Depth 2 -Compress
+
+$apps | ConvertTo-Json -Depth 2 -Compress
 `;
-        try {
-            // These four lists are the startup inventories: short status reads,
-            // so they use the same row as the host info instead of waiting
-            // behind long jobs.
-            const output = await runPowerShell(psScript, { priority: POWER_SHELL_PRIORITY.INTERACTIVE });
-            if (output) {
-                const parsed = JSON.parse(output);
-                const rawApps = Array.isArray(parsed) ? parsed : [parsed];
-                // Deduplicate by name and format for UI
-                const seenNames = new Set();
-                rawApps.forEach((app) => {
-                    if (!app.name || seenNames.has(app.name.toLowerCase()))
-                        return;
-                    seenNames.add(app.name.toLowerCase());
-                    const lowerPublisher = (app.publisher || '').toLowerCase();
-                    const lowerName = (app.name || '').toLowerCase();
-                    const isBloat = lowerName.includes('toolbar') || lowerName.includes('adware') || lowerPublisher.includes('unknown') || lowerName.includes('search assistant');
-                    apps.push({
-                        id: app.id || `app-${Math.random()}`,
-                        name: app.name,
-                        publisher: typeof app.publisher === 'string' ? app.publisher.trim() : '',
-                        version: typeof app.version === 'string' ? app.version.trim() : '',
-                        uninstallString: app.uninstallString || '',
-                        installDate: typeof app.installDate === 'string' ? app.installDate : '',
-                        // Sin EstimatedSize no hay tamaño leído: null, no un valor fijo.
-                        sizeMb: typeof app.sizeMb === 'number' ? app.sizeMb : null,
-                        isUwp: !!app.isUwp,
-                        packageName: app.packageName || '',
-                        isBloatware: isBloat,
-                        categoryKey: app.isUwp ? 'hostCatWindowsApp' : 'hostCatDesktopApp',
-                        category: app.isUwp ? 'Windows app' : 'Desktop app'
-                    });
-                });
-            }
-        }
-        catch (err) {
-            console.warn('Error fetching Windows apps:', err);
-        }
+
+/**
+ * One entry for the screens, or null when the host sent no name.
+ */
+function toAppEntry(app) {
+    if (!app || !app.name)
+        return null;
+    const lowerPublisher = (app.publisher || '').toLowerCase();
+    const lowerName = (app.name || '').toLowerCase();
+    const isBloat = lowerName.includes('toolbar') || lowerName.includes('adware') || lowerPublisher.includes('unknown') || lowerName.includes('search assistant');
+    return {
+        id: app.id || `app-${Math.random()}`,
+        name: app.name,
+        publisher: typeof app.publisher === 'string' ? app.publisher.trim() : '',
+        version: typeof app.version === 'string' ? app.version.trim() : '',
+        uninstallString: app.uninstallString || '',
+        installDate: typeof app.installDate === 'string' ? app.installDate : '',
+        // Sin EstimatedSize no hay tamaño leído: null, no un valor fijo.
+        sizeMb: typeof app.sizeMb === 'number' ? app.sizeMb : null,
+        isUwp: !!app.isUwp,
+        packageName: app.packageName || '',
+        isBloatware: isBloat,
+        categoryKey: app.isUwp ? 'hostCatWindowsApp' : 'hostCatDesktopApp',
+        category: app.isUwp ? 'Windows app' : 'Desktop app'
+    };
+}
+
+async function readApps(script) {
+    const output = await runPowerShell(script, { priority: POWER_SHELL_PRIORITY.INTERACTIVE });
+    if (!output)
+        return [];
+    const parsed = JSON.parse(output);
+    const rawApps = Array.isArray(parsed) ? parsed : [parsed];
+    // HKLM 64-bit and Wow6432Node list the same program under the same name:
+    // one entry per name, as the screen counts them.
+    const seen = new Set();
+    const apps = [];
+    for (const raw of rawApps) {
+        const entry = toAppEntry(raw);
+        if (!entry)
+            continue;
+        const key = entry.name.toLowerCase();
+        if (seen.has(key))
+            continue;
+        seen.add(key);
+        apps.push(entry);
     }
-    else if (isLinux) {
+    return apps;
+}
+
+/**
+ * The registry part: it answers in about 1,5 s and the screen shows it first.
+ */
+export async function getRegisteredApps() {
+    if (!isWindows)
+        return [];
+    try {
+        return await readApps(REGISTRY_APPS_SCRIPT);
+    }
+    catch (err) {
+        console.warn('Error fetching Windows apps:', err);
+        return [];
+    }
+}
+
+/**
+ * The Store package list. It is asked for after the registry list is on
+ * screen, and an empty answer is a fact of the host, not a failed read.
+ */
+export async function getStoreApps() {
+    if (!isWindows)
+        return [];
+    try {
+        return await readApps(STORE_APPS_SCRIPT);
+    }
+    catch (err) {
+        console.warn('Error fetching Store apps:', err);
+        return [];
+    }
+}
+
+export async function getRealInstalledApps() {
+    if (isWindows) {
+        const [registered, store] = await Promise.all([getRegisteredApps(), getStoreApps()]);
+        // A package the registry also lists is one program: the registry entry
+        // wins because it carries the uninstall command.
+        const seen = new Set();
+        const apps = [];
+        for (const app of [...registered, ...store]) {
+            const key = app.name.toLowerCase();
+            if (seen.has(key))
+                continue;
+            seen.add(key);
+            apps.push(app);
+        }
+        return apps;
+    }
+    const apps = [];
+    if (isLinux) {
         try {
             const { stdout } = await execAsync("dpkg-query -W -f='${Package}@@@${Version}@@@${Installed-Size}@@@${Section}\n' 2>/dev/null");
             const lines = stdout.trim().split('\n');
