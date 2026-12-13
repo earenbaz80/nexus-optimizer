@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { mkdtempSync, rmSync, writeFileSync, existsSync, mkdirSync, linkSync, symlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -304,6 +305,42 @@ describe('shredFile y archivos con más de un nombre', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('borra el nombre antes de cerrar el descriptor', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexus-shred-orden-'));
+    const file = join(dir, 'orden.bin');
+    writeFileSync(file, Buffer.alloc(4096, 4));
+
+    const vistos: Array<{ paso: string; existe: boolean }> = [];
+    const writeOriginal = fs.writeSync;
+    const closeOriginal = fs.closeSync;
+    let primerEscritura = true;
+    fs.writeSync = ((fd: number, ...rest: unknown[]) => {
+      if (primerEscritura) {
+        primerEscritura = false;
+        vistos.push({ paso: 'primera escritura', existe: existsSync(file) });
+      }
+      return (writeOriginal as (...args: unknown[]) => number)(fd, ...rest);
+    }) as typeof fs.writeSync;
+    fs.closeSync = ((fd: number) => {
+      vistos.push({ paso: 'close', existe: existsSync(file) });
+      return closeOriginal(fd);
+    }) as typeof fs.closeSync;
+
+    try {
+      const result = await shredFile(file, { passes: 1 });
+      expect(result).toMatchObject({ success: true, passes: 1 });
+    } finally {
+      fs.writeSync = writeOriginal;
+      fs.closeSync = closeOriginal;
+      rmSync(dir, { recursive: true, force: true });
+    }
+
+    expect(vistos).toEqual([
+      { paso: 'primera escritura', existe: false },
+      { paso: 'close', existe: false }
+    ]);
   });
 
   it('sigue triturando un archivo con un solo nombre', async () => {

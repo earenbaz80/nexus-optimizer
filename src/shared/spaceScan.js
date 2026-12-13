@@ -522,6 +522,12 @@ export async function shredFile(targetPath, { passes = LIMITS.passes.fallback } 
 
     const size = Number(opened.size);
     const count = clampInt(passes, LIMITS.passes);
+
+    // The name goes now, with the checked descriptor still open. After this
+    // there is no path left for another process to point at a different file,
+    // so the passes write to the file that was checked and to nothing else.
+    fs.unlinkSync(resolved);
+
     const chunk = Buffer.allocUnsafe(256 * 1024);
     for (let pass = 0; pass < count; pass += 1) {
       let written = 0;
@@ -535,7 +541,6 @@ export async function shredFile(targetPath, { passes = LIMITS.passes.fallback } 
       fs.ftruncateSync(handle, size);
     }
     closeHandle();
-    fs.unlinkSync(resolved);
     return { success: true, path: resolved, passes: count, sizeBytes: size };
   } catch (err) {
     closeHandle();
