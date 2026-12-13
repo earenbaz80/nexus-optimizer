@@ -1,6 +1,7 @@
 import express from 'express';
 import http from 'http';
 import os from 'os';
+import { isIP } from 'net';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
@@ -251,6 +252,11 @@ function listErrorKey(error: string): string {
 /** PowerShell single-quoted literal: it expands nothing inside. */
 function psLiteral(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
+}
+
+/** True for an IPv4 or IPv6 address: the only values `netsh` may set. */
+function isDnsAddress(value: string): boolean {
+  return isIP(value) !== 0;
 }
 
 /**
@@ -1159,6 +1165,22 @@ export async function createApp() {
         message: 'Available on Windows only.'
       });
     }
+
+    // Check the address before anything runs: `netsh` takes the string as it
+    // comes, and a bad value must not reach the interface. Empty means DHCP.
+    for (const value of [primary, secondary]) {
+      if (value === undefined || value === null || value === '') continue;
+      if (typeof value !== 'string' || !isDnsAddress(value.trim())) {
+        return res.status(400).json({
+          success: false,
+          messageKey: 'hostDnsInvalidAddress',
+          messageParams: { address: String(value) },
+          message: `Invalid DNS address: ${String(value)}. Use an IPv4 or IPv6 address.`
+        });
+      }
+    }
+    const primaryAddress = typeof primary === 'string' ? primary.trim() : '';
+    const secondaryAddress = typeof secondary === 'string' ? secondary.trim() : '';
     try {
       // Get active interface
       const { stdout: iface } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-NetAdapter | Where-Object { $_.Status -eq \"Up\" } | Select-Object -First 1).Name'], { timeout: 10000, windowsHide: true });
@@ -1179,7 +1201,7 @@ export async function createApp() {
           messageParams: { iface: ifaceName }
         });
 
-      if (!primary) {
+      if (!primaryAddress) {
         await execAdmin('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'source=dhcp'], { timeout: 10000, windowsHide: true });
         const { stdout: dhcp } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-NetIPInterface -InterfaceAlias ${psLiteral(ifaceName)} -AddressFamily IPv4).Dhcp`], { timeout: 10000, windowsHide: true });
         if (dhcp.trim() !== 'Enabled') return notApplied();
@@ -1189,20 +1211,20 @@ export async function createApp() {
           messageParams: { iface: ifaceName }
         });
       }
-      await execAdmin('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'static', primary], { timeout: 10000, windowsHide: true });
-      if (secondary) {
-        await execAdmin('netsh', ['interface', 'ip', 'add', 'dns', `name=${ifaceName}`, secondary, 'index=2'], { timeout: 10000, windowsHide: true });
+      await execAdmin('netsh', ['interface', 'ip', 'set', 'dns', `name=${ifaceName}`, 'static', primaryAddress], { timeout: 10000, windowsHide: true });
+      if (secondaryAddress) {
+        await execAdmin('netsh', ['interface', 'ip', 'add', 'dns', `name=${ifaceName}`, secondaryAddress, 'index=2'], { timeout: 10000, windowsHide: true });
       }
       const { stdout: servers } = await execAdmin('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-DnsClientServerAddress -InterfaceAlias ${psLiteral(ifaceName)} -AddressFamily IPv4).ServerAddresses -join ','`], { timeout: 10000, windowsHide: true });
       const reported = servers.trim();
       const actual = reported ? reported.split(',').map((ip) => ip.trim()).filter(Boolean) : [];
-      const expected = [primary, secondary].filter((ip): ip is string => Boolean(ip));
+      const expected = [primaryAddress, secondaryAddress].filter((ip): ip is string => Boolean(ip));
       const same = expected.length === actual.length && expected.every((ip, index) => actual[index] === ip);
       if (!same) return notApplied();
       return res.json({
         success: true,
         messageKey: 'dnsSetDone',
-        messageParams: { servers: `${primary}${secondary ? ', ' + secondary : ''}`, iface: ifaceName }
+        messageParams: { servers: `${primaryAddress}${secondaryAddress ? ', ' + secondaryAddress : ''}`, iface: ifaceName }
       });
     } catch (err) {
       return res.status(500).json({ success: false, ...(await actionFailure(err)) });

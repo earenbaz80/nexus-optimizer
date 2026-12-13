@@ -136,6 +136,47 @@ describe('DNS: la respuesta sigue el valor releído', () => {
   });
 });
 
+describe('DNS: una dirección inválida no llega a la interfaz', () => {
+  it('rechaza un primary que no es dirección IP, sin correr ningún comando', async () => {
+    const { status, body } = await post('/api/system/dns/set', { primary: 'not-an-ip' });
+
+    expect(status).toBe(400);
+    expect(body).toEqual({
+      success: false,
+      messageKey: 'hostDnsInvalidAddress',
+      messageParams: { address: 'not-an-ip' },
+      message: 'Invalid DNS address: not-an-ip. Use an IPv4 or IPv6 address.'
+    });
+    // Nothing ran: no Get-NetAdapter and no netsh.
+    expect(control.calls).toEqual([]);
+  });
+
+  it('rechaza un secondary inválido aunque el primary sea válido', async () => {
+    const { status, body } = await post('/api/system/dns/set', {
+      primary: '1.1.1.1',
+      secondary: '1.1.1'
+    });
+
+    expect(status).toBe(400);
+    expect(body).toMatchObject({
+      messageKey: 'hostDnsInvalidAddress',
+      messageParams: { address: '1.1.1' }
+    });
+    expect(control.calls).toEqual([]);
+  });
+
+  it('acepta una dirección IPv6', async () => {
+    control.dns = '2606:4700:4700::1111';
+
+    const { status, body } = await post('/api/system/dns/set', {
+      primary: '2606:4700:4700::1111'
+    });
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ success: true, messageKey: 'dnsSetDone' });
+  });
+});
+
 describe('Tipo de inicio de servicio: la respuesta sigue el valor releído', () => {
   it('manda a sc.exe el valor que acepta y responde 200 cuando coincide', async () => {
     control.startType = 'Manual';
