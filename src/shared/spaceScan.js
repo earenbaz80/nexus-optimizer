@@ -492,8 +492,14 @@ export async function shredFile(targetPath, { passes = LIMITS.passes.fallback } 
     handle = null;
   };
   try {
-    // The path is read without following links: through a link, the overwrite
-    // would land on another file and only the link would be deleted.
+    // The order, and each check, protects a different file. Do not undo one:
+    // 1) lstat without links: through a link the passes would hit its target.
+    // 2) fstat the open handle, not the path: the path can change before the
+    //    open lands, so the handle is the only trusted source.
+    // 3) only one name (nlink 1): with two names the content belongs to
+    //    another path as well, and that path was never shown to the person.
+    // 4) unlink the name with the handle still open, then overwrite: once the
+    //    name is gone, no swap can point the delete or the passes elsewhere.
     const before = fs.lstatSync(resolved, { bigint: true });
     if (before.isSymbolicLink()) {
       return { success: false, errorKey: 'advShredLinked' };
@@ -502,8 +508,6 @@ export async function shredFile(targetPath, { passes = LIMITS.passes.fallback } 
       return { success: false, errorKey: 'advShredNotFile' };
     }
 
-    // The file is opened first and the handle is checked, not the path: the
-    // path can point to another file by the time the open runs.
     handle = fs.openSync(resolved, 'r+');
     const opened = fs.fstatSync(handle, { bigint: true });
     if (!opened.isFile()) {
@@ -514,7 +518,6 @@ export async function shredFile(targetPath, { passes = LIMITS.passes.fallback } 
       closeHandle();
       return { success: false, errorKey: 'advShredChanged' };
     }
-    // More than one name: the content belongs to another path too.
     if (opened.nlink !== 1n) {
       closeHandle();
       return { success: false, errorKey: 'advShredLinked' };
@@ -523,9 +526,6 @@ export async function shredFile(targetPath, { passes = LIMITS.passes.fallback } 
     const size = Number(opened.size);
     const count = clampInt(passes, LIMITS.passes);
 
-    // The name goes now, with the checked descriptor still open. After this
-    // there is no path left for another process to point at a different file,
-    // so the passes write to the file that was checked and to nothing else.
     fs.unlinkSync(resolved);
 
     const chunk = Buffer.allocUnsafe(256 * 1024);
