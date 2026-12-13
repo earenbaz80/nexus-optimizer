@@ -663,13 +663,6 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
     pattern: /físic|fisic|physical|physisch|physique|real hardware|hardware real/i
   },
   {
-    // The boot lines read the processor and the renderer; they verify no
-    // physical core count and no graphics accelerator.
-    key: /^(appPostCpu|appPostGpu)$/,
-    label: 'verification or accelerator claim',
-    pattern: /físic|physical|physisch|verific|verif|accelerat|acelerador|beschleunig|accélér/i
-  },
-  {
     // The benchmark renders particles, runs a float loop and copies a buffer
     // for a few seconds; it is not a stress test and shows no live samples.
     key: /^hwBenchIdleTitle$/,
@@ -717,7 +710,7 @@ const KEY_CLAIMS: Array<{ key: RegExp; label: string; pattern: RegExp }> = [
   {
     // navigator.hardwareConcurrency reports logical processors, not cores. The
     // report, the dashboard tooltip and the boot line read the same count.
-    key: /^(rptHwCores|scCpuTooltipText|appPostCpu)$/,
+    key: /^(rptHwCores|scCpuTooltipText)$/,
     label: 'physical core claim',
     pattern: /cores?|\bkerne\b|prozessorkerne|cœurs?|núcleos?|コア|físic|physical|physisch|physique|fisici/i
   },

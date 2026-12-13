@@ -27,6 +27,47 @@ const { systemMock } = vi.hoisted(() => ({
     hostError: null as string | null,
     realReport: null,
     hostInfo: null,
+    telemetry: {
+      cpuTotal: null,
+      cpuCores: [],
+      cpuTemp: null,
+      gpuTemp: null,
+      ramUsedGb: 0,
+      ramTotalGb: 0,
+      ramPercentage: null,
+      diskReadMbps: null,
+      diskWriteMbps: null,
+      diskPercentage: null,
+      gpuUsage: 0,
+      gpuMemoryTotalGb: 0,
+      netDownMbps: null,
+      netUpMbps: null,
+      cpuDetails: null,
+      ramDetails: null,
+      gpuDetails: null,
+      history: { cpu: [], ram: [], disk: [], net: [] },
+      historyTimeSeries: []
+    },
+    registryItems: [],
+    startupItems: [],
+    installedApps: [],
+    drivers: [],
+    software: [],
+    processes: [],
+    services: [],
+    scanCategories: [],
+    scanProgress: 0,
+    isSidebarCollapsed: false,
+    toggleSidebarCollapse: () => {},
+    toastMessage: null,
+    showToast: () => {},
+    powerProfiles: [],
+    activePowerPlan: null,
+    isAdmin: null,
+    healthScore: Number.NaN,
+    totalPurgeFreedMb: 0,
+    totalCleanFreedMb: 0,
+    lastOptimizationDate: null,
     refreshRealHardwareReport: () => {},
     t: (key: string) => (TRANSLATIONS.es as Record<string, string>)[key] ?? key
   }
@@ -65,10 +106,14 @@ describe('host failure screen', () => {
     expect(html).not.toContain('NO SE PUDO LEER EL HOST');
   });
 
-  it('shows the POST screen while the host read is in progress', () => {
+  it('draws the shell while the host read is in progress', () => {
     const html = render({ hostPhase: 'loading', isInspectingHardware: true, hasCheckedSystem: false });
 
-    expect(html).toContain('NEXUS BIOS / POST TELEMETRY');
+    // The boot card used to hold the whole window; now the app draws and the
+    // readings arrive behind it. "Not read yet" must not trip a guard either.
+    expect(html).toContain('NEXUS');
+    expect(html).not.toContain('NEXUS BIOS / POST TELEMETRY');
+    expect(html).not.toContain('ACCESO RESTRINGIDO: SOLO ORDENADORES');
     expect(html).not.toContain('NO SE PUDO LEER EL HOST');
   });
 });
