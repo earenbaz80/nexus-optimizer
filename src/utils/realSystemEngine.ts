@@ -322,7 +322,7 @@ const SESSION_RELOAD_KEY = 'nexus_session_reload';
  * sessionStorage survives that reload: if the answer is still 401, the caller
  * shows the host message instead of reloading again and again.
  */
-function handleSessionAnswer(res: Response): Response {
+async function handleSessionAnswer(res: Response): Promise<Response> {
   if (typeof window === 'undefined' || !res) return res;
   if (res.status !== 401) {
     if (res.ok) {
@@ -334,6 +334,18 @@ function handleSessionAnswer(res: Response): Response {
     }
     return res;
   }
+
+  // Only the host's own auth answer. Another app on 127.0.0.1 may also answer
+  // 401 with JSON, and reloading this page for that would be wrong.
+  let code = '';
+  try {
+    const body = (await res.clone().json()) as { code?: unknown };
+    code = typeof body?.code === 'string' ? body.code : '';
+  } catch {
+    return res;
+  }
+  if (code !== 'NEXUS_AUTH_REQUIRED') return res;
+
   try {
     if (sessionStorage.getItem(SESSION_RELOAD_KEY) === '1') return res;
     sessionStorage.setItem(SESSION_RELOAD_KEY, '1');
@@ -379,7 +391,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   // 1. If we already found the working backend base URL, use it first
   if (discoveredApiBase !== null) {
     const res = await checkJsonEndpoint(`${discoveredApiBase}${normPath}`, opts);
-    if (res) return handleSessionAnswer(res);
+    if (res) return await handleSessionAnswer(res);
     discoveredApiBase = null; // reset if port changed
   }
 
@@ -387,7 +399,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   const localRes = await checkJsonEndpoint(normPath, opts);
   if (localRes) {
     discoveredApiBase = '';
-    return handleSessionAnswer(localRes);
+    return await handleSessionAnswer(localRes);
   }
 
   // 3. Probe candidate loopback ports where server.ts could be listening
@@ -401,12 +413,12 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
     const res = await checkJsonEndpoint(`${candidateBase}${normPath}`, opts);
     if (res) {
       discoveredApiBase = candidateBase;
-      return handleSessionAnswer(res);
+      return await handleSessionAnswer(res);
     }
   }
 
   // Fallback to direct fetch
-  return handleSessionAnswer(await fetch(normPath, opts));
+  return await handleSessionAnswer(await fetch(normPath, opts));
 }
 
 /**

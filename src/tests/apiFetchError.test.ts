@@ -52,7 +52,12 @@ describe('apiFetch y las respuestas de error', () => {
       setItem: (key: string, value: string) => store.set(key, value),
       removeItem: (key: string) => store.delete(key)
     });
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(401, { errorKey: 'hostUnauthorized' })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(401, { errorKey: 'hostUnauthorized', code: 'NEXUS_AUTH_REQUIRED' })
+      )
+    );
 
     const { apiFetch } = await import('../utils/realSystemEngine');
     const res = await apiFetch('/api/system/space/large');
@@ -71,7 +76,12 @@ describe('apiFetch y las respuestas de error', () => {
       setItem: (key: string, value: string) => store.set(key, value),
       removeItem: (key: string) => store.delete(key)
     });
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(401, { errorKey: 'hostUnauthorized' })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(401, { errorKey: 'hostUnauthorized', code: 'NEXUS_AUTH_REQUIRED' })
+      )
+    );
 
     const { apiFetch } = await import('../utils/realSystemEngine');
     const res = await apiFetch('/api/system/space/large');
@@ -79,6 +89,29 @@ describe('apiFetch y las respuestas de error', () => {
     expect(res.status).toBe(401);
     expect(await res.json()).toMatchObject({ errorKey: 'hostUnauthorized' });
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('no recarga si el 401 no trae el código del host', async () => {
+    const reload = vi.fn();
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', { location: { reload } });
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key)
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(401, { errorKey: 'otraApp', code: 'OTRA_APP' }))
+    );
+
+    const { apiFetch } = await import('../utils/realSystemEngine');
+    const res = await apiFetch('/api/system/privileges');
+
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ code: 'OTRA_APP' });
+    expect(reload).not.toHaveBeenCalled();
+    expect(store.has('nexus_session_reload')).toBe(false);
   });
 
   it('vuelve a permitir la recarga después de una respuesta buena', async () => {
@@ -94,7 +127,9 @@ describe('apiFetch y las respuestas de error', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
-        answer === 200 ? jsonResponse(200, { isAdmin: false }) : jsonResponse(401, { errorKey: 'hostUnauthorized' })
+        answer === 200
+          ? jsonResponse(200, { isAdmin: false })
+          : jsonResponse(401, { errorKey: 'hostUnauthorized', code: 'NEXUS_AUTH_REQUIRED' })
       )
     );
 
