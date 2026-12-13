@@ -1665,13 +1665,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const summary = summarizeRamPurge({ purge: res, hostPurge, beforeHost, afterHost });
     const afterGb = summary.afterRamUsedGb;
 
-    if (afterGb !== null) {
-      setTelemetry((prev) => ({
-        ...prev,
-        ramUsedGb: afterGb,
-        ramPercentage: summary.afterRamPct ?? prev.ramPercentage
-      }));
-    }
+    // The gauge belongs to the sampler, which re-reads the host every few
+    // seconds. This run used to write its own "after" value here, and when that
+    // one-off read was off (or the window was hidden, which pauses the sampler)
+    // the wrong number stayed on screen until a reload. The before/after of this
+    // run goes in the toast and the audit log instead.
 
     const ramLine =
       afterGb === null

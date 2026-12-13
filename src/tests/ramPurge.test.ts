@@ -3,6 +3,10 @@ import { summarizeRamPurge } from '../shared/ramPurge';
 import { hostText, type HostMessage } from '../shared/hostMessages';
 import { TRANSLATIONS } from '../i18n/translations';
 
+// The summary reads the stored language when it builds its lines, and these
+// expectations are written in Spanish.
+localStorage.setItem('nexus_lang', 'es');
+
 const es = (key: string) => TRANSLATIONS.es[key] ?? key;
 const detailsText = (details: HostMessage[]) => details.map((detail) => hostText(detail, es)).join(' ');
 

@@ -250,11 +250,11 @@ export function getRealRamDetails() {
 
   if (process.platform === 'win32' && cachedWinHw && cachedWinHw.ram) {
     const r = cachedWinHw.ram;
-    if (r.TotalVisibleMemorySize) memTotalKb = r.TotalVisibleMemorySize;
-    if (r.FreePhysicalMemory) {
-      memFreeKb = r.FreePhysicalMemory;
-      memAvailableKb = memFreeKb;
-    }
+    // Total and free stay as the live os readings taken above. The Windows
+    // hardware snapshot lives for 45 s, and RAM changes every second: a cached
+    // figure left the gauge showing the usage of the previous minute (69% while
+    // Windows was at 27%) until the window was reloaded. Only the pagefile
+    // numbers, which move slowly, come from that snapshot.
     if (r.TotalVirtualMemorySize && r.TotalVisibleMemorySize) {
       swapTotalKb = Math.max(0, r.TotalVirtualMemorySize - r.TotalVisibleMemorySize);
     }
