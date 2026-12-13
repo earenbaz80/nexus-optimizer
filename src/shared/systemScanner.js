@@ -5,7 +5,7 @@
 import { exec, execFile } from 'child_process';
 import { isPermissionError, permissionDetail, psQuote, runPrivileged } from './privileges.js';
 import { writePowerShellScript } from './powerShellScript.js';
-import { runPowerShellSlot } from './powerShellGate.js';
+import { runPowerShellSlot, POWER_SHELL_PRIORITY } from './powerShellGate.js';
 import { POWERSHELL_TIMEOUT_MS, commandFailure } from './commandFailure.js';
 import { classifyDriverSignature } from './driverSignature.js';
 import { promisify } from 'util';
@@ -31,7 +31,7 @@ function failureReason(err) {
 // Helper to execute PowerShell with proper UTF-8 output & 30 s timeout.
 // Reads swallow a failure (an empty reading is valid); an action must not, or
 // a denied uninstall would be reported as done.
-async function runPowerShell(command, { strict = false } = {}) {
+async function runPowerShell(command, { strict = false, priority = POWER_SHELL_PRIORITY.BACKGROUND } = {}) {
     if (!isWindows)
         return '';
     try {
@@ -41,7 +41,7 @@ async function runPowerShell(command, { strict = false } = {}) {
             const { stdout } = await runPowerShellSlot(() => execAsync(`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${tmpFile}"`, {
                 maxBuffer: 1024 * 1024 * 10,
                 timeout: POWERSHELL_TIMEOUT_MS
-            }));
+            }), priority);
             return stdout.trim();
         }
         finally {
@@ -148,7 +148,10 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.NonRemova
 $apps | ConvertTo-Json -Depth 2 -Compress
 `;
         try {
-            const output = await runPowerShell(psScript);
+            // These four lists are the startup inventories: short status reads,
+            // so they use the same row as the host info instead of waiting
+            // behind long jobs.
+            const output = await runPowerShell(psScript, { priority: POWER_SHELL_PRIORITY.INTERACTIVE });
             if (output) {
                 const parsed = JSON.parse(output);
                 const rawApps = Array.isArray(parsed) ? parsed : [parsed];
@@ -286,7 +289,10 @@ $raw | Where-Object { $_.DeviceName -and $_.DriverVersion } | Select-Object -Fir
 $drvs | ConvertTo-Json -Depth 2 -Compress
 `;
         try {
-            const output = await runPowerShell(psScript);
+            // These four lists are the startup inventories: short status reads,
+            // so they use the same row as the host info instead of waiting
+            // behind long jobs.
+            const output = await runPowerShell(psScript, { priority: POWER_SHELL_PRIORITY.INTERACTIVE });
             if (output) {
                 const parsed = JSON.parse(output);
                 const rawDrvs = Array.isArray(parsed) ? parsed : [parsed];
@@ -474,7 +480,10 @@ if ($runProps) {
 $issues | ConvertTo-Json -Depth 2 -Compress
 `;
         try {
-            const output = await runPowerShell(psScript);
+            // These four lists are the startup inventories: short status reads,
+            // so they use the same row as the host info instead of waiting
+            // behind long jobs.
+            const output = await runPowerShell(psScript, { priority: POWER_SHELL_PRIORITY.INTERACTIVE });
             if (output) {
                 const parsed = JSON.parse(output);
                 const rawIssues = Array.isArray(parsed) ? parsed : [parsed];
@@ -579,7 +588,10 @@ if ($hklmRun) {
 $items | ConvertTo-Json -Depth 2 -Compress
 `;
         try {
-            const output = await runPowerShell(psScript);
+            // These four lists are the startup inventories: short status reads,
+            // so they use the same row as the host info instead of waiting
+            // behind long jobs.
+            const output = await runPowerShell(psScript, { priority: POWER_SHELL_PRIORITY.INTERACTIVE });
             if (output) {
                 const parsed = JSON.parse(output);
                 const rawItems = Array.isArray(parsed) ? parsed : [parsed];
