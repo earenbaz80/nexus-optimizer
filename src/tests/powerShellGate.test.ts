@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { runPowerShellSlot, powerShellGateStats, MAX_POWERSHELL_CHILDREN, POWER_SHELL_PRIORITY } from '../shared/powerShellGate.js';
+import {
+  runPowerShellSlot,
+  powerShellGateStats,
+  MAX_POWERSHELL_CHILDREN,
+  MAX_BACKGROUND_CHILDREN,
+  POWER_SHELL_PRIORITY
+} from '../shared/powerShellGate.js';
 
 /**
  * The gate is what keeps a burst of reads from spawning a PowerShell child per
@@ -25,11 +31,38 @@ describe('powerShellGate', () => {
     expect(running).toBe(0);
     expect(powerShellGateStats()).toEqual({
       running: 0,
+      runningBackground: 0,
       queued: 0,
       queuedInteractive: 0,
       queuedBackground: 0,
-      max: MAX_POWERSHELL_CHILDREN
+      max: MAX_POWERSHELL_CHILDREN,
+      maxBackground: MAX_BACKGROUND_CHILDREN
     });
+  });
+
+  it('keeps long jobs in their own row, below the global limit', async () => {
+    let runningBackground = 0;
+    let peakBackground = 0;
+    const longJob = () =>
+      new Promise<void>((resolve) => {
+        runningBackground += 1;
+        peakBackground = Math.max(peakBackground, runningBackground);
+        setTimeout(() => {
+          runningBackground -= 1;
+          resolve();
+        }, 10);
+      });
+    const read = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
+
+    // Six long jobs plus three status reads: the long ones never fill the gate.
+    await Promise.all([
+      ...Array.from({ length: 6 }, () => runPowerShellSlot(longJob)),
+      ...Array.from({ length: 3 }, () => runPowerShellSlot(read, POWER_SHELL_PRIORITY.INTERACTIVE))
+    ]);
+
+    expect(peakBackground).toBeLessThanOrEqual(MAX_BACKGROUND_CHILDREN);
+    expect(MAX_BACKGROUND_CHILDREN).toBeLessThan(MAX_POWERSHELL_CHILDREN);
+    expect(powerShellGateStats()).toMatchObject({ running: 0, runningBackground: 0, queued: 0 });
   });
 
   it('starts the queued tasks in the order they were asked for', async () => {

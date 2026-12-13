@@ -9,7 +9,9 @@
  *
  * Now every spawn in `src/shared/` goes through this gate. At most
  * `MAX_POWERSHELL_CHILDREN` run at the same time and the rest wait in FIFO
- * order, so a burst of reads slows down instead of starving the server.
+ * order, so a burst of reads slows down instead of starving the server. Long
+ * jobs are also capped at `MAX_BACKGROUND_CHILDREN`, so a cleaning run never
+ * holds every slot.
  *
  * A plain FIFO was not enough: a cleaning run holds a slot for up to 120 s, and
  * a telemetry read that queued behind it waited the whole job just to read a
@@ -18,7 +20,13 @@
  * starved.
  */
 
-export const MAX_POWERSHELL_CHILDREN = 2;
+export const MAX_POWERSHELL_CHILDREN = 4;
+
+/**
+ * Long jobs keep their own row: at most this many run at the same time, so a
+ * cleaning run can never hold every slot and the status reads still find one.
+ */
+export const MAX_BACKGROUND_CHILDREN = 2;
 
 /**
  * Who gets the next free slot.
@@ -35,11 +43,16 @@ export const POWER_SHELL_PRIORITY = {
 };
 
 let running = 0;
+let runningBackground = 0;
 /** @type {{ interactive: any[], background: any[] }} */
 const waiting = { interactive: [], background: [] };
 
 function takeNextJob() {
-  return waiting.interactive.shift() ?? waiting.background.shift() ?? null;
+  const interactive = waiting.interactive.shift();
+  if (interactive) return interactive;
+  // A long job only takes a slot when its own row has room.
+  if (runningBackground >= MAX_BACKGROUND_CHILDREN) return null;
+  return waiting.background.shift() ?? null;
 }
 
 function pump() {
@@ -47,17 +60,21 @@ function pump() {
     const job = takeNextJob();
     if (!job) return;
     running += 1;
+    if (job.priority === POWER_SHELL_PRIORITY.BACKGROUND) runningBackground += 1;
+    const release = () => {
+      running -= 1;
+      if (job.priority === POWER_SHELL_PRIORITY.BACKGROUND) runningBackground -= 1;
+      pump();
+    };
     Promise.resolve()
       .then(job.task)
       .then(
         (value) => {
-          running -= 1;
-          pump();
+          release();
           job.resolve(value);
         },
         (error) => {
-          running -= 1;
-          pump();
+          release();
           job.reject(error);
         }
       );
@@ -74,7 +91,7 @@ function pump() {
 export function runPowerShellSlot(task, priority = POWER_SHELL_PRIORITY.BACKGROUND) {
   return new Promise((resolve, reject) => {
     const queue = priority === POWER_SHELL_PRIORITY.INTERACTIVE ? waiting.interactive : waiting.background;
-    queue.push({ task, resolve, reject });
+    queue.push({ task, resolve, reject, priority });
     pump();
   });
 }
@@ -83,9 +100,11 @@ export function runPowerShellSlot(task, priority = POWER_SHELL_PRIORITY.BACKGROU
 export function powerShellGateStats() {
   return {
     running,
+    runningBackground,
     queued: waiting.interactive.length + waiting.background.length,
     queuedInteractive: waiting.interactive.length,
     queuedBackground: waiting.background.length,
-    max: MAX_POWERSHELL_CHILDREN
+    max: MAX_POWERSHELL_CHILDREN,
+    maxBackground: MAX_BACKGROUND_CHILDREN
   };
 }
