@@ -83,53 +83,44 @@ const REGISTRY_APPS_SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
 $apps = [System.Collections.Generic.List[PSCustomObject]]::new()
 
-# 1. HKLM 64-Bit Registry
-Get-ItemProperty "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*" | Where-Object { $_.DisplayName } | ForEach-Object {
-    $apps.Add([PSCustomObject]@{
-        id = "reg64-" + $_.PSChildName
-        name = [string]$_.DisplayName
-        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "" }
-        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
-        uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
-        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "" }
-        installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
-        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { $null }
-        isUwp = $false
-        packageName = ""
-    })
+# Las tres ramas se recorren con la API del registro de .NET: se pide solo el
+# valor que usa la lista y no se arma un objeto por entrada. Con Get-ItemProperty
+# cada clave traía todas sus propiedades y la lectura se iba a ~1,8 s.
+function Read-Hive([string]$hive, [string]$path, [string]$prefix) {
+    $base = [Microsoft.Win32.Registry]::LocalMachine
+    if ($hive -eq 'HKCU') { $base = [Microsoft.Win32.Registry]::CurrentUser }
+    $root = $base.OpenSubKey($path)
+    if (-not $root) { return }
+    foreach ($child in $root.GetSubKeyNames()) {
+        $k = $root.OpenSubKey($child)
+        if (-not $k) { continue }
+        $display = [string]$k.GetValue('DisplayName', '')
+        if (-not $display) { $k.Close(); continue }
+        $quiet = [string]$k.GetValue('QuietUninstallString', '')
+        $plain = [string]$k.GetValue('UninstallString', '')
+        $size = $k.GetValue('EstimatedSize', $null)
+        $apps.Add([PSCustomObject]@{
+            id = $prefix + $child
+            name = $display
+            publisher = [string]$k.GetValue('Publisher', '')
+            version = [string]$k.GetValue('DisplayVersion', '')
+            uninstallString = if ($quiet) { $quiet } else { $plain }
+            installDate = [string]$k.GetValue('InstallDate', '')
+            installLocation = [string]$k.GetValue('InstallLocation', '')
+            sizeMb = if ($size) { [math]::Round([double]$size / 1024, 1) } else { $null }
+            isUwp = $false
+            packageName = ""
+        })
+        $k.Close()
+    }
+    $root.Close()
 }
 
-# 2. HKLM 32-Bit Registry (Wow6432Node)
-Get-ItemProperty "HKLM:\\Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*" | Where-Object { $_.DisplayName } | ForEach-Object {
-    $apps.Add([PSCustomObject]@{
-        id = "reg32-" + $_.PSChildName
-        name = [string]$_.DisplayName
-        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "" }
-        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
-        uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
-        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "" }
-        installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
-        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { $null }
-        isUwp = $false
-        packageName = ""
-    })
-}
-
-# 3. HKCU User Registry
-Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*" | Where-Object { $_.DisplayName } | ForEach-Object {
-    $apps.Add([PSCustomObject]@{
-        id = "regusr-" + $_.PSChildName
-        name = [string]$_.DisplayName
-        publisher = if ($_.Publisher) { [string]$_.Publisher } else { "" }
-        version = if ($_.DisplayVersion) { [string]$_.DisplayVersion } else { "" }
-        uninstallString = if ($_.QuietUninstallString) { [string]$_.QuietUninstallString } else { [string]$_.UninstallString }
-        installDate = if ($_.InstallDate) { [string]$_.InstallDate } else { "" }
-        installLocation = if ($_.InstallLocation) { [string]$_.InstallLocation } else { "" }
-        sizeMb = if ($_.EstimatedSize) { [math]::Round([double]$_.EstimatedSize / 1024, 1) } else { $null }
-        isUwp = $false
-        packageName = ""
-    })
-}
+# 1. HKLM 64-bit y 2. HKLM 32-bit (Wow6432Node)
+Read-Hive 'HKLM' 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall' 'reg64-'
+Read-Hive 'HKLM' 'Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall' 'reg32-'
+# 3. HKCU del usuario
+Read-Hive 'HKCU' 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall' 'regusr-'
 
 $apps | ConvertTo-Json -Depth 2 -Compress
 `;
