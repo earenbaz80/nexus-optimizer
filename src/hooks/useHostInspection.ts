@@ -185,12 +185,13 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
       // Publishes the report before any list: the lists start now, so they do
       // not compete with the probe's own PowerShell reads.
       publish();
-      void load('drivers', fetchRealHostDrivers);
-      // The startup list goes right after the drivers: the boot screen waits
-      // for it. The registry list takes the next slot; the uninstaller can
-      // wait a little longer. The Store packages go last, after every other
-      // read is in the queue, so they do not take a slot from the others.
+      // The startup list takes the first slot: the boot screen waits for it.
       void load('services', fetchRealHostServices);
+      // The drivers follow it. The registry list takes the next slot and the
+      // uninstaller can wait a little longer. The Store packages go last, after
+      // every other read is in the queue, so they do not take a slot from the
+      // others.
+      void load('drivers', fetchRealHostDrivers);
       const softwareLoaded = load('software', fetchRealHostRegisteredApps);
       void load('processes', fetchRealHostProcesses);
       void load('configs', fetchRealHostConfiguration);
