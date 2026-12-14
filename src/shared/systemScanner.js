@@ -156,8 +156,6 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.NonRemova
 }
 
 $apps | ConvertTo-Json -Depth 2 -Compress
-
-$apps | ConvertTo-Json -Depth 2 -Compress
 `;
 
 /**
