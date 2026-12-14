@@ -188,39 +188,39 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
       // The startup list takes the first slot: the boot screen waits for it.
       void load('services', fetchRealHostServices);
       // The drivers follow it. The registry list takes the next slot and the
-      // uninstaller can wait a little longer. The Store packages go last, after
-      // every other read is in the queue, so they do not take a slot from the
-      // others.
+      // uninstaller can wait a little longer.
       void load('drivers', fetchRealHostDrivers);
       const softwareLoaded = load('software', fetchRealHostRegisteredApps);
+      // The Store packages start here, with the registry list, not after it:
+      // waiting for the registry pushed the uninstaller two seconds later, and
+      // the two queries do not read the same keys. They merge when both are in.
+      const storeLoaded = fetchRealHostStoreApps();
       void load('processes', fetchRealHostProcesses);
       void load('configs', fetchRealHostConfiguration);
-      void softwareLoaded.then(() => {
-        if (runId !== runRef.current || !ready.software) return;
-        void fetchRealHostStoreApps().then(
-          (store) => {
-            if (runId !== runRef.current) return;
-            // A package the registry also lists is one program.
-            const seen = new Set(lists.software.map((app: any) => String(app?.name || '').toLowerCase()));
-            const extra = store.filter((app: any) => {
-              const key = String(app?.name || '').toLowerCase();
-              if (!key || seen.has(key)) return false;
-              seen.add(key);
-              return true;
-            });
-            if (extra.length) lists.software = [...lists.software, ...extra];
-            ready.storeApps = true;
-            publish();
-          },
-          (err) => {
-            // A failed package read ends the wait: the registry list is the
-            // answer, and the notice must not stay on screen.
-            ready.storeApps = true;
-            console.warn('Host inventory read failed (storeApps):', err);
-            publish();
-          }
-        );
-      });
+      void Promise.all([softwareLoaded, storeLoaded]).then(
+        ([, store]) => {
+          if (runId !== runRef.current || !ready.software) return;
+          // A package the registry also lists is one program.
+          const seen = new Set(lists.software.map((app: any) => String(app?.name || '').toLowerCase()));
+          const extra = store.filter((app: any) => {
+            const key = String(app?.name || '').toLowerCase();
+            if (!key || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+          if (extra.length) lists.software = [...lists.software, ...extra];
+          ready.storeApps = true;
+          publish();
+        },
+        (err) => {
+          // A failed package read ends the wait: the registry list is the
+          // answer, and the notice must not stay on screen.
+          ready.storeApps = true;
+          console.warn('Host inventory read failed (storeApps):', err);
+          publish();
+        }
+      );
+
     } catch (err) {
       if (runId !== runRef.current) return;
       console.error('Host inspection failed:', err);
