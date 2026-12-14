@@ -187,15 +187,18 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
       publish();
       // The startup list takes the first slot: the boot screen waits for it.
       void load('services', fetchRealHostServices);
-      // The drivers follow it. The registry list takes the next slot and the
-      // uninstaller can wait a little longer.
-      void load('drivers', fetchRealHostDrivers);
+      // The drivers follow it. The process list is the only other read of the
+      // batch that asks WMI, so it starts after the driver query answers: two
+      // CIM queries at once make each one slower.
+      const driversLoaded = load('drivers', fetchRealHostDrivers);
       const softwareLoaded = load('software', fetchRealHostRegisteredApps);
       // The Store packages start here, with the registry list, not after it:
       // waiting for the registry pushed the uninstaller two seconds later, and
       // the two queries do not read the same keys. They merge when both are in.
       const storeLoaded = fetchRealHostStoreApps();
-      void load('processes', fetchRealHostProcesses);
+      void driversLoaded.then(() => {
+        void load('processes', fetchRealHostProcesses);
+      });
       void load('configs', fetchRealHostConfiguration);
       void Promise.all([softwareLoaded, storeLoaded]).then(
         ([, store]) => {
