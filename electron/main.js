@@ -24,6 +24,7 @@ import {
 } from './systemEngine.js';
 import { getCommandById, COMMAND_IDS } from '../src/shared/commandCatalog.js';
 import { detectAdmin } from '../src/shared/privileges.js';
+import { sweepStalePowerShellScripts } from '../src/shared/powerShellScript.js';
 import { executeDeepSystemClean } from '../src/shared/systemClean.js';
 import { buildHostPurgeResult } from '../src/shared/hostPurge.js';
 import { registerKillProcessIpc } from './killProcessIpc.js';
@@ -366,6 +367,15 @@ ipcMain.handle('system:open-external', async (event, url) => {
 });
 
 app.whenReady().then(async () => {
+  // A read that a forced close cut leaves its temporary .ps1 in %TEMP%. This
+  // app owns those names, so it clears its own leftovers when it starts.
+  try {
+    const removed = sweepStalePowerShellScripts();
+    if (removed > 0) console.log(`[Nexus Optimizer] Scripts temporales viejos borrados: ${removed}`);
+  } catch {
+    // Cleanup never blocks startup.
+  }
+
   // CSP for Electron (defense in depth)
   // Dev needs inline scripts: the Vite React preamble is injected inline, and
   // the strict policy would stop React from starting in this window.

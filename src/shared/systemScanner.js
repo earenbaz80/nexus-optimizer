@@ -4,7 +4,7 @@
  */
 import { exec, execFile } from 'child_process';
 import { isPermissionError, permissionDetail, psQuote, runPrivileged } from './privileges.js';
-import { writePowerShellScript } from './powerShellScript.js';
+import { removePowerShellScript, writePowerShellScript } from './powerShellScript.js';
 import { runPowerShellSlot, POWER_SHELL_PRIORITY } from './powerShellGate.js';
 import { POWERSHELL_TIMEOUT_MS, commandFailure } from './commandFailure.js';
 import { classifyDriverSignature } from './driverSignature.js';
@@ -45,7 +45,9 @@ async function runPowerShell(command, { strict = false, priority = POWER_SHELL_P
             return stdout.trim();
         }
         finally {
-            try { fs.unlinkSync(tmpFile); } catch (e) { /* ignore */ }
+            // A single unlink can lose the race against Windows releasing the
+            // file, and the script then stayed in %TEMP% for good.
+            removePowerShellScript(tmpFile);
         }
     }
     catch (err) {

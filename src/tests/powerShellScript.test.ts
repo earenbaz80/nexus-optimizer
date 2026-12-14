@@ -6,6 +6,8 @@ import os from 'os';
 import path from 'path';
 import {
   POWER_SHELL_SCRIPT_BOM,
+  removePowerShellScript,
+  sweepStalePowerShellScripts,
   wrapPowerShellScript,
   writePowerShellScript
 } from '../shared/powerShellScript.js';
@@ -85,6 +87,44 @@ describe('writePowerShellScript', () => {
       // ruta con tilde llega corrupta.
       expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
       expect(bytes.subarray(3).toString('utf8')).toContain('José');
+    } finally {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
+  });
+
+  it('deja el .ps1 temporal borrado y no se queja si ya no está', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-sweep-'));
+    const file = path.join(dir, 'nexus-ps-1-abc.ps1');
+    try {
+      writePowerShellScript(file, 'exit 0');
+
+      expect(removePowerShellScript(file)).toBe(true);
+      expect(fs.existsSync(file)).toBe(false);
+      // A second call has nothing to delete: that is still a clean result.
+      expect(removePowerShellScript(file)).toBe(true);
+    } finally {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
+  });
+
+  it('borra los .ps1 viejos que dejó una corrida cortada y respeta el resto', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-sweep-'));
+    const old = Date.now() - 60 * 60 * 1000;
+    const stale = path.join(dir, 'nexus-ps-1000-abc.ps1');
+    const fresh = path.join(dir, 'nexus-ps-2000-def.ps1');
+    const foreign = path.join(dir, 'otra-cosa.ps1');
+    try {
+      for (const file of [stale, fresh, foreign]) writePowerShellScript(file, 'exit 0');
+      fs.utimesSync(stale, new Date(old), new Date(old));
+      fs.utimesSync(foreign, new Date(old), new Date(old));
+
+      const removed = sweepStalePowerShellScripts({ dir, maxAgeMs: 10 * 60 * 1000 });
+
+      expect(removed).toBe(1);
+      expect(fs.existsSync(stale)).toBe(false);
+      expect(fs.existsSync(fresh)).toBe(true);
+      // Not this app's name: it is never touched.
+      expect(fs.existsSync(foreign)).toBe(true);
     } finally {
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
     }
