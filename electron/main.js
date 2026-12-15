@@ -63,6 +63,62 @@ const DEFAULT_MENU_LABELS = {
 let menuLabels = { ...DEFAULT_MENU_LABELS };
 const menuLabel = (key) => menuLabels[key] || DEFAULT_MENU_LABELS[key];
 
+/** Only http and https URLs may leave the app through the system browser. */
+function parseExternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed;
+  } catch {
+    // A value that is not a URL is refused below.
+  }
+  return null;
+}
+
+/**
+ * True only for the page this app loaded in its own window: the dev server in
+ * development, the local API origin in the packaged app, or the bundled
+ * dist/index.html when the API could not start.
+ */
+function isTrustedPageUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return false;
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (isDev) {
+    const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:3000';
+    try {
+      return url.origin === new URL(devUrl).origin;
+    } catch {
+      return false;
+    }
+  }
+  if (apiBase) {
+    try {
+      return url.origin === new URL(apiBase).origin;
+    } catch {
+      return false;
+    }
+  }
+  if (url.protocol !== 'file:') return false;
+  try {
+    return path.resolve(fileURLToPath(url)) === path.resolve(__dirname, '../dist/index.html');
+  } catch {
+    return false;
+  }
+}
+
+/** Rejects IPC that does not come from the app's own main frame. */
+function isTrustedIpcSender(event) {
+  if (!mainWindow || !event || event.sender !== mainWindow.webContents) return false;
+  const frame = event.senderFrame;
+  if (!frame || frame !== event.sender.mainFrame) return false;
+  return isTrustedPageUrl(frame.url);
+}
+
 function applyAppMenu() {
   if (!mainWindow) return;
   const menuTemplate = [
@@ -105,14 +161,15 @@ function applyAppMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
 }
 
-ipcMain.on('app:focus-window', () => {
-  if (!mainWindow) return;
+ipcMain.on('app:focus-window', (event) => {
+  if (!isTrustedIpcSender(event) || !mainWindow) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
 });
 
-ipcMain.on('app:set-menu-labels', (_event, labels) => {
+ipcMain.on('app:set-menu-labels', (event, labels) => {
+  if (!isTrustedIpcSender(event)) return;
   if (!labels || typeof labels !== 'object') return;
   const next = { ...DEFAULT_MENU_LABELS };
   for (const key of Object.keys(DEFAULT_MENU_LABELS)) {
@@ -174,6 +231,18 @@ function createWindow() {
 
   applyAppMenu();
 
+  // Remote pages must never load in this window: the preload bridge stays
+  // attached across navigations, so a foreign page would inherit every IPC.
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (isTrustedPageUrl(url)) return;
+    event.preventDefault();
+    const external = parseExternalUrl(url);
+    if (external) shell.openExternal(external.href).catch(() => {});
+  });
+  mainWindow.webContents.on('will-redirect', (event, url) => {
+    if (!isTrustedPageUrl(url)) event.preventDefault();
+  });
+
   // Load URL
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
@@ -194,9 +263,8 @@ function createWindow() {
 
   // Open external links in default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https:') || url.startsWith('http:')) {
-      shell.openExternal(url);
-    }
+    const external = parseExternalUrl(url);
+    if (external) shell.openExternal(external.href).catch(() => {});
     return { action: 'deny' };
   });
 
@@ -205,12 +273,21 @@ function createWindow() {
   });
 }
 
+// Every handler validates that the caller is the app's own main frame before
+// running. A rejected call gets an error, never an action.
+function registerIpc(channel, handler) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isTrustedIpcSender(event)) throw new Error('hostUntrustedSender');
+    return handler(event, ...args);
+  });
+}
+
 // Window controls IPC
-ipcMain.handle('app:minimize', () => {
+registerIpc('app:minimize', () => {
   mainWindow?.minimize();
 });
 
-ipcMain.handle('app:maximize', () => {
+registerIpc('app:maximize', () => {
   if (mainWindow?.isMaximized()) {
     mainWindow.unmaximize();
   } else {
@@ -218,90 +295,90 @@ ipcMain.handle('app:maximize', () => {
   }
 });
 
-ipcMain.handle('app:close', () => {
+registerIpc('app:close', () => {
   mainWindow?.close();
 });
 
-ipcMain.handle('app:get-version', () => {
+registerIpc('app:get-version', () => {
   return app.getVersion();
 });
 
-ipcMain.handle('app:get-api-base', () => {
+registerIpc('app:get-api-base', () => {
   return apiBase;
 });
 
-ipcMain.handle('app:get-elevation', async () => {
+registerIpc('app:get-elevation', async () => {
   const isAdmin = await detectAdmin();
   return { isAdmin, canElevate: process.platform === 'win32' };
 });
 
-ipcMain.handle('app:is-packaged', () => {
+registerIpc('app:is-packaged', () => {
   return app.isPackaged;
 });
 
 // Deep Real System IPC Handlers
-ipcMain.handle('system:get-installed-apps', async () => {
+registerIpc('system:get-installed-apps', async () => {
   return await getRealInstalledApps();
 });
 
 // The two halves of that list: the registry answers first, the Store packages
 // come after it, so the screen shows programs before the packages arrive.
-ipcMain.handle('system:get-registered-apps', async () => {
+registerIpc('system:get-registered-apps', async () => {
   return await getRegisteredApps();
 });
 
-ipcMain.handle('system:get-store-apps', async () => {
+registerIpc('system:get-store-apps', async () => {
   return await getStoreApps();
 });
 
-ipcMain.handle('system:get-drivers', async () => {
+registerIpc('system:get-drivers', async () => {
   return await getRealDrivers();
 });
 
-ipcMain.handle('system:get-registry-issues', async () => {
+registerIpc('system:get-registry-issues', async () => {
   return await getRealRegistryIssues();
 });
 
-ipcMain.handle('system:get-startup-items', async () => {
+registerIpc('system:get-startup-items', async () => {
   return await getRealStartupItems();
 });
 
-ipcMain.handle('system:uninstall-app', async (event, data) => {
+registerIpc('system:uninstall-app', async (event, data) => {
   return await executeRealUninstall(data);
 });
 
-ipcMain.handle('system:fix-registry-item', async (event, data) => {
+registerIpc('system:fix-registry-item', async (event, data) => {
   return await executeFixRegistryItem(data);
 });
 
-ipcMain.handle('system:toggle-startup-item', async (event, data) => {
+registerIpc('system:toggle-startup-item', async (event, data) => {
   return await executeToggleStartupItem(data);
 });
 
-ipcMain.handle('system:run-clean', async (event, targets) => {
+registerIpc('system:run-clean', async (event, targets) => {
   return await executeDeepSystemClean(targets);
 });
 
-ipcMain.handle('system:get-info', async () => {
+registerIpc('system:get-info', async () => {
   return await getRealSystemInfo();
 });
 
-ipcMain.handle('system:get-processes', async () => {
+registerIpc('system:get-processes', async () => {
   return await getRealProcesses();
 });
 
-ipcMain.handle('system:get-disks', async () => {
+registerIpc('system:get-disks', async () => {
   return await getRealDisks();
 });
 
 // The host purge neither runs nor measures anything: it answers "not measured".
-ipcMain.handle('system:purge-ram', async () => buildHostPurgeResult());
+registerIpc('system:purge-ram', async () => buildHostPurgeResult());
 
 // Same PROTECTED_PROCESSES list as the local API: lsass.exe and the other
 // critical processes are refused before taskkill runs.
-registerKillProcessIpc(ipcMain);
+registerKillProcessIpc({ handle: (channel, handler) => registerIpc(channel, handler) });
 
-ipcMain.handle('system:run-command', async (event, commandId) => {
+registerIpc('system:run-command', async (event, commandId) => {
   const definition = getCommandById(commandId);
   if (!definition) {
     throw new Error('hostCommandNotAllowed');
@@ -334,19 +411,19 @@ ipcMain.handle('system:run-command', async (event, commandId) => {
   return (stdout || stderr || '').trim();
 });
 
-ipcMain.handle('system:flush-dns', async () => {
+registerIpc('system:flush-dns', async () => {
   return await executeFlushDns();
 });
 
-ipcMain.handle('system:tune-tcp', async () => {
+registerIpc('system:tune-tcp', async () => {
   return await executeTuneTcp();
 });
 
-ipcMain.handle('system:scan-drivers', async () => {
+registerIpc('system:scan-drivers', async () => {
   return await executeScanDrivers();
 });
 
-ipcMain.handle('system:open-system-restore', async () => {
+registerIpc('system:open-system-restore', async () => {
   if (process.platform !== 'win32') return { success: false, errorKey: 'hostWindowsOnly' };
   // rstrui.exe stays open until the person closes it, so wait for the launch
   // only: 'spawn' means it started, 'error' means Windows did not run it.
@@ -357,9 +434,13 @@ ipcMain.handle('system:open-system-restore', async () => {
   });
 });
 
-ipcMain.handle('system:open-external', async (event, url) => {
+registerIpc('system:open-external', async (event, url) => {
+  const external = parseExternalUrl(url);
+  if (!external) {
+    return { success: false, error: 'URL not allowed. Only http and https links can be opened.' };
+  }
   try {
-    await shell.openExternal(url);
+    await shell.openExternal(external.href);
     return { success: true };
   } catch (err) {
     return { success: false, error: err.message };
