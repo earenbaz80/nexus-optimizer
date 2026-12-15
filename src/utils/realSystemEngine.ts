@@ -568,8 +568,18 @@ export async function readHostRegisteredApps(): Promise<any[] | null> {
     }
   }
 
-  // The server answers with the full list: it is the answer this build has.
-  return readHostSoftware();
+  // Web/server mode: the registry half has its own endpoint, so the Store
+  // packages can fail on their own and still show the warning. Null means
+  // the host could not be read (not "none installed").
+  try {
+    const res = await apiFetch('/api/system/registered-apps');
+    if (!res.ok) return null;
+    const data = await res.json();
+    return Array.isArray(data.apps) ? localizeEntries(data.apps) : null;
+  } catch (err) {
+    console.warn('Registered apps endpoint unreachable:', err);
+    return null;
+  }
 }
 
 /**
@@ -588,9 +598,19 @@ export async function readHostStoreApps(): Promise<any[] | null> {
     }
     return null;
   }
-  // Without the split read (browser mode), the software list already holds
-  // the Store packages, so there is no separate failure to report.
-  return [];
+  // Web/server mode: the Store packages have their own endpoint. `unreadable`
+  // means Windows refused or failed the read, which stays null so the screen
+  // shows "could not read" instead of zero Store apps.
+  try {
+    const res = await apiFetch('/api/system/store-apps');
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data.unreadable === true) return null;
+    return Array.isArray(data.apps) ? localizeEntries(data.apps) : null;
+  } catch (err) {
+    console.warn('Store apps endpoint unreachable:', err);
+    return null;
+  }
 }
 
 /**

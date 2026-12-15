@@ -11,6 +11,8 @@ import type { HostMessage } from './src/shared/hostMessages';
 import crypto from 'crypto';
 import {
   getRealInstalledApps,
+  getRegisteredApps,
+  getStoreApps,
   getRealDrivers,
   getRealRegistryIssues,
   getRealStartupItems,
@@ -613,6 +615,26 @@ export async function createApp() {
     }
     const softwareList = await getRealInstalledApps();
     res.json({ software: softwareList });
+  });
+
+  // 4b. Split reads for the uninstaller: the registry half and the Store
+  // packages answer separately, so a refused or failed Store read keeps the
+  // registry list and reports the failure instead of looking like fewer apps.
+  app.get('/api/system/registered-apps', async (req, res) => {
+    if (!isSupported) {
+      return res.status(400).json({ errorKey: 'hostOsUnsupported', apps: [] });
+    }
+    const apps = await getRegisteredApps();
+    res.json({ apps });
+  });
+
+  app.get('/api/system/store-apps', async (req, res) => {
+    if (!isSupported) {
+      return res.status(400).json({ errorKey: 'hostOsUnsupported', apps: [], unreadable: false });
+    }
+    const apps = await getStoreApps();
+    // null means Windows refused or failed the read; [] means none installed.
+    res.json({ apps: apps ?? [], unreadable: apps === null });
   });
 
   // 5. Real Host Services & Startup Items
