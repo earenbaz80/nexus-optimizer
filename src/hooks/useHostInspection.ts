@@ -52,6 +52,8 @@ export interface HostInspection {
     services: boolean;
     configs: boolean;
   };
+  /** True when Windows refused or failed the Store package read. */
+  storeAppsUnreadable: boolean;
   processes: RealHostProcess[];
   drivers: any[];
   software: any[];
@@ -122,7 +124,8 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
         software: [],
         services: [],
         configs: [],
-        pingMs: null
+        pingMs: null,
+        storeAppsUnreadable: false
       });
       setPhase('ready');
 
@@ -141,6 +144,7 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
       let audit: Awaited<ReturnType<typeof auditRealClientStorage>> | null = null;
       let ping: Awaited<ReturnType<typeof measureRealPing>> | null = null;
       let reportApplied = false;
+      let storeUnreadable = false;
 
       // The report draws the rest of the screen; a partial list waits for it so
       // no inventory is published while the host reading is still alone.
@@ -153,7 +157,8 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
           listsReady: ready.processes && ready.drivers && ready.software && ready.storeApps && ready.services && ready.configs,
           inventoryReady: { ...ready },
           ...lists,
-          pingMs: ping?.latencyMs ?? null
+          pingMs: ping?.latencyMs ?? null,
+          storeAppsUnreadable: ready.storeApps && storeUnreadable
         });
       };
 
@@ -203,12 +208,25 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
       void Promise.all([softwareLoaded, storeLoaded]).then(
         ([, store]) => {
           if (runId !== runRef.current || !ready.software) return;
-          // A package the registry also lists is one program.
-          const seen = new Set(lists.software.map((app: any) => String(app?.name || '').toLowerCase()));
+          if (store === null) {
+            // Refused or failed read: the registry list stays and the screen
+            // says the Store list could not be read, not that it has 0 apps.
+            storeUnreadable = true;
+            ready.storeApps = true;
+            publish();
+            return;
+          }
+          // A package the registry also lists is one program. Store rows with
+          // the same visible name but different packages are both real, so they
+          // are deduped by package instead of by name.
+          const registryNames = new Set(lists.software.map((app: any) => String(app?.name || '').toLowerCase()));
+          const seenPackages = new Set<string>();
           const extra = store.filter((app: any) => {
-            const key = String(app?.name || '').toLowerCase();
-            if (!key || seen.has(key)) return false;
-            seen.add(key);
+            const name = String(app?.name || '').toLowerCase();
+            if (!name || registryNames.has(name)) return false;
+            const pkg = String(app?.packageName || app?.id || name).toLowerCase();
+            if (seenPackages.has(pkg)) return false;
+            seenPackages.add(pkg);
             return true;
           });
           if (extra.length) lists.software = [...lists.software, ...extra];
@@ -217,7 +235,8 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
         },
         (err) => {
           // A failed package read ends the wait: the registry list is the
-          // answer, and the notice must not stay on screen.
+          // answer, and the screen says the Store list could not be read.
+          storeUnreadable = true;
           ready.storeApps = true;
           console.warn('Host inventory read failed (storeApps):', err);
           publish();

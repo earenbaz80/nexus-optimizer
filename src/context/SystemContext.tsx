@@ -135,6 +135,8 @@ interface SystemContextType {
   };
   /** True while the program list is on screen but the Store apps are not. */
   storeAppsPending: boolean;
+  /** True when Windows refused or failed the Store package read. */
+  storeAppsUnreadable: boolean;
   /** Re-reads only the running process list, without the full hardware report. */
   refreshProcesses: (showFeedback?: boolean) => Promise<void>;
   isRefreshingProcesses: boolean;
@@ -524,6 +526,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // The registry list is on screen but the Store packages are still coming:
   // the count is real and will grow, so the screen says so.
   const storeAppsPending = inventoryReady.software && !inventoryReady.storeApps;
+  const [storeAppsUnreadable, setStoreAppsUnreadable] = useState<boolean>(false);
   const [isSupportedOS, setIsSupportedOS] = useState<boolean>(false);
   const [isRealHardwareDetected, setIsRealHardwareDetected] = useState<boolean>(false);
   const [isDesktopEnvironment, setIsDesktopEnvironment] = useState<boolean>(false);
@@ -844,6 +847,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setHostInfo(host);
       setIsInventoryLoading(!inspection.listsReady);
       if (inspection.inventoryReady) setInventoryReady(inspection.inventoryReady);
+      setStoreAppsUnreadable(Boolean(inspection.storeAppsUnreadable));
 
       // First pass: the host answered and the client probe is still running.
       // Only what the host can tell is set here, so the app can draw instead of
@@ -2022,6 +2026,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isInventoryLoading,
         inventoryReady,
         storeAppsPending,
+        storeAppsUnreadable,
         refreshProcesses,
         isRefreshingProcesses,
         probeAudio,

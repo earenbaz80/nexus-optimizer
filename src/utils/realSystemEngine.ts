@@ -572,16 +572,24 @@ export async function readHostRegisteredApps(): Promise<any[] | null> {
   return readHostSoftware();
 }
 
-/** The Store packages, appended to the registry list when they arrive. */
-export async function readHostStoreApps(): Promise<any[]> {
+/**
+ * The Store packages, appended to the registry list when they arrive. `null`
+ * means the read was refused or failed: the screen says "could not read"
+ * instead of showing zero Store apps.
+ */
+export async function readHostStoreApps(): Promise<any[] | null> {
   if (typeof window !== 'undefined' && window.electronAPI?.getStoreApps) {
     try {
       const apps = await window.electronAPI.getStoreApps();
       if (Array.isArray(apps)) return localizeEntries(apps);
+      if (apps === null) return null;
     } catch (err) {
       console.warn('Electron getStoreApps error:', err);
     }
+    return null;
   }
+  // Without the split read (browser mode), the software list already holds
+  // the Store packages, so there is no separate failure to report.
   return [];
 }
 
@@ -589,7 +597,7 @@ export async function fetchRealHostRegisteredApps(): Promise<any[]> {
   return (await readHostRegisteredApps()) ?? [];
 }
 
-export async function fetchRealHostStoreApps(): Promise<any[]> {
+export async function fetchRealHostStoreApps(): Promise<any[] | null> {
   return readHostStoreApps();
 }
 

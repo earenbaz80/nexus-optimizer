@@ -15,7 +15,7 @@ export interface ElectronAPI {
   getSystemInfo?: () => Promise<any>;
   getInstalledApps?: () => Promise<any[]>;
   getRegisteredApps?: () => Promise<any[]>;
-  getStoreApps?: () => Promise<any[]>;
+  getStoreApps?: () => Promise<any[] | null>;
   getDrivers?: () => Promise<any[]>;
   getRegistryIssues?: () => Promise<any[]>;
   getStartupItems?: () => Promise<any[]>;

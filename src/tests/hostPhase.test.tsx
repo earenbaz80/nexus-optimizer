@@ -127,6 +127,7 @@ describe('useHostInspection', () => {
       services: true,
       configs: true
     });
+    expect(last.storeAppsUnreadable).toBe(false);
   });
 
   it('reaches ready before the client report answers', async () => {
@@ -205,7 +206,7 @@ describe('useHostInspection', () => {
     expect(lastApplied(apply).listsReady).toBe(true);
   });
 
-  it('ends the Store wait when the package read fails', async () => {
+  it('ends the Store wait and marks it unreadable when the package read fails', async () => {
     m.fetchRealHostInfo.mockResolvedValue(host);
     m.fetchRealHostRegisteredApps.mockResolvedValue([{ name: 'uno' }]);
     m.fetchRealHostStoreApps.mockRejectedValue(new Error('paquetes caídos'));
@@ -214,7 +215,40 @@ describe('useHostInspection', () => {
     await mount(apply);
 
     expect(lastApplied(apply).inventoryReady.storeApps).toBe(true);
+    expect(lastApplied(apply).storeAppsUnreadable).toBe(true);
     expect(lastApplied(apply).software).toEqual([{ name: 'uno' }]);
+  });
+
+  it('marks the Store list unreadable when the read is refused (null)', async () => {
+    m.fetchRealHostInfo.mockResolvedValue(host);
+    m.fetchRealHostRegisteredApps.mockResolvedValue([{ name: 'uno' }]);
+    m.fetchRealHostStoreApps.mockResolvedValue(null);
+    const apply = vi.fn();
+
+    await mount(apply);
+
+    expect(lastApplied(apply).inventoryReady.storeApps).toBe(true);
+    expect(lastApplied(apply).storeAppsUnreadable).toBe(true);
+    expect(lastApplied(apply).software).toEqual([{ name: 'uno' }]);
+    expect(lastApplied(apply).listsReady).toBe(true);
+  });
+
+  it('keeps two Store packages that share a visible name but are different packages', async () => {
+    m.fetchRealHostInfo.mockResolvedValue(host);
+    m.fetchRealHostRegisteredApps.mockResolvedValue([{ name: 'uno' }]);
+    m.fetchRealHostStoreApps.mockResolvedValue([
+      { name: 'Misma App (Windows Store App)', packageName: 'Pkg.Uno_1.0' },
+      { name: 'Misma App (Windows Store App)', packageName: 'Pkg.Dos_2.0' }
+    ]);
+    const apply = vi.fn();
+
+    await mount(apply);
+
+    expect(lastApplied(apply).software.map((app: any) => app.packageName)).toEqual([
+      undefined,
+      'Pkg.Uno_1.0',
+      'Pkg.Dos_2.0'
+    ]);
   });
 
   it('publishes each inventory as it arrives instead of waiting for all', async () => {

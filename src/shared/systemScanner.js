@@ -3,7 +3,7 @@
  * Performs 100% real Windows (PowerShell/WMI/Registry) & Linux system inspection and repairs.
  */
 import { exec, execFile } from 'child_process';
-import { isPermissionError, permissionDetail, psQuote, runPrivileged } from './privileges.js';
+import { detectAdmin, isPermissionError, permissionDetail, psQuote, runPrivileged } from './privileges.js';
 import { removePowerShellScript, writePowerShellScript } from './powerShellScript.js';
 import { runPowerShellSlot, POWER_SHELL_PRIORITY } from './powerShellGate.js';
 import { POWERSHELL_TIMEOUT_MS, commandFailure } from './commandFailure.js';
@@ -127,13 +127,51 @@ Read-Hive 'HKCU' 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall' 'regu
 $apps | ConvertTo-Json -Depth 2 -Compress
 `;
 
-const STORE_APPS_SCRIPT = `
+/**
+ * The Store package list script. `-AllUsers` needs an elevated token: as the
+ * signed-in user Windows refuses that whole read with "Access is denied", and
+ * the option used to hide the refusal as an empty list. Without elevation the
+ * script reads the packages of this user, which is a list that exists.
+ * @param {{ allUsers?: boolean }} [options]
+ */
+export function buildStoreAppsScript({ allUsers = false } = {}) {
+    return `
 $ErrorActionPreference = 'SilentlyContinue'
 $apps = [System.Collections.Generic.List[PSCustomObject]]::new()
 
 # 4. UWP / Windows Store Packages
-Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.NonRemovable -ne $true -and $_.SignatureKind -ne "System" } | ForEach-Object {
-    $cleanName = if ($_.Name) { $_.Name.Split('.')[-1] } else { $_.PackageFullName }
+$packages = @()
+$failed = $false
+$reason = ''
+$readAll = ${allUsers ? '$true' : '$false'}
+if ($readAll) {
+    # Even elevated, a refusal must not end the read: this user's packages
+    # still answer, so the script repeats the query without the flag.
+    try { $packages = @(Get-AppxPackage -AllUsers -ErrorAction Stop) }
+    catch { $packages = @(); $readAll = $false }
+}
+if (-not $readAll) {
+    try { $packages = @(Get-AppxPackage -ErrorAction Stop) }
+    catch { $packages = @(); $failed = $true; $reason = [string]$_.Exception.Message }
+}
+if ($failed) {
+    # A refused read is reported, not returned as an empty list.
+    [PSCustomObject]@{ ok = $false; reason = $reason } | ConvertTo-Json -Compress
+    exit 0
+}
+
+$packages | Where-Object { -not $_.IsFramework -and $_.NonRemovable -ne $true -and $_.SignatureKind -ne "System" } | ForEach-Object {
+    # The short name is the last segment of the package Name, but a segment
+    # that is only a number (a language or version suffix) is not a name:
+    # using it made different packages look like "1". Keep the full Name there.
+    $packageId = [string]$_.Name
+    $cleanName = $packageId
+    if ($packageId) {
+        $segments = $packageId.Split('.')
+        $last = $segments[$segments.Length - 1]
+        if ($last -notmatch '^\\d+$') { $cleanName = $last }
+    }
+    if (-not $cleanName) { $cleanName = [string]$_.PackageFullName }
     $apps.Add([PSCustomObject]@{
         id = "uwp-" + $_.PackageFullName
         name = $cleanName + " (Windows Store App)"
@@ -148,8 +186,9 @@ Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and $_.NonRemova
     })
 }
 
-$apps | ConvertTo-Json -Depth 2 -Compress
+[PSCustomObject]@{ ok = $true; apps = @($apps) } | ConvertTo-Json -Depth 4 -Compress
 `;
+}
 
 /**
  * One entry for the screens, or null when the host sent no name.
@@ -177,27 +216,46 @@ function toAppEntry(app) {
     };
 }
 
-async function readApps(script) {
-    const output = await runPowerShell(script, { priority: POWER_SHELL_PRIORITY.INTERACTIVE });
-    if (!output)
-        return [];
-    const parsed = JSON.parse(output);
-    const rawApps = Array.isArray(parsed) ? parsed : [parsed];
-    // HKLM 64-bit and Wow6432Node list the same program under the same name:
-    // one entry per name, as the screen counts them.
+function appsFromRaw(rawApps, keyOf = (entry) => entry.name.toLowerCase()) {
     const seen = new Set();
     const apps = [];
     for (const raw of rawApps) {
         const entry = toAppEntry(raw);
         if (!entry)
             continue;
-        const key = entry.name.toLowerCase();
+        const key = keyOf(entry);
         if (seen.has(key))
             continue;
         seen.add(key);
         apps.push(entry);
     }
     return apps;
+}
+
+async function readApps(script) {
+    const output = await runPowerShell(script, { priority: POWER_SHELL_PRIORITY.INTERACTIVE });
+    if (!output)
+        return [];
+    const parsed = JSON.parse(output);
+    const rawApps = Array.isArray(parsed) ? parsed : [parsed];
+    return appsFromRaw(rawApps);
+}
+
+/**
+ * Reads the Store package envelope. `null` means the read was refused or
+ * failed; an empty list means Windows answered that this user has none.
+ */
+async function readStoreApps(script) {
+    const output = await runPowerShell(script, { priority: POWER_SHELL_PRIORITY.INTERACTIVE });
+    if (!output)
+        return null;
+    const parsed = JSON.parse(output);
+    if (!parsed || parsed.ok !== true || !Array.isArray(parsed.apps))
+        return null;
+    // Each Store row is one package instance, not a registry copy: keying by
+    // package keeps two packages that share a visible name instead of
+    // dropping one. Registry entries still dedupe by name as before.
+    return appsFromRaw(parsed.apps, (entry) => entry.packageName || entry.id || entry.name.toLowerCase());
 }
 
 /**
@@ -216,18 +274,21 @@ export async function getRegisteredApps() {
 }
 
 /**
- * The Store package list. It is asked for after the registry list is on
- * screen, and an empty answer is a fact of the host, not a failed read.
+ * The Store package list, or `null` when Windows refused or failed the read.
+ * The screens show a refusal as "could not read", never as zero packages.
  */
 export async function getStoreApps() {
     if (!isWindows)
         return [];
+    // `-AllUsers` is refused without an elevated token, so it is asked for
+    // only when the app already runs elevated.
+    const allUsers = await detectAdmin();
     try {
-        return await readApps(STORE_APPS_SCRIPT);
+        return await readStoreApps(buildStoreAppsScript({ allUsers }));
     }
     catch (err) {
         console.warn('Error fetching Store apps:', err);
-        return [];
+        return null;
     }
 }
 
@@ -235,10 +296,11 @@ export async function getRealInstalledApps() {
     if (isWindows) {
         const [registered, store] = await Promise.all([getRegisteredApps(), getStoreApps()]);
         // A package the registry also lists is one program: the registry entry
-        // wins because it carries the uninstall command.
+        // wins because it carries the uninstall command. A failed Store read
+        // contributes nothing here; the split Store read reports the failure.
         const seen = new Set();
         const apps = [];
-        for (const app of [...registered, ...store]) {
+        for (const app of [...registered, ...(store ?? [])]) {
             const key = app.name.toLowerCase();
             if (seen.has(key))
                 continue;
