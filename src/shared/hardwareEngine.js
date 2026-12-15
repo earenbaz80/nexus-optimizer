@@ -362,13 +362,29 @@ export function getRealGpuDetails() {
   return { name: null, vendor: null, driverVersion: null, vramMb: null, vramGb: null, refreshRateHz: null, clockMhz: null };
 }
 
+/**
+ * Minimum time between two CPU samples. Windows reports CPU times in coarse
+ * ticks (~15 ms): readings taken closer than this see a delta of zero or one
+ * tick, which reads as a false 0% or 100%. The host is asked for its info by
+ * the boot report and the telemetry poll at almost the same moment, so a
+ * reading inside the window returns the last cached one instead of noise.
+ */
+export const CPU_SAMPLE_WINDOW_MS = 500;
+
 let prevServerCpuTimes = null;
+let prevServerCpuAt = 0;
+let lastServerCpuMetrics = null;
 
 /**
  * Real CPU metrics. Samples os.cpus() twice and computes delta.
  * Returns null on first call (no prior sample) — never fabricates 8%/50%.
  */
 export function getLiveCpuMetrics() {
+  const now = Date.now();
+  if (prevServerCpuTimes && now - prevServerCpuAt < CPU_SAMPLE_WINDOW_MS) {
+    return lastServerCpuMetrics;
+  }
+
   const cpus = os.cpus();
   const current = cpus.map((cpu) => {
     const t = cpu.times;
@@ -378,6 +394,8 @@ export function getLiveCpuMetrics() {
 
   if (!prevServerCpuTimes || prevServerCpuTimes.length !== current.length) {
     prevServerCpuTimes = current;
+    prevServerCpuAt = now;
+    lastServerCpuMetrics = null;
     return null;
   }
 
@@ -396,12 +414,13 @@ export function getLiveCpuMetrics() {
   }
 
   prevServerCpuTimes = current;
+  prevServerCpuAt = now;
   const cpuTotal = Math.round(totalUsage / (current.length || 1));
-
-  return {
+  lastServerCpuMetrics = {
     cpuTotal,
     cpuCores: cores
   };
+  return lastServerCpuMetrics;
 }
 
 // Default export bundle (optional convenience)

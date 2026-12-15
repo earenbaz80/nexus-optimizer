@@ -29,7 +29,7 @@ import {
 import { getRealProcesses } from './src/shared/processes.js';
 import { getRealDisks } from './src/shared/disks.js';
 import { readNetworkThroughput } from './src/shared/networkStats.js';
-import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw } from './src/shared/hardwareEngine.js';
+import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw, CPU_SAMPLE_WINDOW_MS } from './src/shared/hardwareEngine.js';
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 
 /** Last network sample; the counters are refreshed behind each answer. */
@@ -476,8 +476,8 @@ export async function createApp() {
     const gpuDetails = getRealGpuDetails();
     let cpuMetrics = getLiveCpuMetrics();
     if (!cpuMetrics) {
-      // No previous sample on the first call: a short window still measures load.
-      await new Promise((resolve) => setTimeout(resolve, 120));
+      // No previous sample on the first call: a full sample window measures load.
+      await new Promise((resolve) => setTimeout(resolve, CPU_SAMPLE_WINDOW_MS));
       cpuMetrics = getLiveCpuMetrics();
     }
 

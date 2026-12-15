@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { uninstallHostIds, verifyUninstallOutcome } from '../shared/uninstallOutcome.js';
+import { overloadAlertParts } from '../shared/overloadAlert';
 import { 
   NavigationTab, 
   BoostProfile, 
@@ -1128,33 +1129,6 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             net: pingRes?.latencyMs ?? null
           });
 
-          // Check for telemetry overload alert
-          if (telemetryAlertsEnabled && ((ramPct !== null && ramPct >= telemetryAlertThreshold) || (cpuLoad !== null && cpuLoad >= telemetryAlertThreshold))) {
-            const now = Date.now();
-            if (now - lastAlertTimeRef.current > 40000) {
-              lastAlertTimeRef.current = now;
-              soundEffects.telemetryWarning();
-              // Only the readings that exist go in the notice: a missing one is
-              // not a zero and must not print as "null".
-              const alertParts: string[] = [];
-              if (ramPct !== null) alertParts.push(`RAM: ${ramPct}%`);
-              if (cpuLoad !== null) alertParts.push(`CPU: ${cpuLoad}%`);
-              const alertText = `${t('alertOverloadToast')} ${alertParts.join(' · ')}.`;
-              showToast(alertText);
-
-              try {
-                if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-                  new Notification('Nexus Optimizer', {
-                    body: alertText,
-                    icon: '/icon.svg'
-                  });
-                }
-              } catch {
-                // ignore
-              }
-            }
-          }
-
           const nextCpuHistory = !full || cpuLoad === null ? prev.history.cpu : appendHistoryValue(prev.history.cpu, cpuLoad);
           const nextRamHistory = !full || ramPct === null ? prev.history.ram : appendHistoryValue(prev.history.ram, ramPct);
           const nextDiskHistory =
@@ -1189,6 +1163,38 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             gpuDetails: host?.gpuDetails || prev.gpuDetails
           };
         });
+
+        // Overload alert from the fresh host reading only: the fallback above
+        // can hold stale CPU or browser heap values, which are not a reading of
+        // the machine. The notice names only the readings over the threshold,
+        // and uses the same numbers the header shows for this sample.
+        if (host && telemetryAlertsEnabled) {
+          const freshCpu = typeof host.cpuUsagePercent === 'number'
+            ? Math.min(100, Math.max(0, host.cpuUsagePercent))
+            : null;
+          const freshRam = typeof host.memPercentage === 'number' ? host.memPercentage : null;
+          const alertParts = overloadAlertParts(freshCpu, freshRam, telemetryAlertThreshold);
+          if (alertParts.length > 0) {
+            const now = Date.now();
+            if (now - lastAlertTimeRef.current > 40000) {
+              lastAlertTimeRef.current = now;
+              soundEffects.telemetryWarning();
+              const alertText = `${t('alertOverloadToast')} ${alertParts.join(' · ')}.`;
+              showToast(alertText);
+
+              try {
+                if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+                  new Notification('Nexus Optimizer', {
+                    body: alertText,
+                    icon: '/icon.svg'
+                  });
+                }
+              } catch {
+                // ignore
+              }
+            }
+          }
+        }
         return host || null;
       } catch (err) {
         console.warn('Telemetry poll error:', err);

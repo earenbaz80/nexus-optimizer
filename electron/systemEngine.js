@@ -9,7 +9,7 @@ import { permissionDetail } from '../src/shared/privileges.js';
 import { promisify } from 'util';
 import os from 'os';
 import fs from 'fs';
-import { getRealCpuDetails as _getRealCpuDetails, getRealRamDetails as _getRealRamDetails, getRealGpuDetails as _getRealGpuDetails, getWindowsHardwareCached as _getWindowsHardwareCached, getLiveCpuMetrics as _getLiveCpuMetrics } from '../src/shared/hardwareEngine.js';
+import { getRealCpuDetails as _getRealCpuDetails, getRealRamDetails as _getRealRamDetails, getRealGpuDetails as _getRealGpuDetails, getWindowsHardwareCached as _getWindowsHardwareCached, getLiveCpuMetrics as _getLiveCpuMetrics, CPU_SAMPLE_WINDOW_MS } from '../src/shared/hardwareEngine.js';
 import { getRealInstalledApps, getRegisteredApps, getStoreApps, getRealDrivers, getRealRegistryIssues, getRealStartupItems, executeRealUninstall, executeFixRegistryItem, executeToggleStartupItem } from '../src/shared/systemScanner.js';
 import { getRealProcesses } from '../src/shared/processes.js';
 import { getRealDisks } from '../src/shared/disks.js';
@@ -85,10 +85,10 @@ export async function getRealSystemInfo() {
   const cpus = os.cpus();
   let cpuMetrics = _getLiveCpuMetrics();
   if (!cpuMetrics) {
-    // The first call has no previous sample to compare with. A 120 ms window
-    // still measures the load instead of leaving the header empty until the
+    // The first call has no previous sample to compare with. A full sample
+    // window measures the load instead of leaving the header empty until the
     // next poll.
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await new Promise((resolve) => setTimeout(resolve, CPU_SAMPLE_WINDOW_MS));
     cpuMetrics = _getLiveCpuMetrics();
   }
   const cpuDetails = _getRealCpuDetails();
