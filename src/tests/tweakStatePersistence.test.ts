@@ -51,6 +51,8 @@ let server: Server | undefined;
 let base = '';
 
 async function startServer(): Promise<void> {
+  // Each fresh import reads and clears the token, as a real restart does.
+  process.env.NEXUS_API_TOKEN = TOKEN;
   const { createApp } = await import('../../server');
   const app = await createApp();
   server = app.listen(0, '127.0.0.1');

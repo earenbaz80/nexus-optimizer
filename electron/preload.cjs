@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Base URL of the API the main process started; the session cookie is
   // bound to that origin, so the renderer must use it instead of guessing.
   getApiBase: () => ipcRenderer.invoke('app:get-api-base'),
+  // Per-process token the local API expects in the X-Nexus-Token header.
+  getApiToken: () => ipcRenderer.invoke('app:get-api-token'),
   getElevation: () => ipcRenderer.invoke('app:get-elevation'),
   // The app menu is native; the renderer sends its labels in the active language.
   setMenuLabels: (labels) => ipcRenderer.send('app:set-menu-labels', labels),

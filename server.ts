@@ -281,8 +281,22 @@ function scStartArg(startupType: string): string {
  * (dev server or packaged static build), so a remote client can never obtain
  * it without already rendering the page from 127.0.0.1.
  */
-const SESSION_TOKEN = process.env.NEXUS_API_TOKEN || crypto.randomBytes(32).toString('hex');
+const ENV_SESSION_TOKEN = process.env.NEXUS_API_TOKEN;
+// The token is not inherited by child processes: read it once and clear it.
+if (ENV_SESSION_TOKEN) delete process.env.NEXUS_API_TOKEN;
+let SESSION_TOKEN = ENV_SESSION_TOKEN || crypto.randomBytes(32).toString('hex');
 const SESSION_COOKIE = 'nexus_session';
+// Electron passes the token in code and the renderer sends it as a header; in
+// that mode no session cookie is issued and /api/* requires the header.
+let headerTokenRequired = false;
+
+/** Compares a client token with the session token in constant time. */
+function tokenMatches(value: unknown): boolean {
+  if (typeof value !== 'string' || !value) return false;
+  const given = Buffer.from(value, 'utf8');
+  const expected = Buffer.from(SESSION_TOKEN, 'utf8');
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+}
 
 function parseCookies(header: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
@@ -390,7 +404,7 @@ export async function createApp() {
       res.header('Vary', 'Origin');
       res.header('Access-Control-Allow-Credentials', 'true');
       res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-      res.header('Access-Control-Allow-Headers', 'Content-Type, Accept');
+      res.header('Access-Control-Allow-Headers', 'Content-Type, Accept, X-Nexus-Token');
     }
 
     if (req.method === 'OPTIONS') {
@@ -415,8 +429,10 @@ export async function createApp() {
     }
 
     // The session cookie goes only to a top-level navigation of the app shell:
-    // never to a subresource fetch, and never to another local port.
+    // never to a subresource fetch, and never to another local port. In
+    // Electron the token travels in a header instead, so no cookie is issued.
     if (
+      !headerTokenRequired &&
       !req.path.startsWith('/api/') &&
       shouldIssueSessionCookie({
         method: req.method,
@@ -436,8 +452,11 @@ export async function createApp() {
     }
 
     if (req.path.startsWith('/api/')) {
-      const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
-      if (token !== SESSION_TOKEN) {
+      const headerToken = req.headers['x-nexus-token'];
+      const cookieToken = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+      const authorized =
+        tokenMatches(headerToken) || (!headerTokenRequired && tokenMatches(cookieToken));
+      if (!authorized) {
         return res.status(401).json({
           errorKey: 'hostUnauthorized',
           error: 'Not authorized. Reload the app on this computer to get a valid session.',
@@ -1782,7 +1801,17 @@ export interface ApiServerHandle {
   close: () => Promise<void>;
 }
 
-export async function startApiServer(port = 0): Promise<ApiServerHandle> {
+export async function startApiServer(
+  port = 0,
+  options: { sessionToken?: string } = {}
+): Promise<ApiServerHandle> {
+  if (options.sessionToken !== undefined) {
+    if (typeof options.sessionToken !== 'string' || options.sessionToken.length < 32) {
+      throw new Error('Invalid session token');
+    }
+    SESSION_TOKEN = options.sessionToken;
+    headerTokenRequired = true;
+  }
   const app = await createApp();
 
   return new Promise<ApiServerHandle>((resolve, reject) => {

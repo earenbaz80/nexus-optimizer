@@ -44,6 +44,7 @@ let mainWindow = null;
 const STABLE_API_PORT = 41837;
 let apiServer = null;
 let apiBase = null;
+let apiSessionToken = null;
 
 // Menu labels follow the app language. The renderer sends the active
 // translations; these defaults match the default language (Spanish).
@@ -186,16 +187,19 @@ async function startLocalApi() {
     : path.join(__dirname, '..', 'dist-server', 'server.mjs');
 
   process.env.NODE_ENV = 'production';
-  process.env.NEXUS_API_TOKEN = crypto.randomBytes(32).toString('hex');
   process.env.NEXUS_DIST_DIR = path.join(app.getAppPath(), 'dist');
+  // The token goes to the server in code, never in process.env, so child
+  // processes cannot read it.
+  const sessionToken = crypto.randomBytes(32).toString('hex');
 
   const mod = await import(pathToFileURL(entry).href);
   let handle;
   try {
-    handle = await mod.startApiServer(STABLE_API_PORT);
+    handle = await mod.startApiServer(STABLE_API_PORT, { sessionToken });
   } catch {
-    handle = await mod.startApiServer(0);
+    handle = await mod.startApiServer(0, { sessionToken });
   }
+  apiSessionToken = sessionToken;
   apiServer = handle;
   apiBase = `http://127.0.0.1:${handle.port}`;
   console.log(`[Nexus Optimizer] API local en ${apiBase}`);
@@ -305,6 +309,10 @@ registerIpc('app:get-version', () => {
 
 registerIpc('app:get-api-base', () => {
   return apiBase;
+});
+
+registerIpc('app:get-api-token', () => {
+  return apiSessionToken;
 });
 
 registerIpc('app:get-elevation', async () => {

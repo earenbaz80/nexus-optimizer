@@ -10,6 +10,8 @@ export interface ElectronAPI {
   isPackaged?: () => Promise<boolean>;
   /** Base URL of the API the shell started, e.g. http://127.0.0.1:53124 */
   getApiBase?: () => Promise<string | null>;
+  /** Per-process token the local API expects in the X-Nexus-Token header. */
+  getApiToken?: () => Promise<string | null>;
   getElevation?: () => Promise<{ isAdmin: boolean; canElevate: boolean } | null>;
   setMenuLabels?: (labels: Record<string, string>) => void;
   getSystemInfo?: () => Promise<any>;

@@ -26,7 +26,7 @@ const OUT = path.join(__dirname, '..', 'verification', THEME === 'light' ? 'cont
 
 function getSessionCookie() {
   return new Promise((resolve, reject) => {
-    const req = http.get(BASE, { headers: { Accept: 'text/html' } }, (res) => {
+    const req = http.get(BASE, { headers: { Accept: 'text/html', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Site': 'none' } }, (res) => {
       const raw = res.headers['set-cookie'] || [];
       res.resume();
       const hit = raw.map((c) => c.split(';')[0]).find((c) => c.startsWith('nexus_session='));

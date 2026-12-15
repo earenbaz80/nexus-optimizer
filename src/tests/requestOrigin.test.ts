@@ -73,7 +73,6 @@ describe('shouldIssueSessionCookie', () => {
   };
 
   it('issues the cookie on a top-level same-origin navigation', () => {
-    expect(shouldIssueSessionCookie(nav)).toBe(true);
     expect(shouldIssueSessionCookie({ ...nav, secFetchMode: 'navigate', secFetchSite: 'none' })).toBe(true);
     expect(
       shouldIssueSessionCookie({
@@ -83,6 +82,12 @@ describe('shouldIssueSessionCookie', () => {
         origin: 'http://127.0.0.1:3000'
       })
     ).toBe(true);
+  });
+
+  it('refuses a request that does not prove it is a top-level navigation', () => {
+    expect(shouldIssueSessionCookie(nav)).toBe(false);
+    expect(shouldIssueSessionCookie({ ...nav, secFetchMode: 'navigate' })).toBe(false);
+    expect(shouldIssueSessionCookie({ ...nav, secFetchSite: 'none' })).toBe(false);
   });
 
   it('refuses to issue it to another app running on 127.0.0.1', () => {

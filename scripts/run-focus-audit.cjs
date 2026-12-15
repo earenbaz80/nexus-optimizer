@@ -69,7 +69,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function getSessionCookie() {
   return new Promise((resolve, reject) => {
-    const req = http.get(BASE, { headers: { Accept: 'text/html' } }, (res) => {
+    const req = http.get(BASE, { headers: { Accept: 'text/html', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Site': 'none' } }, (res) => {
       const raw = res.headers['set-cookie'] || [];
       res.resume();
       const hit = raw.map((c) => c.split(';')[0]).find((c) => c.startsWith('nexus_session='));

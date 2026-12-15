@@ -313,6 +313,25 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: Ho
 }
 
 let discoveredApiBase: string | null = null;
+let electronApiOrigin: string | null = null;
+let apiSessionToken: string | null = null;
+
+/** Adds the Electron token only when the URL targets the Electron API origin. */
+function withSessionToken(url: string, opts: RequestInit): RequestInit {
+  if (!apiSessionToken || !electronApiOrigin) return opts;
+  let origin = '';
+  try {
+    const base =
+      typeof window !== 'undefined' && window.location?.href ? window.location.href : undefined;
+    origin = new URL(url, base).origin;
+  } catch {
+    return opts;
+  }
+  if (origin !== electronApiOrigin) return opts;
+  const headers = new Headers(opts.headers);
+  headers.set('X-Nexus-Token', apiSessionToken);
+  return { ...opts, headers };
+}
 
 const SESSION_RELOAD_KEY = 'nexus_session_reload';
 
@@ -394,21 +413,45 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   if (discoveredApiBase === null && typeof window !== 'undefined' && window.electronAPI?.getApiBase) {
     try {
       const base = await window.electronAPI.getApiBase();
-      if (base) discoveredApiBase = base.replace(/\/$/, '');
+      if (base) {
+        discoveredApiBase = base.replace(/\/$/, '');
+        try {
+          electronApiOrigin = new URL(discoveredApiBase).origin;
+        } catch {
+          electronApiOrigin = null;
+        }
+      }
     } catch {
       // Keep probing below: an older shell may not expose it.
     }
   }
 
+  // The packaged shell gives the renderer a per-process token; it goes in the
+  // X-Nexus-Token header and only to the Electron API origin.
+  if (
+    electronApiOrigin &&
+    apiSessionToken === null &&
+    typeof window !== 'undefined' &&
+    window.electronAPI?.getApiToken
+  ) {
+    try {
+      const token = await window.electronAPI.getApiToken();
+      if (token) apiSessionToken = token;
+    } catch {
+      // No token: the web/server mode uses the session cookie below.
+    }
+  }
+
   // 1. If we already found the working backend base URL, use it first
   if (discoveredApiBase !== null) {
-    const res = await checkJsonEndpoint(`${discoveredApiBase}${normPath}`, opts);
+    const url = `${discoveredApiBase}${normPath}`;
+    const res = await checkJsonEndpoint(url, withSessionToken(url, opts));
     if (res) return await handleSessionAnswer(res);
     discoveredApiBase = null; // reset if port changed
   }
 
   // 2. Try current relative origin
-  const localRes = await checkJsonEndpoint(normPath, opts);
+  const localRes = await checkJsonEndpoint(normPath, withSessionToken(normPath, opts));
   if (localRes) {
     discoveredApiBase = '';
     return await handleSessionAnswer(localRes);
@@ -422,7 +465,8 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
 
   for (const port of candidatePorts) {
     const candidateBase = `http://127.0.0.1:${port}`;
-    const res = await checkJsonEndpoint(`${candidateBase}${normPath}`, opts);
+    const url = `${candidateBase}${normPath}`;
+    const res = await checkJsonEndpoint(url, withSessionToken(url, opts));
     if (res) {
       discoveredApiBase = candidateBase;
       return await handleSessionAnswer(res);
@@ -430,7 +474,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   }
 
   // Fallback to direct fetch
-  return await handleSessionAnswer(await fetch(normPath, opts));
+  return await handleSessionAnswer(await fetch(normPath, withSessionToken(normPath, opts)));
 }
 
 /**

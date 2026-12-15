@@ -86,8 +86,10 @@ export function shouldIssueSessionCookie(request) {
   const secFetchMode = headerString(request.secFetchMode).trim().toLowerCase();
   const secFetchSite = headerString(request.secFetchSite).trim().toLowerCase();
 
-  if (secFetchMode && secFetchMode !== 'navigate') return false;
-  if (secFetchSite && secFetchSite !== 'none' && secFetchSite !== 'same-origin') return false;
+  // A real top-level navigation carries both headers. A local process can send
+  // Accept: text/html without them, so their absence gets no cookie.
+  if (secFetchMode !== 'navigate') return false;
+  if (secFetchSite !== 'none' && secFetchSite !== 'same-origin') return false;
 
   const origin = headerString(request.origin).trim();
   if (origin) return isSameRequestOrigin(origin, request.host);
