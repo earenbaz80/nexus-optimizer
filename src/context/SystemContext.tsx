@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { verifyUninstallOutcome } from '../shared/uninstallOutcome.js';
+import { uninstallHostIds, verifyUninstallOutcome } from '../shared/uninstallOutcome.js';
 import { 
   NavigationTab, 
   BoostProfile, 
@@ -43,7 +43,6 @@ import {
   executeRealHardwareDriverScan,
   executeRealHostMemoryPurge,
   partitionByResult,
-  readHostSoftware,
   readHostRegisteredApps,
   readHostStoreApps,
   mergeHostApps,
@@ -761,15 +760,27 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   });
 
   /**
-   * Re-reads the host inventory after an uninstall. Returns the ids the host
-   * still lists, or null when it could not be read (which is not "none left").
+   * Re-reads the host inventory after an uninstall, as the first load and the
+   * refresh do: the registry and the Store are read separately, so a refused or
+   * failed Store read updates the same warning. Returns null when the registry
+   * could not be read (which is not "none left").
    */
-  const readHostInventory = async (): Promise<{ software: any[]; apps: InstalledAppItem[] } | null> => {
-    const hostSoftware = await readHostSoftware();
-    if (!hostSoftware) return null;
+  const readHostInventory = async (): Promise<{
+    software: any[];
+    apps: InstalledAppItem[];
+    storeUnreadable: boolean;
+  } | null> => {
+    const [registered, store] = await Promise.all([
+      readHostRegisteredApps(),
+      readHostStoreApps()
+    ]);
+    setStoreAppsUnreadable(store === null);
+    if (!registered) return null;
+    const merged = mergeHostApps(registered, store);
     return {
-      software: toSoftwareItems(hostSoftware, t('softwareSystemCategory')),
-      apps: hostSoftware.map(toInstalledApp)
+      software: toSoftwareItems(merged, t('softwareSystemCategory')),
+      apps: merged.map(toInstalledApp),
+      storeUnreadable: store === null
     };
   };
 
@@ -1885,7 +1896,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     // The uninstaller ran, but that is not proof the app is gone: re-read the
     // host inventory and remove this row only if the host no longer lists it.
     const inventory = await readHostInventory();
-    const hostIds = inventory ? inventory.apps.map((item) => item.id) : null;
+    // A failed Store read leaves a Store app's removal unverified.
+    const hostIds = uninstallHostIds(inventory, [app]);
     const { confirmedRemoved, stillInstalled } = verifyUninstallOutcome([app.id], hostIds);
 
     if (stillInstalled === null) {
@@ -1936,7 +1948,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const { succeeded, failed } = partitionByResult(apps, results);
     const attemptedIds = succeeded.map((app) => app.id);
     const inventory = attemptedIds.length > 0 ? await readHostInventory() : null;
-    const hostIds = inventory ? inventory.apps.map((item) => item.id) : null;
+    // A failed Store read leaves the removal of any Store package unverified.
+    const hostIds = uninstallHostIds(inventory, succeeded);
     const { confirmedRemoved, stillInstalled } = verifyUninstallOutcome(attemptedIds, hostIds);
 
     if (confirmedRemoved.length > 0) {

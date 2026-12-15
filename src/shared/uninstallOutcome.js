@@ -9,6 +9,21 @@
  */
 
 /**
+ * Ids the host still reports for the uninstall check, or null when the read
+ * cannot prove the removal. The Store list is the only proof for a Store
+ * package: if Windows refused that read, a Store package's removal is unknown.
+ * @param {{ apps: Array<{ id: string }>, storeUnreadable?: boolean } | null} inventory
+ * @param {Array<{ isUwp?: boolean }>} attemptedApps
+ * @returns {string[] | null}
+ */
+export function uninstallHostIds(inventory, attemptedApps) {
+  if (!inventory || !Array.isArray(inventory.apps)) return null;
+  const tried = Array.isArray(attemptedApps) ? attemptedApps : [];
+  if (inventory.storeUnreadable && tried.some((app) => Boolean(app && app.isUwp))) return null;
+  return inventory.apps.map((item) => item.id);
+}
+
+/**
  * @param {string[]} attemptedIds apps whose uninstaller ran
  * @param {string[] | null} hostIds ids the host still reports; null = unreadable
  * @returns {{ confirmedRemoved: string[], stillInstalled: string[] | null }}

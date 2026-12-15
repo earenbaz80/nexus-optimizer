@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { verifyUninstallOutcome } from '../shared/uninstallOutcome.js';
+import { uninstallHostIds, verifyUninstallOutcome } from '../shared/uninstallOutcome.js';
 
 describe('verifyUninstallOutcome', () => {
   it('confirma solo las apps que el host ya no lista', () => {
@@ -55,5 +55,26 @@ describe('verifyUninstallOutcome', () => {
       confirmedRemoved: [],
       stillInstalled: null
     });
+  });
+});
+
+describe('uninstallHostIds', () => {
+  it('devuelve los ids cuando la relectura anduvo', () => {
+    const inventory = { apps: [{ id: 'chrome' }, { id: 'store-uno' }], storeUnreadable: false };
+    expect(uninstallHostIds(inventory, [{ isUwp: false }])).toEqual(['chrome', 'store-uno']);
+  });
+
+  it('no confirma una app de la Store si la Store no se pudo leer', () => {
+    const inventory = { apps: [{ id: 'chrome' }], storeUnreadable: true };
+    expect(uninstallHostIds(inventory, [{ isUwp: true }])).toBeNull();
+  });
+
+  it('sí puede verificar una app del registro aunque la Store falle', () => {
+    const inventory = { apps: [{ id: 'chrome' }], storeUnreadable: true };
+    expect(uninstallHostIds(inventory, [{ isUwp: false }])).toEqual(['chrome']);
+  });
+
+  it('sin inventario no hay nada que verificar', () => {
+    expect(uninstallHostIds(null, [{ isUwp: false }])).toBeNull();
   });
 });
