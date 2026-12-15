@@ -1,115 +1,167 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Nexus Optimizer
 
-# Run and deploy your AI Studio app
+Aplicación de escritorio para Windows y Linux que muestra el estado real del equipo y ejecuta acciones de mantenimiento sobre él. Mide hardware y telemetría (CPU, RAM, discos, red), lee el inventario de programas del registro de Windows y de la Microsoft Store, y ofrece desinstalador, procesos, drivers, servicios, ajustes, herramientas de Windows, registro y espacio en disco.
 
-This contains everything you need to run your app locally.
+La app muestra solo lecturas reales del host: una lista no aparece hasta que su lectura responde, y lo que Windows rechaza o no se puede leer se muestra como "no disponible" o "no se pudo leer", nunca como un cero o un dato inventado.
 
-View your app in AI Studio: https://ai.studio/apps/61c6a2c5-84b6-4f33-93aa-d484546c0dfd
+## Arquitectura
 
-## Run Locally
+- **Interfaz**: React + Vite + TypeScript en `src/`.
+- **Servidor local**: Express en `server.ts`; se compila a `dist-server/server.mjs`. Expone la API `/api/*`, que en Windows/Linux ejecuta las lecturas y acciones reales sobre el sistema.
+- **Shell de escritorio**: Electron en `electron/main.js` y `electron/preload.cjs`. En la app empaquetada arranca el servidor local en `127.0.0.1` (con puerto fijo o uno libre), carga la interfaz desde ese mismo origen y expone al renderer un puente acotado de IPC mediante `preload`.
+- **Lógica compartida**: escaneo del sistema, hardware, Store, seguridad y utilidades en `src/shared/`, usada tanto por Electron como por el servidor.
+- **Modo web/servidor**: `npm run dev` levanta la UI con Vite y la API en el mismo servidor, sin electronAPI. El cliente usa las rutas HTTP separadas del servidor (incluida la lectura de la Store) para el mismo comportamiento.
 
-**Prerequisites:**  Node.js
+## Requisitos
 
+- **Node.js 22** y npm (es la versión que usa el CI).
+- **Windows 10/11 x64** para todas las funciones. Linux está soportado para las funciones comunes; las acciones exclusivas de Windows responden como no soportadas o no disponibles.
+- Permisos: la app corre como usuario estándar. Las acciones que necesitan administrador piden elevación a Windows cuando se ejecutan.
+- Para desarrollar con Electron: `npm install`. Si `node_modules/electron/dist` queda vacío (Electron 44 ya no trae postinstall), ejecutar una vez `node node_modules/electron/install.js`.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Cómo correrla
 
-## Releases
+```bash
+npm install
+```
 
-A tag publishes a release. The Release workflow, on `windows-latest`, builds the app, checks that the tag matches the `package.json` version, uploads the installers and stops if the checksums are missing.
+Si faltan los binarios de Electron:
 
-1. Raise the version and commit it:
-   ```bash
-   npm version 1.0.7 --no-git-tag-version
-   git commit -m "Sube la version a 1.0.7 para el release del tag" package.json package-lock.json
-   ```
-2. Push the commit and the tag:
-   ```bash
-   git push origin main
-   git tag v1.0.7
-   git push origin v1.0.7
-   ```
+```bash
+node node_modules/electron/install.js
+```
 
-The release gets three files: `Nexus.Optimizer.1.0.7.exe` (portable), `Nexus.Optimizer.Setup.1.0.7.exe` (installer) and `SHA256SUMS.txt`. The workflow writes the release notes: a table with each file, its size and its SHA-256, the commits since the previous tag, and the steps to check the downloads. Names use dots, not spaces, so the table, the checksum lines and the downloaded files say the same thing.
+### Modo web/servidor (desarrollo)
 
-The list copies each commit subject as written, with two rules:
+```bash
+npm run dev
+```
 
-- **The version commit does not appear.** A commit whose subject starts with `Sube la version a `, with or without the accent, only raises the version, so the notes leave it out. When it is the only commit since the previous tag, the list says `Solo el cambio de versión.`
-- **An English subject shows in Spanish only if the table has it.** `.github/release-notes-es.json` maps a subject to its Spanish text. A subject that is not in the table stays in English, so a missing line is visible instead of passing as a translation. Add one entry per English subject, for example `"Add MIT License to the project": "Agrega la licencia MIT al proyecto"`.
+Abre `http://127.0.0.1:3000`. El puerto se puede cambiar con la variable `PORT` (por ejemplo, `PORT=3177 npm run dev` en Bash o `$env:PORT=3177; npm run dev` en PowerShell).
 
-`npm run check:releases` reads the published releases and stops with exit code 1 when one differs: the title `Nexus Optimizer X.Y.Z`, the four sections, one filled row per file in the order the workflow writes them (the two `.exe`, then `SHA256SUMS.txt`, then any other file), and no line that the version filter would drop. It also compares the size and the hash of each row with the file the release holds, so a body with an old hash does not pass. A file that publishes no digest gets a note and does not fail the release. It needs `gh` logged in, or a token in `GH_TOKEN` or `GITHUB_TOKEN`. `src/tests/releaseBodyCheck.test.ts` feeds that check made-up releases, so the rules stay tested without the network: the title, the two `.exe` first and then `SHA256SUMS.txt`, a repeated row, a release with no `SHA256SUMS.txt`, a row with an old size or hash, a draft, a release without notes, and a tag with a suffix or with build metadata such as `v1.2.0+meta`.
+### App de escritorio en desarrollo
 
-To check a download, put `SHA256SUMS.txt` next to the `.exe` you got and run one of these:
+```bash
+npm run electron:dev
+```
+
+Levanta el servidor en el puerto 3000 y abre la ventana de Electron apuntando a `http://localhost:3000`. Conviene usar el puerto por defecto: la ventana de desarrollo carga esa URL fija.
+
+### Build y empaquetado
+
+```bash
+npm run build            # compila frontend (dist/) y servidor (dist-server/server.mjs)
+npm run electron:build   # build + electron-builder
+npm run electron:build:win
+npm run dist             # limpia, compila y empaqueta; reintenta una vez si falla 7za
+```
+
+Los artefactos de Windows (instalador NSIS y versión portable) quedan en `dist-electron-build/`.
+
+### Checks
+
+```bash
+npx tsc --noEmit          # tipos (también npm run lint)
+npm test                  # Vitest
+npm run check:i18n        # claves de idioma en los 7 idiomas
+npm run check:releases    # controla los releases publicados (necesita gh o GH_TOKEN)
+npm run check:focus       # mide el anillo de foco y corre las pruebas de recorte
+npm run audit:focus       # auditoría de foco en una ventana Electron
+npm run audit:contrast    # auditoría de contraste
+```
+
+`npm run audit:focus` y `npm run audit:contrast` necesitan el servidor de desarrollo en `http://127.0.0.1:3000`. `npm run check:focus` hace el build, levanta el servidor si hace falta, corre las tres pruebas de recorte y la auditoría normal.
+
+## Seguridad
+
+- **Solo local**: la API escucha únicamente en `127.0.0.1` y rechaza pedidos cuyo `Host` no sea loopback.
+- **Sesión obligatoria**: cada llamada a `/api/*` necesita la cookie de sesión `nexus_session` (`HttpOnly`, `SameSite=Strict`). El token es aleatorio y por proceso; en la app empaquetada Electron lo genera y se lo pasa al servidor local. La cookie se entrega solo en una navegación de nivel superior de la app.
+- **Protección de acciones**: los pedidos que modifican el sistema se aceptan solo si vienen del mismo origen de la app; también se validan `Origin` y `Sec-Fetch-Site`.
+- **Electron endurecido**: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity: true`. El renderer solo accede a las funciones expuestas por `preload.cjs`. Los enlaces externos se abren en el navegador y las ventanas nuevas se bloquean.
+- **CSP**: la app aplica `Content-Security-Policy` (en `index.html` y en las respuestas de Electron); en producción los scripts son solo del propio origen. Las DevTools quedan deshabilitadas en el build empaquetado.
+- **Privilegios**: la app no corre elevada por defecto. Las acciones que requieren administrador usan la elevación de Windows y, si el usuario cancela, la app informa que la acción no se aplicó.
+- **Scripts temporales**: los `.ps1` que crea la app en `%TEMP%` se limpian al arrancar si una corrida anterior se cortó.
+
+## Verificación de descargas
+
+Cada release de GitHub se construye desde su tag en `windows-latest`, no desde una máquina de desarrollo. El workflow comprueba que el tag coincida con la versión de `package.json`, empaqueta y publica tres archivos:
+
+- `Nexus.Optimizer.X.Y.Z.exe` (portable),
+- `Nexus.Optimizer.Setup.X.Y.Z.exe` (instalador),
+- `SHA256SUMS.txt`.
+
+Los builds de CI no están firmados con un certificado de código (`CSC_IDENTITY_AUTO_DISCOVERY=false`), así que Windows puede mostrar una advertencia de SmartScreen. Verificar el hash del archivo descargado contra `SHA256SUMS.txt` es la forma de comprobar que llegó completo y sin cambios.
+
+### Cómo verificar un archivo descargado
+
+Poné `SHA256SUMS.txt` en la misma carpeta que el `.exe` descargado y ejecutá:
 
 ```powershell
-get-filehash -Algorithm SHA256 '.\Nexus.Optimizer.Setup.1.0.7.exe'
+Get-FileHash -Algorithm SHA256 '.\Nexus.Optimizer.Setup.X.Y.Z.exe'
 ```
+
+o, en Bash/Linux:
 
 ```bash
 sha256sum -c SHA256SUMS.txt
 ```
 
-The value must equal the line with the same file name. `SHA256SUMS.txt` uses LF line endings, so `sha256sum -c` works on Linux and macOS without changing anything.
+El valor debe coincidir con la línea del archivo en `SHA256SUMS.txt` (el nombre debe ser idéntico). `SHA256SUMS.txt` usa saltos de línea LF para que `sha256sum -c` funcione en Linux y macOS sin convertirlo.
 
-### An old release with no table or no checksums
+### Cómo se escriben las notas del release
 
-Releases made before the workflow wrote the notes have only the changelog link, and some have no `SHA256SUMS.txt`. Fix them with the data GitHub already has, not with a copy made on your machine. These commands need the GitHub CLI installed and logged in once with `gh auth login`; without a token they stop with `authentication required`.
+El workflow arma las notas con una tabla de archivos, tamaño y SHA-256 de cada uno; incluye los commits desde el tag anterior. Dos reglas aplican a la lista de cambios:
 
-1. Read the size and hash of each file from the release:
+- **El commit de versión no aparece**: un commit cuyo asunto empieza con `Sube la version a ` (con o sin tilde) solo cambia la versión y se omite. Si es el único commit desde el tag anterior, la lista dice `Solo el cambio de versión.`.
+- **Un asunto en inglés aparece en español solo si está en la tabla**: `.github/release-notes-es.json` mapea asunto en inglés a texto en español. Si falta una entrada, el asunto queda en inglés para que el faltante se vea.
+
+`npm run check:releases` lee los releases publicados y falla con código 1 si uno no cumple el formato: título `Nexus Optimizer X.Y.Z`, las cuatro secciones, una fila completa por archivo en el orden que escribe el workflow (los `.exe`, luego `SHA256SUMS.txt`, luego otros), sin líneas que el filtro de versión descartaría, y con tamaño y hash que coincidan con los archivos del release. `src/tests/releaseBodyCheck.test.ts` prueba esas reglas con releases simulados, sin red. El script necesita `gh` logueado o `GH_TOKEN`/`GITHUB_TOKEN`.
+
+### Releases viejos sin tabla o sin checksums
+
+Los releases anteriores al workflow tienen solo el link al changelog y algunos no tienen `SHA256SUMS.txt`. Se corrigen con los datos que ya tiene GitHub, no con una copia local:
+
+1. Leer tamaño y hash de cada archivo del release:
    ```bash
    gh release view v1.0.4 --json body,assets \
      -q '.assets[] | "\(.name) \(.size) \(.digest)"'
    ```
-   It prints one line per asset, for example `Nexus.Optimizer.1.0.4.exe 131721425 sha256:37b04b00…`. The `digest` is the SHA-256 GitHub computed when it received the upload, so it describes the bytes a user downloads. Keep the part after `sha256:`: the checksum file carries the bare hash.
-2. Write the body with the same four sections as the current releases: `Archivos adjuntos`, `Cambios`, `Cómo verificar los checksums`, `Requisitos`. The table needs three filled cells on every row: name, size, hash. Set it with:
+   GitHub calcula el `digest` al recibir el archivo; conservar la parte posterior a `sha256:` como hash sin prefijo.
+2. Escribir las notas con las mismas cuatro secciones de los releases actuales (`Archivos adjuntos`, `Cambios`, `Cómo verificar los checksums`, `Requisitos`) y aplicarlas:
    ```bash
    gh release edit v1.0.4 --notes-file notes.md
    ```
-   The tag position is the release to edit. Without `--title` the current title stays.
-3. If the release has no `SHA256SUMS.txt`, write one line per published file (`<hash>  <name>`, two spaces, the bare hash, the name exactly as it appears in the release) with LF endings, and upload it:
+3. Si falta `SHA256SUMS.txt`, crear una línea por archivo publicado con el formato `<hash>  <nombre>` (dos espacios, hash sin prefijo, nombre exacto del asset), con saltos LF, y subirlo:
    ```bash
    gh release upload v1.0.4 SHA256SUMS.txt --clobber
    ```
-   `--clobber` deletes the old asset before it uploads the new one, so keep a copy of the file until the command ends with 0. Without the flag, an asset with the same name stops the upload.
-4. Check the result from the release itself: download the files to an empty folder, run `sha256sum -c SHA256SUMS.txt`, and read the body back with `gh release view v1.0.4 --json body`. The public download URL can serve an older copy for a while; the asset the API returns is the current one.
+   `--clobber` borra el asset anterior antes de subir el nuevo; conservar una copia hasta que el comando termine con 0.
+4. Verificar el resultado desde el release: descargar los archivos a una carpeta vacía, correr `sha256sum -c SHA256SUMS.txt` y leer el cuerpo con `gh release view v1.0.4 --json body`. La URL pública puede servir una copia vieja un tiempo; el asset que devuelve la API es el vigente.
 
-## Continuous integration
+## Integración continua
 
-`.github/workflows/ci.yml` runs on four triggers:
+`.github/workflows/ci.yml` corre en cuatro disparadores:
 
-- **A push and a pull request.** The full check: typecheck, i18n keys, tests and build.
-- **The Run workflow button in the Actions tab** (`workflow_dispatch`). The release check alone, for when a release body was edited by hand and you do not want to wait for the next push.
-- **Once a day at 06:00 UTC** (`schedule`). The release check alone, so an edited body shows up without a push.
-- **A tag**, which is also a push: the full check, plus the Release workflow.
+- **Push y pull request**: typecheck (`npx tsc --noEmit`), claves i18n (`npm run check:i18n`), tests (`npx vitest run`) y build (`npm run build`), en `windows-latest` con Node 22.
+- **Botón "Run workflow"** en la pestaña Actions (`workflow_dispatch`): solo `npm run check:releases`.
+- **Una vez por día a las 06:00 UTC** (`schedule`): solo `npm run check:releases`, para detectar notas editadas a mano.
+- **Un tag** (`v*`): además del CI completo, dispara `.github/workflows/release.yml`, que publica el release.
 
-The release check is `npm run check:releases`, described above. The button and the daily run skip the typecheck job, and the manual ones keep their own queue, so a push at 06:00 does not cancel the daily run.
+## Auditoría de foco y contraste
 
-## Focus ring check
+`npm run audit:focus` mide el anillo de foco en píxeles reales, en tema oscuro y claro. Abre una ventana oculta y lee una línea de píxeles en los cuatro bordes de cada control:
 
-`npm run audit:focus` measures the keyboard focus ring in real pixels, in the dark and the light theme. It opens an offscreen window and reads a line of pixels across all four edges of each control: top, left, right and bottom. The four controls are:
+- el botón CLI del encabezado;
+- el botón "Desinstalar" del desinstalador;
+- el campo del modal CLI;
+- un botón de la consola.
 
-- the CLI button in the header;
-- the "Desinstalar" button in the uninstaller;
-- the field of the CLI modal;
-- a button inside the console surface.
+Informa el anillo de cada borde, su ancho y su contraste contra ambos vecinos. Escribe `verification/focus-audit.json` y `verification/focus-audit-light.json`. Falla si un borde no tiene anillo, si el contraste es menor a 3:1 contra un vecino, o si el control enfocado no es el esperado. Por defecto usa una ventana de 1400x900; se puede cambiar con `--size=900x800` o `AUDIT_SIZE`. Con `--app` mide dentro de la ventana real de Electron (`electron/main.js`, build de `dist/`).
 
-For each control it reports the indicator band on each edge, its width and its contrast against both neighbours, plus the hairline when one is visible. It writes `verification/focus-audit.json` and `verification/focus-audit-light.json`.
+Las pruebas de recorte verifican que la auditoría detecta anillos cortados:
 
-A point fails when any of the four edges has no ring band, or when the ring has less than 3:1 against a neighbour. A missing band means the ring is not painted on that side, usually because the container clipped it with `overflow`. A point also fails when the control that holds the focus is not the one the point selected, or is not the expected type: a modal that moves the focus must not change the measured control when the layout changes.
+- `npm run audit:focus:clip`: recorta derecha e inferior; espera `clipped: ["right","bottom"]`.
+- `npm run audit:focus:clip:right`: recorta solo la derecha; espera `clipped: ["right"]`.
+- `npm run audit:focus:clip:header`: usa `clip-path` en el botón del encabezado; espera `clipped: ["right"]`.
 
-The window is 1400x900 by default. Add `--size=900x800` (or set `AUDIT_SIZE`) to measure a narrower layout. Add `--app` to measure inside the real Electron window instead: it runs `electron/main.js`, loads the built `dist/index.html` with the app preload and CSP, and reads pixels with `capturePage`. The app window appears on screen while it runs.
-
-The command needs the dev server on `http://127.0.0.1:3000` (`npm run dev` in another terminal). It exits with code 1 when any point fails, when the server returns an empty software inventory, or when the run cannot start. It exits with 0 only when every measured point passes.
-
-`npm run audit:focus:clip` is the test of that rule. It forces the light theme, moves the "Desinstalar" button 4 px inside a box with `overflow: hidden` that is 4 px larger than the button, so the ring fits on the top and left sides and is cut on the right and bottom. The test passes only when the point fails and `clipped` is exactly `["right","bottom"]`. It exits with code 0 when it sees that, and with 1 when it does not, so a test that sees nothing reads as a failure. Run it with the dev server up.
-
-`npm run audit:focus:clip:right` cuts only the right side: the box keeps room at the top, left and bottom, and `clipped` must be exactly `["right"]`. It uses the same exit rule: 0 when it sees that, 1 when it does not.
-
-`npm run audit:focus:clip:header` covers a ring that is drawn inside the box. A container cannot cut that ring, so the test adds `clip-path: inset(0 8px 0 0)` to the header button and expects `clipped` to be exactly `["right"]`.
-
-`npm run check:focus` does the whole check in one command: it runs the build, starts the dev server on `127.0.0.1:3000`, runs the three clip tests, then the normal audit, and stops the server it started, once. The CSS being measured is the CSS that ships. If a server already listens on `:3000`, it uses that one and leaves it running. It exits with the code of the audit.
+Cada prueba sale con 0 solo si ve exactamente lo esperado. `npm run check:focus` agrupa build, pruebas de recorte y auditoría normal.
