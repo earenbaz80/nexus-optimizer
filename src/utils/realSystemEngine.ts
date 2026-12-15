@@ -593,6 +593,26 @@ export async function readHostStoreApps(): Promise<any[] | null> {
   return [];
 }
 
+/**
+ * Merges the registry list with the Store packages. A package the registry
+ * also lists is one program (the registry entry wins because it carries the
+ * uninstall command). Two Store packages with the same visible name but
+ * different packages are both real, so Store rows are deduped by package.
+ */
+export function mergeHostApps(registered: any[], store: any[] | null): any[] {
+  const registryNames = new Set(registered.map((app: any) => String(app?.name || '').toLowerCase()));
+  const seenPackages = new Set<string>();
+  const extra = (store ?? []).filter((app: any) => {
+    const name = String(app?.name || '').toLowerCase();
+    if (!name || registryNames.has(name)) return false;
+    const pkg = String(app?.packageName || app?.id || name).toLowerCase();
+    if (seenPackages.has(pkg)) return false;
+    seenPackages.add(pkg);
+    return true;
+  });
+  return [...registered, ...extra];
+}
+
 export async function fetchRealHostRegisteredApps(): Promise<any[]> {
   return (await readHostRegisteredApps()) ?? [];
 }

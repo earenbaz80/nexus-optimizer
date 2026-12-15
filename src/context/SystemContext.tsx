@@ -44,6 +44,9 @@ import {
   executeRealHostMemoryPurge,
   partitionByResult,
   readHostSoftware,
+  readHostRegisteredApps,
+  readHostStoreApps,
+  mergeHostApps,
   fetchPrivileges,
   apiFetch,
   ActionResult,
@@ -772,25 +775,38 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   /**
    * Explicit retry for the user when the host inventory could not be read. Only
-   * re-reads the software list, so it is cheap compared to a full rescan.
+   * re-reads the software list, so it is cheap compared to a full rescan. It
+   * reads the registry and the Store separately, as the first load does: a
+   * refused or failed Store read updates the same warning instead of looking
+   * like a shorter list.
    */
   const refreshInstalledApps = async (): Promise<boolean> => {
     if (soundBeepEnabled) soundEffects.scanTick();
     showToast(t('toastInventoryReloading'));
-
-    const inventory = await readHostInventory();
-    // An empty answer means the read failed, not that the PC has no software:
-    // keep the current list instead of blanking it.
-    if (!inventory || inventory.apps.length === 0) {
-      showToast(t('toastInventoryEmpty'));
-      return false;
+    setInventoryReady((prev) => ({ ...prev, storeApps: false }));
+    try {
+      const [registered, store] = await Promise.all([
+        readHostRegisteredApps(),
+        readHostStoreApps()
+      ]);
+      // null means Windows refused or failed the Store read; [] means none.
+      setStoreAppsUnreadable(store === null);
+      const merged = mergeHostApps(registered ?? [], store);
+      // An empty answer means the read failed, not that the PC has no software:
+      // keep the current list instead of blanking it.
+      if (!registered || merged.length === 0) {
+        showToast(t('toastInventoryEmpty'));
+        return false;
+      }
+      const nextApps = merged.map(toInstalledApp);
+      setSoftware(toSoftwareItems(merged, t('softwareSystemCategory')));
+      setInstalledApps(nextApps);
+      if (soundBeepEnabled) soundEffects.actionSuccess();
+      showToast(t('toastInventoryUpdated').replace('{count}', String(nextApps.length)));
+      return true;
+    } finally {
+      setInventoryReady((prev) => ({ ...prev, storeApps: true }));
     }
-
-    setSoftware(inventory.software);
-    setInstalledApps(inventory.apps);
-    if (soundBeepEnabled) soundEffects.actionSuccess();
-    showToast(t('toastInventoryUpdated').replace('{count}', String(inventory.apps.length)));
-    return true;
   };
 
   // Audio is measured only when the user asks for it: the probe opens the

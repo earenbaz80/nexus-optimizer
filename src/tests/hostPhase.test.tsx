@@ -41,6 +41,19 @@ vi.mock('../utils/realSystemEngine', () => ({
   fetchRealHostDrivers: m.fetchRealHostDrivers,
   fetchRealHostRegisteredApps: m.fetchRealHostRegisteredApps,
   fetchRealHostStoreApps: m.fetchRealHostStoreApps,
+  mergeHostApps: (registered: any[], store: any[] | null) => {
+    const names = new Set(registered.map((app: any) => String(app?.name || '').toLowerCase()));
+    const seen = new Set<string>();
+    const extra = (store ?? []).filter((app: any) => {
+      const name = String(app?.name || '').toLowerCase();
+      if (!name || names.has(name)) return false;
+      const pkg = String(app?.packageName || app?.id || name).toLowerCase();
+      if (seen.has(pkg)) return false;
+      seen.add(pkg);
+      return true;
+    });
+    return [...registered, ...extra];
+  },
   fetchRealHostServices: m.fetchRealHostServices,
   fetchRealHostConfiguration: m.fetchRealHostConfiguration,
   measureRealPing: m.measureRealPing

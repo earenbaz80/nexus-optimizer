@@ -10,6 +10,7 @@ import {
   fetchRealHostServices,
   fetchRealHostRegisteredApps,
   fetchRealHostStoreApps,
+  mergeHostApps,
   measureRealPing,
   type RealHostInfo,
   type RealHostProcess
@@ -216,20 +217,7 @@ export function useHostInspection(apply: (inspection: HostInspection) => void): 
             publish();
             return;
           }
-          // A package the registry also lists is one program. Store rows with
-          // the same visible name but different packages are both real, so they
-          // are deduped by package instead of by name.
-          const registryNames = new Set(lists.software.map((app: any) => String(app?.name || '').toLowerCase()));
-          const seenPackages = new Set<string>();
-          const extra = store.filter((app: any) => {
-            const name = String(app?.name || '').toLowerCase();
-            if (!name || registryNames.has(name)) return false;
-            const pkg = String(app?.packageName || app?.id || name).toLowerCase();
-            if (seenPackages.has(pkg)) return false;
-            seenPackages.add(pkg);
-            return true;
-          });
-          if (extra.length) lists.software = [...lists.software, ...extra];
+          lists.software = mergeHostApps(lists.software, store);
           ready.storeApps = true;
           publish();
         },
