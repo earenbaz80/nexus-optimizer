@@ -50,34 +50,8 @@ jobs:
       - name: Build and package
         # The project script: npm run build && electron-builder --win. The extra
         # --publish never lands on electron-builder only, so the upload below
-        # stays the single place that touches the release.
-        env:
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        # stays the single place that touches the release. Builds are unsigned.
         run: npm run electron:build:win -- --publish never
-
-      - name: Verify Authenticode signatures
-        # Signing is mandatory: a release with an unsigned, expired or
-        # unstamped executable stops here before anything is uploaded.
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $exes = @(
-            Get-ChildItem dist-electron-build -Filter '*.exe' |
-              Where-Object { $_.Name -notlike '*__uninstaller*' }
-          )
-          if ($exes.Count -eq 0) { throw 'No hay ejecutables para verificar' }
-          foreach ($exe in $exes) {
-            $sig = Get-AuthenticodeSignature -LiteralPath $exe.FullName
-            if ($sig.Status -ne 'Valid') {
-              throw "Firma invalida en $($exe.Name): $($sig.Status)"
-            }
-            if (-not $sig.TimeStamperCertificate) {
-              throw "Sin sello de tiempo en $($exe.Name)"
-            }
-            Write-Host "$($exe.Name): $($sig.SignerCertificate.Subject)"
-          }
 
       - name: Prepare upload names and SHA256SUMS.txt
         # electron-builder names the files with spaces ("Nexus Optimizer

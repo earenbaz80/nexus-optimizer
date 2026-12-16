@@ -92,9 +92,7 @@ Cada release de GitHub se construye desde su tag en `windows-latest`, no desde u
 - `Nexus.Optimizer.Setup.X.Y.Z.exe` (instalador),
 - `SHA256SUMS.txt`.
 
-Los ejecutables de CI se firman con Azure Artifact Signing durante el build (electron-builder usa las credenciales `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` y `AZURE_CLIENT_SECRET` cargadas como secretos de GitHub). Antes de preparar la subida, el workflow ejecuta `Get-AuthenticodeSignature` sobre el instalador y el portable: si alguno no tiene firma `Valid` o le falta el sello de tiempo, el trabajo falla y la release no se publica.
-
-La firma muestra quién publicó el archivo y que no cambió después de firmarse. Windows igual puede mostrar un aviso de SmartScreen hasta que la app gane reputación. Verificar el hash contra `SHA256SUMS.txt` sigue siendo la forma de comprobar que la descarga llegó completa.
+Los ejecutables de CI se publican sin firma Authenticode: el build no usa certificado ni servicio de firma. Windows puede mostrar un aviso de SmartScreen al ejecutarlos. Verificar el hash contra `SHA256SUMS.txt` es la forma de comprobar que la descarga llegó completa.
 
 ### Cómo verificar un archivo descargado
 
@@ -111,15 +109,6 @@ sha256sum -c SHA256SUMS.txt
 ```
 
 El valor debe coincidir con la línea del archivo en `SHA256SUMS.txt` (el nombre debe ser idéntico). `SHA256SUMS.txt` usa saltos de línea LF para que `sha256sum -c` funcione en Linux y macOS sin convertirlo.
-
-Para comprobar la firma en Windows:
-
-```powershell
-Get-AuthenticodeSignature '.\Nexus.Optimizer.Setup.X.Y.Z.exe' |
-  Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
-```
-
-`Status` debe ser `Valid` y `TimeStamperCertificate` no debe estar vacío.
 
 ### Cómo se escriben las notas del release
 
