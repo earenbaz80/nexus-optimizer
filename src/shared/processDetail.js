@@ -5,11 +5,28 @@
  * not a percentage: a single snapshot cannot measure a rate. The panel labels
  * the column as accumulated seconds for that reason.
  */
+import fs from 'fs';
+import path from 'path';
 import { runPowerShellScript } from './systemClean.js';
 import { failureReply } from './errorDetail.js';
 import { psQuote } from './privileges.js';
 
 const isWindows = process.platform === 'win32';
+
+/** Shells, script hosts and system tools that must never be launched from here. */
+const BLOCKED_EXECUTABLES = new Set([
+  'cmd.exe', 'powershell.exe', 'pwsh.exe', 'wscript.exe', 'cscript.exe', 'mshta.exe',
+  'bash.exe', 'sh.exe', 'wsl.exe', 'wt.exe', 'conhost.exe', 'reg.exe', 'regedit.exe',
+  'sc.exe', 'netsh.exe', 'wmic.exe', 'schtasks.exe', 'rundll32.exe', 'regsvr32.exe',
+  'msiexec.exe', 'certutil.exe', 'bitsadmin.exe', 'forfiles.exe', 'hh.exe'
+]);
+
+/** Built-in Windows accessories that are safe to open from System32. */
+const SAFE_SYSTEM32 = new Set([
+  'notepad.exe', 'calc.exe', 'mspaint.exe', 'taskmgr.exe', 'control.exe',
+  'charmap.exe', 'write.exe', 'msinfo32.exe', 'dxdiag.exe', 'cleanmgr.exe',
+  'snippingtool.exe'
+]);
 
 /**
  * Guards the text a person types to open a program.
@@ -28,6 +45,59 @@ export function isSafeTaskCommand(command) {
   // Control characters cover line breaks and the NUL byte.
   if (/[\u0000-\u001f]/.test(text)) return false;
   return !/[&|;<>$`%{}!]/.test(text);
+}
+
+/**
+ * True only for a real .exe/.com under Program Files, Local Programs or a
+ * short allowlist of Windows accessories in System32. Rejects shells, script
+ * hosts and paths that leave those roots through .. or a link.
+ * @param {unknown} command
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {boolean}
+ */
+export function isAllowedTaskPath(command, env = process.env) {
+  if (typeof command !== 'string') return false;
+  const raw = command.trim();
+  if (!raw || raw.length > 260 || !path.isAbsolute(raw)) return false;
+  if (raw.split(/[\\/]/).includes('..')) return false;
+  const ext = path.extname(raw).toLowerCase();
+  if (ext !== '.exe' && ext !== '.com') return false;
+  if (BLOCKED_EXECUTABLES.has(path.basename(raw).toLowerCase())) return false;
+
+  let real;
+  try {
+    real = fs.realpathSync(raw);
+  } catch {
+    return false;
+  }
+  let stat;
+  try {
+    stat = fs.statSync(real);
+  } catch {
+    return false;
+  }
+  if (!stat.isFile()) return false;
+  const realName = path.basename(real).toLowerCase();
+  if (BLOCKED_EXECUTABLES.has(realName)) return false;
+
+  const roots = [];
+  for (const key of ['ProgramFiles', 'ProgramFiles(x86)']) {
+    if (env[key]) roots.push({ root: path.resolve(env[key]), systemOnly: false });
+  }
+  if (env.LOCALAPPDATA) {
+    roots.push({ root: path.resolve(env.LOCALAPPDATA, 'Programs'), systemOnly: false });
+  }
+  const winDir = env.SystemRoot || env.windir;
+  if (winDir) roots.push({ root: path.resolve(winDir, 'System32'), systemOnly: true });
+
+  const normalize = (value) => (process.platform === 'win32' ? value.toLowerCase() : value);
+  for (const { root, systemOnly } of roots) {
+    const relative = path.relative(normalize(root), normalize(real));
+    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) continue;
+    if (systemOnly && !SAFE_SYSTEM32.has(realName)) continue;
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -125,6 +195,9 @@ export async function startTask(command) {
   }
   if (!isWindows) {
     return { success: false, errorKey: 'hostWindowsOnly' };
+  }
+  if (!isAllowedTaskPath(command)) {
+    return { success: false, errorKey: 'advTaskPathNotAllowed' };
   }
 
   const script = [

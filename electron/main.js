@@ -470,11 +470,22 @@ app.whenReady().then(async () => {
   // the strict policy would stop React from starting in this window.
   const scriptSrc = isDev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'";
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    let connectSrc = "'self'";
+    if (isDev) {
+      try {
+        const dev = new URL(process.env.VITE_DEV_SERVER_URL || 'http://localhost:3000');
+        connectSrc = `'self' ${dev.origin} ws://${dev.host}`;
+      } catch {
+        connectSrc = "'self' http://localhost:3000 ws://localhost:3000";
+      }
+    } else if (apiBase) {
+      connectSrc = `'self' ${new URL(apiBase).origin}`;
+    }
     callback({
       responseHeaders: {
         ...details.responseHeaders,
         'Content-Security-Policy': [
-          `default-src 'self'; ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' http://127.0.0.1:* http://localhost:*`
+          `default-src 'self'; ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com data:; connect-src ${connectSrc}; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
         ]
       }
     });

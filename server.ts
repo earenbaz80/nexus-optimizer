@@ -290,6 +290,61 @@ const SESSION_COOKIE = 'nexus_session';
 // that mode no session cookie is issued and /api/* requires the header.
 let headerTokenRequired = false;
 
+/** Routes that change or delete system state get an extra per-route limit. */
+const DESTRUCTIVE_PATHS = new Set([
+  '/api/system/uninstall',
+  '/api/system/appx/remove',
+  '/api/system/clean',
+  '/api/system/space/shred',
+  '/api/system/registry/fix',
+  '/api/system/startup/toggle',
+  '/api/system/tweaks/apply',
+  '/api/system/presets/apply',
+  '/api/system/win-services/set',
+  '/api/system/scheduled-tasks/disable',
+  '/api/system/features/toggle',
+  '/api/system/apps/install',
+  '/api/system/apps/leftovers/delete',
+  '/api/system/apps/leftovers/backup/delete',
+  '/api/system/apps/leftovers/restore',
+  '/api/system/drivers/backup/export',
+  '/api/system/drivers/backup/delete',
+  '/api/system/drivers/backup/restore',
+  '/api/system/software/updates/install',
+  '/api/system/process/kill',
+  '/api/system/processes/start',
+  '/api/system/power/shutdown',
+  '/api/system/power/shutdown/cancel',
+  '/api/system/dns/set',
+  '/api/system/network/tcp-tune',
+  '/api/system/power-plan',
+  '/api/system/ram/purge',
+  '/api/system/exec',
+  '/api/system/drivers/scan'
+]);
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_ACTIONS = 60;
+const RATE_MAX_PER_DESTRUCTIVE = 10;
+const rateBuckets = new Map<string, number[]>();
+
+/** Sliding-window limiter per key; returns false when the limit is reached. */
+function allowRate(key: string, max: number): boolean {
+  const now = Date.now();
+  const recent = (rateBuckets.get(key) ?? []).filter((at) => now - at < RATE_WINDOW_MS);
+  if (recent.length >= max) {
+    rateBuckets.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  rateBuckets.set(key, recent);
+  if (rateBuckets.size > 2000) {
+    for (const [bucketKey, hits] of rateBuckets) {
+      if (hits.every((at) => now - at >= RATE_WINDOW_MS)) rateBuckets.delete(bucketKey);
+    }
+  }
+  return true;
+}
+
 /** Compares a client token with the session token in constant time. */
 function tokenMatches(value: unknown): boolean {
   if (typeof value !== 'string' || !value) return false;
@@ -461,6 +516,24 @@ export async function createApp() {
           errorKey: 'hostUnauthorized',
           error: 'Not authorized. Reload the app on this computer to get a valid session.',
           code: 'NEXUS_AUTH_REQUIRED'
+        });
+      }
+    }
+
+    // Basic rate limit for state-changing calls; destructive routes have a
+    // tighter bucket so a loop cannot wipe or shut down the machine.
+    if (!isReadOnly) {
+      const client = req.socket.remoteAddress || 'local';
+      const allowedByAll = allowRate(`all:${client}`, RATE_MAX_ACTIONS);
+      const allowedByRoute =
+        !DESTRUCTIVE_PATHS.has(req.path) ||
+        allowRate(`destructive:${client}:${req.path}`, RATE_MAX_PER_DESTRUCTIVE);
+      if (!allowedByAll || !allowedByRoute) {
+        res.setHeader('Retry-After', String(Math.ceil(RATE_WINDOW_MS / 1000)));
+        return res.status(429).json({
+          errorKey: 'hostRateLimited',
+          error: 'Too many actions in a row. Wait a minute and try again.',
+          code: 'NEXUS_RATE_LIMITED'
         });
       }
     }
@@ -1333,12 +1406,20 @@ export async function createApp() {
     try {
       // A missing package used to print "Removed" from an empty pipeline. The
       // script now names the outcome, and the route trusts only that.
+      // PowerShell exits 0 on non-terminating errors even with -ErrorAction Stop
+      // on some DISM/AppX cmdlets, so failures are caught and exit 1. That lets
+      // execAdmin detect the permission error and open the UAC prompt.
       const psScript = [
-        `$name = ${psQuote(packageFullName)}`,
-        '$pkg = Get-AppxPackage -Package $name -AllUsers',
-        "if (-not $pkg) { Write-Output 'NOTINSTALLED'; exit }",
-        '$pkg | Remove-AppxPackage -AllUsers -ErrorAction Stop',
-        "if (Get-AppxPackage -Package $name -AllUsers) { Write-Output 'STILL' } else { Write-Output 'REMOVED' }"
+        "$ErrorActionPreference = 'Stop'",
+        'try {',
+        `  $pkg = Get-AppxPackage -AllUsers -Name ${psQuote(packageFullName)}`,
+        "  if (-not $pkg) { Write-Output 'NOTINSTALLED'; exit 0 }",
+        '  $pkg | Remove-AppxPackage -AllUsers -ErrorAction Stop',
+        `  if (Get-AppxPackage -AllUsers -Name ${psQuote(packageFullName)}) { Write-Output 'STILL' } else { Write-Output 'REMOVED' }`,
+        '} catch {',
+        '  [Console]::Error.WriteLine($_.Exception.Message)',
+        '  exit 1',
+        '}'
       ].join('\r\n');
       const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
       const { stdout } = await execAdmin(
@@ -1418,10 +1499,19 @@ export async function createApp() {
     try {
       const cmd = enable ? 'Enable-WindowsOptionalFeature' : 'Disable-WindowsOptionalFeature';
       // The old reply echoed the requested state. Read it back instead.
+      // The DISM cmdlet prints "requires elevation" but PowerShell still exits
+      // 0, so the route never saw the permission error and never opened UAC.
+      // Catch it and exit 1 so execAdmin retries elevated.
       const psScript = [
-        `${cmd} -FeatureName ${psQuote(featureName)} -Online -NoRestart -ErrorAction Stop | Out-Null`,
-        `$state = (Get-WindowsOptionalFeature -Online -FeatureName ${psQuote(featureName)} -ErrorAction Stop).State`,
-        'Write-Output ([string]$state)'
+        "$ErrorActionPreference = 'Stop'",
+        'try {',
+        `  ${cmd} -FeatureName ${psQuote(featureName)} -Online -NoRestart -ErrorAction Stop | Out-Null`,
+        `  $state = (Get-WindowsOptionalFeature -Online -FeatureName ${psQuote(featureName)} -ErrorAction Stop).State`,
+        '  Write-Output ([string]$state)',
+        '} catch {',
+        '  [Console]::Error.WriteLine($_.Exception.Message)',
+        '  exit 1',
+        '}'
       ].join('\r\n');
       const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
       const { stdout } = await execAdmin(

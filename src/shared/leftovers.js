@@ -169,6 +169,45 @@ export function isInsideLeftoverRoots(targetPath) {
  * @param {{ files?: number, depth?: number }} [limits]
  * @returns {number}
  */
+/**
+ * True when the path or anything below it is a symlink/junction or cannot be
+ * read safely. The delete step refuses those trees instead of copying or
+ * removing through a reparse point.
+ * @param {string} targetPath
+ * @returns {boolean}
+ */
+export function containsReparsePoint(targetPath) {
+  let visited = 0;
+  /** @type {Array<{ dir: string, depth: number }>} */
+  const stack = [{ dir: targetPath, depth: 0 }];
+  while (stack.length > 0) {
+    const item = stack.pop();
+    if (!item) break;
+    let stat;
+    try {
+      stat = fs.lstatSync(item.dir);
+    } catch {
+      return true;
+    }
+    if (stat.isSymbolicLink()) return true;
+    if (!stat.isDirectory()) continue;
+    if (item.depth > 40) return true;
+    let entries;
+    try {
+      entries = fs.readdirSync(item.dir, { withFileTypes: true });
+    } catch {
+      return true;
+    }
+    for (const entry of entries) {
+      visited += 1;
+      if (visited > 20000) return true;
+      if (entry.isSymbolicLink()) return true;
+      if (entry.isDirectory()) stack.push({ dir: path.join(item.dir, entry.name), depth: item.depth + 1 });
+    }
+  }
+  return false;
+}
+
 function folderSize(folder, limits = {}) {
   const maxFiles = limits.files ?? 4000;
   let remaining = maxFiles;
@@ -227,6 +266,7 @@ export async function scanLeftovers({ name = '', publisher = '' } = {}) {
     }
     for (const entry of entries) {
       const full = path.join(root, entry.name);
+      if (entry.isSymbolicLink()) continue;
       if (isOwnAppFolder(full)) continue;
       if (fold(entry.name).startsWith('.')) continue;
       if (PROTECTED_FOLDERS.has(fold(entry.name))) continue;
@@ -509,6 +549,10 @@ export async function deleteLeftovers(paths) {
     try {
       if (!fs.existsSync(resolved)) {
         failed.push({ path: target, errorKey: 'advLeftoversGone' });
+        continue;
+      }
+      if (containsReparsePoint(resolved)) {
+        failed.push({ path: target, errorKey: 'advLeftoversLink' });
         continue;
       }
       if (copied === 0) fs.mkdirSync(backupDir, { recursive: true });
