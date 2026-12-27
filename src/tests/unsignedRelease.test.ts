@@ -23,6 +23,7 @@ describe('release sin firma', () => {
     expect(pkg.build?.win).not.toHaveProperty('azureSignOptions');
     expect(JSON.stringify(pkg)).not.toMatch(/azure/i);
     expect(pkg.scripts?.['smoke:packaged']).toBe('node scripts/smoke-packaged.mjs');
+    expect(pkg.scripts?.['test:coverage']).toBe('vitest run --coverage');
   });
 
   it('el workflow no firma ni verifica Authenticode y corre el smoke test', () => {
@@ -42,5 +43,22 @@ describe('release sin firma', () => {
     expect(readme).not.toContain('Get-AuthenticodeSignature');
     expect(readme).toContain('sin firma Authenticode');
     expect(readme).toContain('smoke:packaged');
+    expect(readme).toContain('test:coverage');
+    expect(readme).toContain('Actualizador integrado');
+    expect(readme).toContain('SHA256SUMS.txt');
+    expect(readme).toContain('PORTABLE_EXECUTABLE_FILE');
+    expect(readme).toContain('Linux');
+  });
+
+  it('el CI corre cobertura y el smoke empaquetado sin firma', () => {
+    const ci = read('.github/workflows/ci.yml');
+
+    expect(ci).not.toMatch(/azure/i);
+    expect(ci).toContain('run: npm run test:coverage');
+    expect(ci).toContain('path: coverage/');
+    expect(ci).toContain('name: Packaged smoke test');
+    expect(ci).toContain("CSC_IDENTITY_AUTO_DISCOVERY: 'false'");
+    expect(ci).toContain('npx electron-builder --win --dir --publish never');
+    expect(ci).toContain('run: npm run smoke:packaged');
   });
 });

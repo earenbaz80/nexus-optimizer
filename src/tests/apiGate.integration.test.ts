@@ -113,6 +113,8 @@ const FOREIGN_ORIGIN = 'http://127.0.0.1:1';
  */
 const MUTATION_PAYLOADS: Record<string, unknown> = {
   '/api/system/apps/install': { wingetId: 'Google.Chrome' },
+  '/api/system/app-update/download': { version: '0.0.0' },
+  '/api/system/app-update/install': { version: '0.0.0' },
   '/api/system/appx/remove': { packageFullName: 'Microsoft.NexusTest_1.0.0.0_x64__test' },
   '/api/system/clean': { targets: [] },
   '/api/system/dns/set': { primary: '1.1.1.1' },

@@ -66,6 +66,7 @@ import {
   shouldIssueSessionCookie
 } from './src/shared/requestOrigin.js';
 import { registerAdvancedRoutes } from './server/advancedTools.js';
+import { registerUpdaterRoutes } from './server/updater.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -419,7 +420,7 @@ async function failureDetailText(err: unknown): Promise<string> {
   return typeof detail === 'string' && detail ? detail : 'the system did not report a reason';
 }
 
-export async function createApp() {
+export async function createApp(options: { onUpdaterQuit?: () => void } = {}) {
   loadTweakStateOnce();
   const app = express();
   const isProd = process.env.NODE_ENV === 'production';
@@ -776,6 +777,9 @@ export async function createApp() {
   // 10b. Advanced tools: disk searches, shredder, boot time, leftovers, driver
   // backups, winget updates, process detail and the power timer.
   registerAdvancedRoutes(app);
+
+  // 10c. Built-in updater for the unsigned Windows build.
+  registerUpdaterRoutes(app, { onBeforeQuit: options.onUpdaterQuit });
 
   // 11. Kill Real Host Process (validated: real PID, real owner, no critical process)
   // The list and the name read are shared with the packaged app
@@ -1893,7 +1897,7 @@ export interface ApiServerHandle {
 
 export async function startApiServer(
   port = 0,
-  options: { sessionToken?: string } = {}
+  options: { sessionToken?: string; onUpdaterQuit?: () => void } = {}
 ): Promise<ApiServerHandle> {
   if (options.sessionToken !== undefined) {
     if (typeof options.sessionToken !== 'string' || options.sessionToken.length < 32) {
@@ -1902,7 +1906,7 @@ export async function startApiServer(
     SESSION_TOKEN = options.sessionToken;
     headerTokenRequired = true;
   }
-  const app = await createApp();
+  const app = await createApp({ onUpdaterQuit: options.onUpdaterQuit });
 
   return new Promise<ApiServerHandle>((resolve, reject) => {
     const server: http.Server = app.listen(port, '127.0.0.1', () => {

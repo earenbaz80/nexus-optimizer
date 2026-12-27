@@ -188,16 +188,22 @@ async function startLocalApi() {
 
   process.env.NODE_ENV = 'production';
   process.env.NEXUS_DIST_DIR = path.join(app.getAppPath(), 'dist');
+  // Build facts for the built-in updater: only an installed Windows build can
+  // replace itself. The portable target sets PORTABLE_EXECUTABLE_FILE, which
+  // the updater reads to answer "update by hand" instead.
+  process.env.NEXUS_APP_VERSION = app.getVersion();
+  process.env.NEXUS_APP_PACKAGED = '1';
   // The token goes to the server in code, never in process.env, so child
   // processes cannot read it.
   const sessionToken = crypto.randomBytes(32).toString('hex');
 
   const mod = await import(pathToFileURL(entry).href);
+  const updaterOptions = { sessionToken, onUpdaterQuit: () => app.quit() };
   let handle;
   try {
-    handle = await mod.startApiServer(STABLE_API_PORT, { sessionToken });
+    handle = await mod.startApiServer(STABLE_API_PORT, updaterOptions);
   } catch {
-    handle = await mod.startApiServer(0, { sessionToken });
+    handle = await mod.startApiServer(0, updaterOptions);
   }
   apiSessionToken = sessionToken;
   apiServer = handle;

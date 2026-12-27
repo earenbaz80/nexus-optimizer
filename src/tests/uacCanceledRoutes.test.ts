@@ -94,6 +94,20 @@ vi.mock('child_process', () => {
       control.deniedMutations.push(`netsh ${callArgs.join(' ')}`);
       return permissionDenied('Access is denied.');
     }
+    if (lower.includes('powercfg')) {
+      if (callArgs.some((arg) => arg.toLowerCase() === '/setactive')) {
+        control.deniedMutations.push(`powercfg ${callArgs.join(' ')}`);
+        return permissionDenied('Access is denied.');
+      }
+      return reply(
+        null,
+        [
+          'Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced) *',
+          'Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (High performance)',
+          'Power Scheme GUID: a1841308-3541-4fab-bc81-f71556f20b4a  (Power saver)'
+        ].join('\n')
+      );
+    }
     if (lower.includes('powershell')) {
       if (callArgs.includes('-EncodedCommand')) {
         // Las rutas de características y AppX fallan con "requires elevation"
@@ -335,5 +349,20 @@ describe('rutas elevadas con UAC cancelado', () => {
     });
     expect(control.launches).toBe(1);
     expect(control.deniedMutations.some((line) => line.includes('pnputil'))).toBe(true);
+  });
+
+  it('power-plan devuelve la clave de cancelación sin cambiar el plan activo', async () => {
+    const { status, body } = await post('/api/system/power-plan', { profile: 'gaming' });
+
+    expect(status).toBe(500);
+    expect(body.success).toBe(false);
+    expect(body.messageKey).toBe('hostPowerChangeError');
+    expect((body.messageParams as { message?: unknown })?.message).toEqual({
+      key: 'hostElevationCanceled'
+    });
+    expect(control.launches).toBe(1);
+    expect(control.deniedMutations.some((line) => line.includes('powercfg') && line.includes('/setactive'))).toBe(
+      true
+    );
   });
 });

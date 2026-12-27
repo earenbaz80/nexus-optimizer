@@ -6,8 +6,8 @@
  * temporary profile, confirms that the renderer is the packaged Electron app
  * (through the preload bridge, never by process name: the exe is called
  * "Nexus Optimizer.exe"), waits for the local API to answer and confirms the
- * app shell and the command catalog load. It closes the app it started and
- * deletes its temporary profile.
+ * app shell, the command catalog and the updater route load with the real
+ * version. It closes the app it started and deletes its temporary profile.
  *
  * Usage: node scripts/smoke-packaged.mjs [--exe <path>] [--port 9455] [--timeout 90]
  */
@@ -29,6 +29,9 @@ const exe = path.resolve(
 );
 const port = Number(argValue('port', '9455'));
 const timeoutMs = Number(argValue('timeout', '90')) * 1000;
+const packageVersion = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')
+).version;
 
 if (process.platform !== 'win32') {
   console.log('[smoke] solo aplica al paquete de Windows; se omite.');
@@ -126,9 +129,7 @@ try {
 
   const deadline = Date.now() + timeoutMs;
   const target = await findPageTarget(deadline);
-  const probe = await evaluate(
-    target.webSocketDebuggerUrl,
-    `(async () => {
+  const probeExpression = `(async () => {
       for (let i = 0; i < 100 && !window.electronAPI; i += 1) {
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
@@ -142,6 +143,10 @@ try {
         headers: { 'X-Nexus-Token': token }
       });
       const commandsBody = await commands.json().catch(() => ({}));
+      const update = await fetch(base + '/api/system/app-update', {
+        headers: { 'X-Nexus-Token': token }
+      });
+      const updateBody = await update.json().catch(() => ({}));
       const html = await fetch(base + '/', { headers: { Accept: 'text/html' } });
       const htmlText = await html.text();
       let uiReady = false;
@@ -166,11 +171,27 @@ try {
         uiPreview,
         commandsStatus: commands.status,
         commandCount: Array.isArray(commandsBody.commands) ? commandsBody.commands.length : 0,
+        updateStatus: update.status,
+        updateCurrentVersion: updateBody.currentVersion ?? null,
+        updateSupported: updateBody.supported === true,
+        updateErrorKey: updateBody.errorKey ?? null,
         htmlStatus: html.status,
         hasRoot: htmlText.includes('id="root"')
       });
-    })()`
-  );
+    })()`;
+  // The CDP context can be replaced while the first navigation finishes; a
+  // fresh attach a moment later reads the settled page.
+  let probe;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      probe = await evaluate(target.webSocketDebuggerUrl, probeExpression);
+      break;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (attempt === 4 || !/Execution context was destroyed/i.test(message)) throw err;
+      await sleep(500);
+    }
+  }
 
   const result = JSON.parse(probe);
   console.log(`[smoke] electron: isElectron=${result.isElectron} isPackaged=${result.isPackaged} ua=${result.uaHasElectron}`);
@@ -179,6 +200,9 @@ try {
   }
   console.log(`[smoke] API: ${result.base}`);
   console.log(`[smoke] comandos: ${result.commandsStatus} (${result.commandCount})`);
+  console.log(
+    `[smoke] actualizador: ${result.updateStatus} version=${result.updateCurrentVersion} supported=${result.updateSupported}${result.updateErrorKey ? ` (${result.updateErrorKey})` : ''}`
+  );
   console.log(`[smoke] interfaz: ${result.htmlStatus} root=${result.hasRoot} lista=${result.uiReady}`);
   console.log(`[smoke] texto: ${JSON.stringify(result.uiPreview)}`);
 
@@ -187,6 +211,9 @@ try {
   }
   if (result.htmlStatus !== 200 || !result.hasRoot) {
     throw new Error('la app empaquetada no sirvió la interfaz');
+  }
+  if (result.updateStatus !== 200 || result.updateCurrentVersion !== packageVersion || !result.updateSupported) {
+    throw new Error('la app empaquetada no expone el actualizador con su versión real');
   }
   if (!result.uiReady) {
     throw new Error(`la interfaz empaquetada no terminó de montar el panel (texto: ${result.uiPreview})`);

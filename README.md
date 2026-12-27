@@ -96,7 +96,28 @@ Cada release de GitHub se construye desde su tag en `windows-latest`, no desde u
 
 Los ejecutables de CI se publican sin firma Authenticode: el build no usa certificado ni servicio de firma. Windows puede mostrar un aviso de SmartScreen al ejecutarlos. Verificar el hash contra `SHA256SUMS.txt` es la forma de comprobar que la descarga llegó completa.
 
-La app no incluye actualizador automático: para pasar a una versión nueva hay que descargar el instalador o el portable del release y verificar su hash.
+### Actualizador integrado (Windows instalado)
+
+La app empaquetada para Windows con el instalador NSIS incluye un actualizador sin firma Authenticode. Al abrir **Configuración** consulta el último release público de GitHub y muestra el estado real: si no hay conexión o el release no se puede leer, lo informa y no afirma que la versión esté al día.
+
+El flujo es:
+
+1. La etiqueta del release (`vX.Y.Z`) se compara como versión numérica contra la versión de la app. Solo continúa si es más nueva y el asset del instalador tiene el nombre exacto `Nexus.Optimizer.Setup.X.Y.Z.exe`.
+2. Al pulsar **Descargar e instalar**, descarga el instalador y `SHA256SUMS.txt` del mismo release, siempre por HTTPS desde `github.com`. Calcula el SHA-256 del archivo descargado y lo compara con la línea de `SHA256SUMS.txt`. Si falta el hash o no coincide, borra la descarga y no instala nada.
+3. Antes de ejecutar el instalador vuelve a calcular el SHA-256 del archivo guardado. Si cambió, lo descarta.
+4. Lanza el instalador NSIS en modo silencioso (`/S`) y cierra la app para que se reemplacen los archivos.
+
+Como el build no está firmado con Authenticode, el hash demuestra que el archivo coincide con el asset publicado en el release, no quién lo construyó. La confianza depende de HTTPS y de que el repositorio y sus releases de GitHub no estén comprometidos. Windows puede mostrar un aviso de SmartScreen al ejecutar el instalador.
+
+La descarga y la instalación no arrancan solas: la comprobación se hace al abrir Configuración y la instalación necesita que la persona pulse el botón. No se consulta GitHub en segundo plano.
+
+### Portable y Linux
+
+- **Windows portable**: el ejecutable portable no puede reemplazarse a sí mismo mientras está en ejecución. El actualizador integrado lo detecta (variable `PORTABLE_EXECUTABLE_FILE`), no descarga nada y muestra que la actualización es manual: hay que descargar el portable nuevo del release y verificar su hash con `SHA256SUMS.txt`.
+- **Linux**: el workflow de release publica solo archivos de Windows, así que no hay actualización automática. La app informa que la actualización es manual y enlaza al release.
+- **Desarrollo o modo web** (`npm run dev`, `npm start`): no hay build empaquetado que actualizar; el actualizador responde que no está disponible.
+
+El servidor local expone `GET /api/system/app-update`, `POST /api/system/app-update/download` y `POST /api/system/app-update/install`. La ruta de instalación no acepta una ruta de archivo del cliente: solo ejecuta el instalador que el propio servidor descargó y verificó en `%TEMP%`.
 
 ### Cómo verificar un archivo descargado
 
