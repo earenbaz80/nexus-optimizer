@@ -28,6 +28,12 @@ import { NetworkSpeedModal } from '../network/NetworkSpeedModal';
 import { PrivacySecurityModal } from '../security/PrivacySecurityModal';
 import { PowerBatteryModal } from '../power/PowerBatteryModal';
 import { downloadAsciiReport, reportTexts } from '../../utils/reportExporter';
+import {
+  fetchAppUpdate,
+  getCachedAppUpdate,
+  subscribeAppUpdate,
+  updateHasNewVersion
+} from '../../utils/appUpdateClient';
 import { SettingsMenu } from './SettingsMenu';
 
 /** Replaces `{name}` markers in a translated text. */
@@ -67,7 +73,18 @@ export const Header: React.FC<HeaderProps> = () => {
   const [isBatteryOpen, setIsBatteryOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [actionsScrolled, setActionsScrolled] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(() => updateHasNewVersion(getCachedAppUpdate()));
   const headerActionsRef = useRef<HTMLDivElement>(null);
+
+  // Startup update check: only asks the local API for the release status. It
+  // never downloads or installs; the person confirms that in Settings.
+  useEffect(() => {
+    const sync = () => setUpdateAvailable(updateHasNewVersion(getCachedAppUpdate()));
+    sync();
+    const unsubscribe = subscribeAppUpdate(sync);
+    void fetchAppUpdate();
+    return unsubscribe;
+  }, []);
 
   // Marca si la fila quedó desplazada para mostrar la flecha de "hay más a la
   // izquierda".
@@ -468,11 +485,18 @@ export const Header: React.FC<HeaderProps> = () => {
           <div className="flex items-center gap-1.5 shrink-0 bg-black/15 p-1 border border-black/30">
             <button
               onClick={() => setIsSettingsOpen(true)}
-              className="w-8 h-8 bg-[var(--chrome)] text-cyan-300 hover:text-yellow-300 font-bold flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
-              title={t('configMenuTitle')}
-              aria-label={t('configMenuTitle')}
+              className="relative w-8 h-8 bg-[var(--chrome)] text-cyan-300 hover:text-yellow-300 font-bold flex items-center justify-center border border-cyan-300 cursor-pointer header-btn-lift shrink-0"
+              title={updateAvailable ? t('updaterGearTitle') : t('configMenuTitle')}
+              aria-label={updateAvailable ? t('updaterGearTitle') : t('configMenuTitle')}
             >
               <Settings className="w-4 h-4" />
+              {updateAvailable && (
+                <span
+                  aria-hidden="true"
+                  data-testid="update-badge"
+                  className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-yellow-300 border border-black shadow-[0_0_6px_rgba(253,224,71,0.9)]"
+                />
+              )}
             </button>
           </div>
 

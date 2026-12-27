@@ -48,6 +48,8 @@ describe('release sin firma', () => {
     expect(readme).toContain('SHA256SUMS.txt');
     expect(readme).toContain('PORTABLE_EXECUTABLE_FILE');
     expect(readme).toContain('Linux');
+    expect(readme).toContain('Al iniciar consulta el último release');
+    expect(readme).toContain('punto discreto');
   });
 
   it('el CI corre cobertura y el smoke empaquetado sin firma', () => {

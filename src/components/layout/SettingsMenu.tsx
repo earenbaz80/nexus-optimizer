@@ -4,6 +4,13 @@ import { useSystem } from '../../context/SystemContext';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { LANGUAGE_LABELS, Language } from '../../i18n/translations';
 import { apiFetch } from '../../utils/realSystemEngine';
+import {
+  fetchAppUpdate,
+  getCachedAppUpdate,
+  subscribeAppUpdate,
+  updateHasNewVersion,
+  type AppUpdateStatus
+} from '../../utils/appUpdateClient';
 import { responseText } from '../../shared/hostMessages';
 
 interface SettingsMenuProps {
@@ -30,18 +37,7 @@ const ABOUT = {
 
 const RELEASES_FALLBACK_URL = 'https://github.com/earenbaz80/nexus-optimizer/releases';
 
-type UpdateReply = {
-  success?: boolean;
-  supported?: boolean;
-  reason?: string;
-  errorKey?: string;
-  currentVersion?: string;
-  latestVersion?: string;
-  available?: boolean;
-  installable?: boolean;
-  reasonKey?: string;
-  releaseUrl?: string;
-};
+type UpdateReply = AppUpdateStatus;
 
 function safeReleaseUrl(value: unknown): string {
   if (typeof value === 'string' && value.startsWith('https://github.com/')) return value;
@@ -63,30 +59,39 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ isOpen, onClose, onO
   } = useSystem();
 
   const modalRef = useModalA11y(isOpen, onClose);
-  const [update, setUpdate] = useState<UpdateReply | null>(null);
+  const [update, setUpdate] = useState<UpdateReply | null>(() => getCachedAppUpdate());
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateNote, setUpdateNote] = useState('');
 
-  const loadUpdate = async () => {
+  const loadUpdate = async (force = false) => {
     setUpdateLoading(true);
     setUpdateNote('');
     try {
-      const res = await apiFetch('/api/system/app-update');
-      const data = (await res.json().catch(() => ({}))) as UpdateReply;
+      const data = await fetchAppUpdate({ force });
       setUpdate(data);
-    } catch {
-      setUpdate({ success: false, errorKey: 'updaterNetworkError' });
     } finally {
       setUpdateLoading(false);
     }
   };
 
-  // Automatic check when the settings panel opens; the download and install
-  // still need the person to press the button.
+  // Keep in sync with the startup check; opening the panel reuses the cached
+  // answer unless the person presses "check for update".
+  useEffect(() => {
+    const sync = () => {
+      const next = getCachedAppUpdate();
+      if (next) setUpdate(next);
+    };
+    sync();
+    return subscribeAppUpdate(sync);
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
-    void loadUpdate();
+    // Only query when the startup check has not answered yet; the download and
+    // install still need the person to press the button.
+    if (getCachedAppUpdate()) return;
+    void loadUpdate(false);
   }, [isOpen]);
 
   const openRelease = () => {
@@ -353,7 +358,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ isOpen, onClose, onO
 
             <button
               type="button"
-              onClick={() => { void loadUpdate(); }}
+              onClick={() => { void loadUpdate(true); }}
               disabled={updateLoading || updateBusy}
               className="flex items-center justify-center gap-1.5 w-full px-2.5 py-1.5 min-h-[30px] text-[10px] font-extrabold bg-[var(--chrome)] text-cyan-300 border border-cyan-300 hover:text-yellow-300 disabled:opacity-60 cursor-pointer"
             >

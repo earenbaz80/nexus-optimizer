@@ -98,7 +98,7 @@ Los ejecutables de CI se publican sin firma Authenticode: el build no usa certif
 
 ### Actualizador integrado (Windows instalado)
 
-La app empaquetada para Windows con el instalador NSIS incluye un actualizador sin firma Authenticode. Al abrir **Configuración** consulta el último release público de GitHub y muestra el estado real: si no hay conexión o el release no se puede leer, lo informa y no afirma que la versión esté al día.
+La app empaquetada para Windows con el instalador NSIS incluye un actualizador sin firma Authenticode. Al iniciar consulta el último release público de GitHub. Si hay una versión nueva, el botón de **Configuración** muestra un punto discreto y, al abrir **Configuración**, aparece el aviso con la versión disponible. Si no hay conexión o el release no se puede leer, lo informa y no afirma que la versión esté al día.
 
 El flujo es:
 
@@ -109,7 +109,7 @@ El flujo es:
 
 Como el build no está firmado con Authenticode, el hash demuestra que el archivo coincide con el asset publicado en el release, no quién lo construyó. La confianza depende de HTTPS y de que el repositorio y sus releases de GitHub no estén comprometidos. Windows puede mostrar un aviso de SmartScreen al ejecutar el instalador.
 
-La descarga y la instalación no arrancan solas: la comprobación se hace al abrir Configuración y la instalación necesita que la persona pulse el botón. No se consulta GitHub en segundo plano.
+La descarga y la instalación no arrancan solas: al iniciar solo se consulta el estado del release y la instalación necesita que la persona pulse **Descargar e instalar**. Abrir Configuración reutiliza el resultado de esa comprobación; el botón **Buscar actualización** fuerza una consulta nueva. No se consulta GitHub en segundo plano ni se descarga nada sin confirmación.
 
 ### Portable y Linux
 
@@ -117,7 +117,7 @@ La descarga y la instalación no arrancan solas: la comprobación se hace al abr
 - **Linux**: el workflow de release publica solo archivos de Windows, así que no hay actualización automática. La app informa que la actualización es manual y enlaza al release.
 - **Desarrollo o modo web** (`npm run dev`, `npm start`): no hay build empaquetado que actualizar; el actualizador responde que no está disponible.
 
-El servidor local expone `GET /api/system/app-update`, `POST /api/system/app-update/download` y `POST /api/system/app-update/install`. La ruta de instalación no acepta una ruta de archivo del cliente: solo ejecuta el instalador que el propio servidor descargó y verificó en `%TEMP%`.
+El servidor local expone `GET /api/system/app-update`, `POST /api/system/app-update/download` y `POST /api/system/app-update/install`. El renderer hace un solo `GET` al iniciar (reutiliza la respuesta al abrir Configuración y solo repite la consulta con **Buscar actualización**) y nunca llama a las rutas `POST` sin que la persona pulse el botón. La ruta de instalación no acepta una ruta de archivo del cliente: solo ejecuta el instalador que el propio servidor descargó y verificó en `%TEMP%`.
 
 ### Cómo verificar un archivo descargado
 

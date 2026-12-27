@@ -41,6 +41,7 @@ vi.mock('../context/SystemContext', () => ({
   })
 }));
 
+const { resetAppUpdateCacheForTests } = await import('../utils/appUpdateClient');
 const { SettingsMenu } = await import('../components/layout/SettingsMenu');
 
 let root: Root | null = null;
@@ -73,6 +74,7 @@ describe('actualizador en Configuración', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     m.apiFetch.mockReset();
+    resetAppUpdateCacheForTests();
   });
 
   afterEach(() => {
@@ -84,7 +86,7 @@ describe('actualizador en Configuración', () => {
     vi.restoreAllMocks();
   });
 
-  it('consulta al abrir y descarga e instala solo al pulsar el botón', async () => {
+  it('consulta al abrir si no hubo comprobación previa y descarga e instala solo al pulsar el botón', async () => {
     m.apiFetch.mockImplementation((url: string) => {
       if (url === '/api/system/app-update') {
         return Promise.resolve({
