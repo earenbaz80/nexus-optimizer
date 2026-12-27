@@ -46,10 +46,29 @@ if (!fs.existsSync(exe)) {
 function signatureStatus(file) {
   const escaped = file.replace(/'/g, "''");
   const script = `(Get-AuthenticodeSignature -LiteralPath '${escaped}').Status.ToString()`;
-  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-    encoding: 'utf8',
-    windowsHide: true
-  }).trim();
+  // In GitHub Actions the job shell is pwsh 7; a child powershell.exe 5.1
+  // inherits a PSModulePath that breaks Microsoft.PowerShell.Security autoload.
+  // Try pwsh first, and give the Windows PowerShell fallback a clean module path.
+  const fallbackEnv = { ...process.env };
+  delete fallbackEnv.PSModulePath;
+  const candidates = [
+    { command: 'pwsh', env: process.env },
+    { command: 'powershell.exe', env: fallbackEnv }
+  ];
+  let lastError;
+  for (const candidate of candidates) {
+    try {
+      const status = execFileSync(
+        candidate.command,
+        ['-NoProfile', '-NonInteractive', '-Command', script],
+        { encoding: 'utf8', windowsHide: true, env: candidate.env }
+      ).trim();
+      if (status) return status;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error('no se pudo leer el estado de firma');
 }
 
 function stopTree(child) {
