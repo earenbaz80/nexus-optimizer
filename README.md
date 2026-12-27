@@ -4,6 +4,14 @@ Aplicación de escritorio para Windows y Linux que muestra el estado real del eq
 
 La app muestra solo lecturas reales del host: una lista no aparece hasta que su lectura responde, y lo que Windows rechaza o no se puede leer se muestra como "no disponible" o "no se pudo leer", nunca como un cero o un dato inventado.
 
+## Capturas
+
+| Diagnóstico | Servicios |
+|---|---|
+| ![Diagnóstico e inspección del sistema](docs/screenshots/dashboard.png) | ![Administrador de servicios de Windows](docs/screenshots/services.png) |
+| **Configuración y actualizaciones** | **Desinstalador** |
+| ![Configuración y actualizaciones](docs/screenshots/settings-updates.png) | ![Desinstalador de aplicaciones](docs/screenshots/uninstaller.png) |
+
 ## Arquitectura
 
 - **Interfaz**: React + Vite + TypeScript en `src/`.
