@@ -53,6 +53,12 @@ jobs:
         # stays the single place that touches the release. Builds are unsigned.
         run: npm run electron:build:win -- --publish never
 
+      - name: Smoke test packaged app
+        # Opens the packaged app on a temporary profile and checks that it is
+        # unsigned and that its local API answers. A broken package stops here,
+        # before any file is uploaded to the release.
+        run: npm run smoke:packaged
+
       - name: Prepare upload names and SHA256SUMS.txt
         # electron-builder names the files with spaces ("Nexus Optimizer
         # Setup 1.0.2.exe"). GitHub turns those spaces into dots on upload, so

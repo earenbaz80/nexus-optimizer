@@ -99,4 +99,23 @@ describe('limite de acciones por minuto', () => {
       expect(otherAction.status).toBe(200);
     });
   }, 30000);
+
+  it('vuelve a permitir acciones cuando pasa la ventana de un minuto', async () => {
+    await withServer(async (base) => {
+      const realNow = Date.now();
+      let offset = 0;
+      const spy = vi.spyOn(Date, 'now').mockImplementation(() => realNow + offset);
+      try {
+        for (let i = 0; i < 10; i += 1) {
+          expect((await post(base, '/api/system/ram/purge')).status).toBe(200);
+        }
+        expect((await post(base, '/api/system/ram/purge')).status).toBe(429);
+
+        offset = 61_000;
+        expect((await post(base, '/api/system/ram/purge')).status).toBe(200);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  }, 30000);
 });

@@ -68,6 +68,7 @@ npm run check:releases    # controla los releases publicados (necesita gh o GH_T
 npm run check:focus       # mide el anillo de foco y corre las pruebas de recorte
 npm run audit:focus       # auditoría de foco en una ventana Electron
 npm run audit:contrast    # auditoría de contraste
+npm run smoke:packaged    # abre el paquete, comprueba que no tenga firma y que la API responda
 ```
 
 `npm run audit:focus` y `npm run audit:contrast` necesitan el servidor de desarrollo en `http://127.0.0.1:3000`. `npm run check:focus` hace el build, levanta el servidor si hace falta, corre las tres pruebas de recorte y la auditoría normal.
