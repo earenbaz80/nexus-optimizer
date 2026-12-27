@@ -82,7 +82,7 @@ npm run smoke:packaged    # abre el paquete, comprueba que no tenga firma y que 
 - **Protección de acciones**: los pedidos que modifican el sistema se aceptan solo si vienen del mismo origen de la app; también se validan `Origin` y `Sec-Fetch-Site`.
 - **Electron endurecido**: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity: true`. El renderer solo accede a las funciones expuestas por `preload.cjs`. Los enlaces externos se abren en el navegador y las ventanas nuevas se bloquean.
 - **CSP**: la app aplica `Content-Security-Policy` (en `index.html` y en las respuestas de Electron); en producción los scripts son solo del propio origen. Las DevTools quedan deshabilitadas en el build empaquetado.
-- **Privilegios**: la app no corre elevada por defecto. Las acciones que requieren administrador usan la elevación de Windows y, si el usuario cancela, la app informa que la acción no se aplicó.
+- **Privilegios**: la app no corre elevada por defecto. Las acciones que requieren administrador usan la elevación de Windows y, si el usuario cancela, la app informa que la acción no se aplicó. No toda acción muestra un aviso de UAC: `POST /api/system/drivers/backup/export` intenta exportar primero como usuario estándar y, si Windows lo permite, completa la exportación sin pedir elevación; solo muestra UAC si Windows deniega la exportación.
 - **Scripts temporales**: los `.ps1` que crea la app en `%TEMP%` se limpian al arrancar si una corrida anterior se cortó.
 
 ## Verificación de descargas

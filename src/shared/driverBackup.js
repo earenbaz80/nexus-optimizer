@@ -262,6 +262,10 @@ export async function listDriverBackups(dir = defaultBackupDir()) {
 
 /**
  * Copies the driver store packages into a dated folder inside the backup dir.
+ * `runPrivileged` tries the export first as the signed-in user: on Windows
+ * builds where `pnputil /export-driver` is allowed without administrator
+ * rights, the export finishes with no UAC prompt at all. A prompt appears only
+ * when Windows denies the export and the retry needs elevation.
  * @returns {Promise<{ success: true, path: string, fileCount: number, sizeBytes: number } | { success: false, errorKey?: string, error?: string }>}
  */
 export async function exportDrivers() {

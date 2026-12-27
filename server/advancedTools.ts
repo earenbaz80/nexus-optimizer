@@ -203,6 +203,9 @@ export function registerAdvancedRoutes(app: Express): void {
     }
   });
 
+  // Windows can allow pnputil /export-driver as the standard user: in that
+  // case the export finishes without any UAC prompt. The prompt appears only
+  // when Windows denies the export and it is retried elevated.
   app.post('/api/system/drivers/backup/export', async (_req, res) => {
     try {
       res.json(await exportDrivers());
