@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  containsReparsePoint,
   deleteLeftoverBackup,
   deleteLeftovers,
   isInsideLeftoverRoots,
@@ -27,6 +28,24 @@ for (const folder of [process.env.APPDATA, process.env.LOCALAPPDATA, process.env
 }
 
 const outsideDir = fs.mkdtempSync(path.join(PROFILE, 'fuera-de-los-roots-'));
+
+/** Crea un enlace de directorio: unión en Windows, symlink en el resto. */
+function createDirLink(target: string, link: string): void {
+  fs.symlinkSync(target, link, process.platform === 'win32' ? 'junction' : 'dir');
+}
+
+/** Quita solo el enlace, sin tocar el destino. */
+function removeDirLink(link: string): void {
+  try {
+    fs.unlinkSync(link);
+  } catch {
+    try {
+      fs.rmdirSync(link);
+    } catch {
+      // ya no existe
+    }
+  }
+}
 
 afterAll(() => {
   fs.rmSync(PROFILE, { recursive: true, force: true });
@@ -171,6 +190,82 @@ describe('deleteLeftovers', () => {
     expect(result.deleted).toEqual([]);
     expect(result.failed).toEqual([]);
     expect(result.success).toBe(false);
+  });
+
+  it('no borra una carpeta con una unión adentro y deja intacto el destino', async () => {
+    const token = `nexusjunction${Date.now().toString(36)}`;
+    const folder = path.join(leftoverRoots().appData, token);
+    const target = path.join(outsideDir, `${token}-destino`);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'propio.txt'), 'propio');
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, 'ajeno.txt'), 'ajeno');
+    const link = path.join(folder, 'enlace');
+    createDirLink(target, link);
+
+    try {
+      const result = await deleteLeftovers([folder]);
+      expect(result.deleted).toEqual([]);
+      expect(result.failed).toHaveLength(1);
+      expect(result.failed[0].errorKey).toBe('advLeftoversLink');
+      expect(fs.existsSync(path.join(folder, 'propio.txt'))).toBe(true);
+      expect(fs.existsSync(path.join(target, 'ajeno.txt'))).toBe(true);
+    } finally {
+      removeDirLink(link);
+      fs.rmSync(folder, { recursive: true, force: true });
+      fs.rmSync(target, { recursive: true, force: true });
+    }
+  });
+
+  it('rechaza un enlace directo dentro de AppData y no toca su destino', async () => {
+    const token = `nexusjunctionroot${Date.now().toString(36)}`;
+    const target = path.join(outsideDir, `${token}-destino`);
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, 'ajeno.txt'), 'ajeno');
+    const link = path.join(leftoverRoots().appData, token);
+    createDirLink(target, link);
+
+    try {
+      const result = await deleteLeftovers([link]);
+      expect(result.deleted).toEqual([]);
+      expect(result.failed).toHaveLength(1);
+      expect(result.failed[0].errorKey).toBe('advLeftoversLink');
+      expect(fs.existsSync(path.join(target, 'ajeno.txt'))).toBe(true);
+    } finally {
+      removeDirLink(link);
+      fs.rmSync(target, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('containsReparsePoint', () => {
+  it('da falso para una carpeta normal con archivos y subcarpetas', () => {
+    const folder = path.join(outsideDir, `normal-${Date.now().toString(36)}`);
+    fs.mkdirSync(path.join(folder, 'sub'), { recursive: true });
+    fs.writeFileSync(path.join(folder, 'sub', 'a.txt'), 'a');
+
+    try {
+      expect(containsReparsePoint(folder)).toBe(false);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('da verdadero cuando hay una unión dentro del árbol', () => {
+    const token = `nexustree${Date.now().toString(36)}`;
+    const folder = path.join(outsideDir, token);
+    const target = path.join(folder, 'destino');
+    fs.mkdirSync(path.join(folder, 'sub'), { recursive: true });
+    fs.mkdirSync(target, { recursive: true });
+    const link = path.join(folder, 'sub', 'enlace');
+    createDirLink(target, link);
+
+    try {
+      expect(containsReparsePoint(folder)).toBe(true);
+    } finally {
+      removeDirLink(link);
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 });
 
