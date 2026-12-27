@@ -34,6 +34,23 @@ vi.mock('child_process', () => {
       if (typeof callback === 'function') callback(error, { stdout, stderr }, stderr);
     };
     const lower = command.toLowerCase();
+    const encodedAt = callArgs.indexOf('-EncodedCommand');
+    const encodedScript =
+      encodedAt !== -1
+        ? Buffer.from(String(callArgs[encodedAt + 1] ?? ''), 'base64').toString('utf16le')
+        : '';
+    const commandAt = callArgs.indexOf('-Command');
+    const psCommand = commandAt !== -1 ? String(callArgs[commandAt + 1] ?? '') : '';
+    const fileAt = callArgs.indexOf('-File');
+    const permissionDenied = (text: string) => {
+      const denied = new Error('Command failed: Access is denied.') as Error & {
+        stderr?: string;
+        code?: number;
+      };
+      denied.stderr = text;
+      denied.code = 5;
+      return reply(denied);
+    };
 
     if (lower.includes('whoami')) {
       return reply(null, 'S-1-16-8192'); // token no elevado
@@ -67,22 +84,42 @@ vi.mock('child_process', () => {
     }
     if (lower.includes('pnputil')) {
       control.deniedMutations.push(`${lower} ${callArgs.join(' ')}`);
-      const denied = new Error('Command failed: Access is denied.') as Error & {
-        stderr?: string;
-        code?: number;
-      };
-      denied.stderr = 'Access is denied.';
-      denied.code = 5;
-      return reply(denied);
+      return permissionDenied('Access is denied.');
     }
-    if (lower.includes('powershell') && callArgs.includes('-Command')) {
-      // Lanzador de UAC: el usuario cancela el aviso (1223).
-      control.launches += 1;
-      const canceled = new Error(
-        'Command failed: powershell.exe -Command Start-Process (The operation was canceled by the user.)'
-      ) as Error & { stdout?: string };
-      canceled.stdout = 'The operation was canceled by the user.';
-      return reply(canceled);
+    if (lower.includes('sc.exe') && callArgs[0] === 'config') {
+      control.deniedMutations.push(`sc.exe ${callArgs.join(' ')}`);
+      return permissionDenied('Access is denied.');
+    }
+    if (lower.includes('netsh')) {
+      control.deniedMutations.push(`netsh ${callArgs.join(' ')}`);
+      return permissionDenied('Access is denied.');
+    }
+    if (lower.includes('powershell')) {
+      if (callArgs.includes('-EncodedCommand')) {
+        // Las rutas de características y AppX fallan con "requires elevation"
+        // en el primer intento y entonces piden el aviso de UAC.
+        if (/WindowsOptionalFeature|Remove-AppxPackage/i.test(encodedScript)) {
+          return permissionDenied('The requested operation requires elevation.');
+        }
+        return reply(null, 'stub-output');
+      }
+      if (fileAt !== -1) {
+        control.deniedMutations.push(`powershell -File ${callArgs[fileAt + 1] ?? ''}`);
+        return permissionDenied('Access is denied.');
+      }
+      if (psCommand.includes('Start-Process')) {
+        // Lanzador de UAC: el usuario cancela el aviso (1223).
+        control.launches += 1;
+        const canceled = new Error(
+          'Command failed: powershell.exe -Command Start-Process (The operation was canceled by the user.)'
+        ) as Error & { stdout?: string };
+        canceled.stdout = 'The operation was canceled by the user.';
+        return reply(canceled);
+      }
+      if (psCommand.includes('Get-NetAdapter')) {
+        return reply(null, 'Ethernet');
+      }
+      return reply(null, 'stub-output');
     }
     return reply(null, 'stub-output');
   };
@@ -219,5 +256,84 @@ describe('rutas elevadas con UAC cancelado', () => {
     expect(control.launches).toBe(1);
     expect(control.deniedMutations).toEqual([]);
     expect(fs.existsSync(inf)).toBe(true);
+  });
+
+  it('features/toggle devuelve la clave de cancelación sin cambiar la característica', async () => {
+    const { status, body } = await post('/api/system/features/toggle', {
+      featureName: 'NetFx3',
+      enable: true
+    });
+
+    expect(status).toBe(500);
+    expect(body).toEqual({ success: false, errorKey: 'hostElevationCanceled' });
+    expect(control.launches).toBe(1);
+  });
+
+  it('appx/remove devuelve la clave de cancelación sin quitar el paquete', async () => {
+    const { status, body } = await post('/api/system/appx/remove', {
+      packageFullName: 'Microsoft.NexusTest_1.0.0.0_x64__test'
+    });
+
+    expect(status).toBe(500);
+    expect(body).toEqual({ success: false, errorKey: 'hostElevationCanceled' });
+    expect(control.launches).toBe(1);
+  });
+
+  it('scheduled-tasks/disable devuelve la clave de cancelación sin tocar la tarea', async () => {
+    const { status, body } = await post('/api/system/scheduled-tasks/disable', {
+      taskName: 'ProgramDataUpdater',
+      taskPath: '\\'
+    });
+
+    expect(status).toBe(500);
+    expect(body).toEqual({ success: false, errorKey: 'hostElevationCanceled' });
+    expect(control.launches).toBe(1);
+  });
+
+  it('win-services/set devuelve la clave de cancelación sin cambiar el servicio', async () => {
+    const { status, body } = await post('/api/system/win-services/set', {
+      name: 'Spooler',
+      startupType: 'Manual'
+    });
+
+    expect(status).toBe(500);
+    expect(body).toEqual({ success: false, errorKey: 'hostElevationCanceled' });
+    expect(control.launches).toBe(1);
+    expect(control.deniedMutations.some((line) => line.includes('sc.exe config'))).toBe(true);
+  });
+
+  it('dns/set devuelve la clave de cancelación sin cambiar el DNS', async () => {
+    const { status, body } = await post('/api/system/dns/set', { primary: '1.1.1.1' });
+
+    expect(status).toBe(500);
+    expect(body).toEqual({ success: false, errorKey: 'hostElevationCanceled' });
+    expect(control.launches).toBe(1);
+    expect(control.deniedMutations.some((line) => line.includes('netsh'))).toBe(true);
+  });
+
+  it('network/tcp-tune devuelve la clave de cancelación sin tocar el stack TCP', async () => {
+    const { status, body } = await post('/api/system/network/tcp-tune', {});
+
+    expect(status).toBe(500);
+    expect(body.success).toBe(false);
+    expect(body.messageKey).toBe('hostTcpError');
+    expect((body.messageParams as { message?: unknown })?.message).toEqual({
+      key: 'hostElevationCanceled'
+    });
+    expect(control.launches).toBe(1);
+    expect(control.deniedMutations.some((line) => line.includes('netsh'))).toBe(true);
+  });
+
+  it('drivers/scan devuelve la clave de cancelación sin escanear dispositivos', async () => {
+    const { status, body } = await post('/api/system/drivers/scan', {});
+
+    expect(status).toBe(500);
+    expect(body.success).toBe(false);
+    expect(body.messageKey).toBe('hostScanError');
+    expect((body.messageParams as { message?: unknown })?.message).toEqual({
+      key: 'hostElevationCanceled'
+    });
+    expect(control.launches).toBe(1);
+    expect(control.deniedMutations.some((line) => line.includes('pnputil'))).toBe(true);
   });
 });

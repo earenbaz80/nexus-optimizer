@@ -82,7 +82,7 @@ function evaluate(wsUrl, expression) {
     const timer = setTimeout(() => {
       try { ws.close(); } catch { /* ya cerrado */ }
       reject(new Error('timeout esperando la respuesta del renderer'));
-    }, 30000);
+    }, 60000);
 
     ws.addEventListener('open', () => {
       ws.send(JSON.stringify({
@@ -144,11 +144,26 @@ try {
       const commandsBody = await commands.json().catch(() => ({}));
       const html = await fetch(base + '/', { headers: { Accept: 'text/html' } });
       const htmlText = await html.text();
+      let uiReady = false;
+      let uiPreview = '';
+      for (let i = 0; i < 120; i += 1) {
+        const text = document.body ? document.body.innerText : '';
+        uiPreview = text.replace(/\s+/g, ' ').slice(0, 100);
+        const root = document.querySelector('#root');
+        const mounted = Boolean(root && root.children.length > 0);
+        if (text && mounted && !text.includes('NEXUS BIOS') && text.includes('NEXUS')) {
+          uiReady = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
       return JSON.stringify({
         base,
         isElectron,
         isPackaged,
         uaHasElectron,
+        uiReady,
+        uiPreview,
         commandsStatus: commands.status,
         commandCount: Array.isArray(commandsBody.commands) ? commandsBody.commands.length : 0,
         htmlStatus: html.status,
@@ -164,13 +179,17 @@ try {
   }
   console.log(`[smoke] API: ${result.base}`);
   console.log(`[smoke] comandos: ${result.commandsStatus} (${result.commandCount})`);
-  console.log(`[smoke] interfaz: ${result.htmlStatus} root=${result.hasRoot}`);
+  console.log(`[smoke] interfaz: ${result.htmlStatus} root=${result.hasRoot} lista=${result.uiReady}`);
+  console.log(`[smoke] texto: ${JSON.stringify(result.uiPreview)}`);
 
   if (result.commandsStatus !== 200 || result.commandCount <= 0) {
     throw new Error('la API de la app empaquetada no devolvió el catálogo de comandos');
   }
   if (result.htmlStatus !== 200 || !result.hasRoot) {
     throw new Error('la app empaquetada no sirvió la interfaz');
+  }
+  if (!result.uiReady) {
+    throw new Error(`la interfaz empaquetada no terminó de montar el panel (texto: ${result.uiPreview})`);
   }
   console.log('[smoke] OK');
 } catch (err) {

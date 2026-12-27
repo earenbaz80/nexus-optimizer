@@ -9,6 +9,9 @@ export default defineConfig({
     setupFiles: './src/tests/setup.ts',
     coverage: {
       provider: 'v8',
+      reporter: ['text-summary', 'html', 'lcov'],
+      include: ['src/**/*.{ts,tsx,js}', 'server.ts', 'server/**/*.ts', 'electron/**/*.js'],
+      exclude: ['src/tests/**', 'src/**/*.d.ts', 'src/main.tsx'],
     },
   },
 })

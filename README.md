@@ -63,6 +63,7 @@ Los artefactos de Windows (instalador NSIS y versión portable) quedan en `dist-
 ```bash
 npx tsc --noEmit          # tipos (también npm run lint)
 npm test                  # Vitest
+npm run test:coverage     # Vitest con cobertura (texto, HTML y lcov en coverage/)
 npm run check:i18n        # claves de idioma en los 7 idiomas
 npm run check:releases    # controla los releases publicados (necesita gh o GH_TOKEN)
 npm run check:focus       # mide el anillo de foco y corre las pruebas de recorte
@@ -94,6 +95,8 @@ Cada release de GitHub se construye desde su tag en `windows-latest`, no desde u
 - `SHA256SUMS.txt`.
 
 Los ejecutables de CI se publican sin firma Authenticode: el build no usa certificado ni servicio de firma. Windows puede mostrar un aviso de SmartScreen al ejecutarlos. Verificar el hash contra `SHA256SUMS.txt` es la forma de comprobar que la descarga llegó completa.
+
+La app no incluye actualizador automático: para pasar a una versión nueva hay que descargar el instalador o el portable del release y verificar su hash.
 
 ### Cómo verificar un archivo descargado
 
@@ -145,7 +148,7 @@ Los releases anteriores al workflow tienen solo el link al changelog y algunos n
 
 `.github/workflows/ci.yml` corre en cuatro disparadores:
 
-- **Push y pull request**: typecheck (`npx tsc --noEmit`), claves i18n (`npm run check:i18n`), tests (`npx vitest run`) y build (`npm run build`), en `windows-latest` con Node 22.
+- **Push y pull request**: typecheck (`npx tsc --noEmit`), claves i18n (`npm run check:i18n`), tests con cobertura (`npm run test:coverage`, con el informe como artefacto) y build (`npm run build`); además, un trabajo `packaged` empaqueta sin firma y corre `npm run smoke:packaged`. Todo en `windows-latest` con Node 22.
 - **Botón "Run workflow"** en la pestaña Actions (`workflow_dispatch`): solo `npm run check:releases`.
 - **Una vez por día a las 06:00 UTC** (`schedule`): solo `npm run check:releases`, para detectar notas editadas a mano.
 - **Un tag** (`v*`): además del CI completo, dispara `.github/workflows/release.yml`, que publica el release.
