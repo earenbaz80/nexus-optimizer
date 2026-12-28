@@ -42,21 +42,31 @@ async function fetchWindowsHardware(now) {
 $ProgressPreference = 'SilentlyContinue'
 $ErrorActionPreference = 'SilentlyContinue'
 
-$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1 Manufacturer, Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, L3CacheSize, Caption, Architecture, VirtualizationFirmwareEnabled
-$ram = Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize, FreePhysicalMemory, TotalVirtualMemorySize, FreeVirtualMemory
-$gpu = Get-CimInstance Win32_VideoController | Select-Object -First 1 Name, AdapterRAM, DriverVersion, CurrentRefreshRate
-$physMem = Get-CimInstance Win32_PhysicalMemory | Select-Object -First 1 SMBIOSMemoryType, Speed, Manufacturer, Capacity
+$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1 Manufacturer, Name, Caption, Description, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, L3CacheSize, AddressWidth, DataWidth, VirtualizationFirmwareEnabled, VMMonitorModeExtensions
+$system = Get-CimInstance Win32_ComputerSystem | Select-Object -First 1 SystemType
+$ram = Get-CimInstance Win32_OperatingSystem | Select-Object -First 1 TotalVisibleMemorySize, FreePhysicalMemory, TotalVirtualMemorySize, FreeVirtualMemory
+$gpus = @(Get-CimInstance Win32_VideoController | Select-Object Name, AdapterRAM, DriverVersion, CurrentRefreshRate, AdapterCompatibility, PNPDeviceID)
+# Prefer the physical display adapter over virtual monitors.
+$gpu = $gpus | Sort-Object @{Expression={
+  $score = 0
+  if ($_.PNPDeviceID -like 'PCI\\*') { $score += 4 }
+  if ($_.AdapterRAM -gt 0) { $score += 2 }
+  if ($_.Name -and $_.Name -notmatch 'Virtual|Remote|Basic') { $score += 1 }
+  $score
+};Descending=$true}, @{Expression={ [int64]($_.AdapterRAM) };Descending=$true} | Select-Object -First 1
+$physMem = @(Get-CimInstance Win32_PhysicalMemory | Select-Object SMBIOSMemoryType, Speed, ConfiguredClockSpeed, Capacity, Manufacturer, DeviceLocator)
 $temp = (Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue | Select-Object -First 1 Temperature).Temperature
 $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "_Total" } | Select-Object -First 1 DiskReadBytesPerSec, DiskWriteBytesPerSec, PercentDiskTime
 
 [PSCustomObject]@{
   cpu = $cpu
+  system = $system
   ram = $ram
   gpu = $gpu
   physMem = $physMem
   temp = $temp
   disk = $disk
-} | ConvertTo-Json -Depth 3 -Compress
+} | ConvertTo-Json -Depth 4 -Compress
 `;
     const b64 = Buffer.from(psScript, 'utf16le').toString('base64');
     const { stdout } = await runPowerShellSlot(
@@ -100,8 +110,9 @@ export function getRealCpuDetails() {
   let siblings = (cpus.length) || null;
   let bogomips = null;
   let clflush = null;
-  let addressSizes = os.arch() === 'x64' ? '64-bit Virtual / Physical' : os.arch();
+  let addressSizes = null;
   let virtualization = null;
+  let virtualizationEnabled = null;
   let flags = null;
 
   if (process.platform === 'win32' && cachedWinHw && cachedWinHw.cpu) {
@@ -112,18 +123,25 @@ export function getRealCpuDetails() {
     if (c.NumberOfLogicalProcessors) siblings = c.NumberOfLogicalProcessors;
     if (c.MaxClockSpeed) mhz = c.MaxClockSpeed;
     if (c.L3CacheSize) cacheKb = c.L3CacheSize;
-    if (c.Caption) {
-      const match = c.Caption.match(/Family\s+(\d+)\s+Model\s+(\d+)\s+Stepping\s+(\d+)/i);
-      if (match) {
-        family = match[1];
-        model = match[2];
-        stepping = match[3];
-      }
+    if (c.AddressWidth && c.DataWidth) {
+      addressSizes = `${c.AddressWidth}-bit virtual / ${c.DataWidth}-bit physical`;
+    }
+    const caption = `${c.Caption ?? ''} ${c.Description ?? ''}`;
+    const match = caption.match(/Family\s+(\d+)\s+Model\s+(\d+)\s+Stepping\s+(\d+)/i);
+    if (match) {
+      family = match[1];
+      model = match[2];
+      stepping = match[3];
     }
     if (vendor && vendor.toLowerCase().includes('intel')) {
-      virtualization = c.VirtualizationFirmwareEnabled ? 'Intel VT-x (Activa en BIOS/Firmware)' : 'Intel VT-x (Soportada por CPU)';
+      virtualization = 'Intel VT-x';
     } else if (vendor && vendor.toLowerCase().includes('amd')) {
-      virtualization = c.VirtualizationFirmwareEnabled ? 'AMD-V / SVM (Activa en BIOS/Firmware)' : 'AMD-V / SVM (Soportada por CPU)';
+      virtualization = 'AMD-V / SVM';
+    }
+    if (typeof c.VirtualizationFirmwareEnabled === 'boolean') {
+      virtualizationEnabled = c.VirtualizationFirmwareEnabled;
+    } else if (typeof c.VMMonitorModeExtensions === 'boolean') {
+      virtualizationEnabled = c.VMMonitorModeExtensions;
     }
   } else if (process.platform === 'linux') {
     try {
@@ -172,8 +190,8 @@ export function getRealCpuDetails() {
         if (cpu0['address sizes']) addressSizes = cpu0['address sizes'];
         if (cpu0['flags']) {
           flags = cpu0['flags'].split(/\s+/).filter(Boolean);
-          if (flags.includes('svm')) virtualization = 'AMD-V / SVM (Hardware Virtualization)';
-          else if (flags.includes('vmx')) virtualization = 'Intel VT-x (Hardware Virtualization)';
+          if (flags.includes('svm')) virtualization = 'AMD-V / SVM';
+          else if (flags.includes('vmx')) virtualization = 'Intel VT-x';
         }
       }
     } catch (e) {
@@ -203,6 +221,7 @@ export function getRealCpuDetails() {
     clflushBytes: clflush,
     addressSizes,
     virtualization,
+    virtualizationEnabled,
     keyInstructions: flags,
     allFlagsCount: flags ? flags.length : null,
     architecture: os.arch() === 'x64' ? 'x86_64 (AMD64 / Intel 64)' : os.arch()
@@ -238,13 +257,33 @@ function readPageSizeBytes() {
 
 export function getRealRamDetails() {
   const totalMem = os.totalmem();
+  const rawModules = process.platform === 'win32' && cachedWinHw && cachedWinHw.physMem
+    ? cachedWinHw.physMem
+    : [];
+  const modules = Array.isArray(rawModules) ? rawModules : rawModules ? [rawModules] : [];
   let ramType = null;
+  let channels = null;
+  let architecture = null;
   if (process.platform === 'win32') {
-    const t = cachedWinHw && cachedWinHw.physMem ? cachedWinHw.physMem.SMBIOSMemoryType : undefined;
     const map = { 20: 'DDR', 21: 'DDR2', 22: 'DDR2 FB-DIMM', 24: 'DDR3', 26: 'DDR4', 34: 'DDR5' };
-    ramType = (t !== undefined && t !== null) ? (map[Number(t)] || `SMBIOS type ${t}`) : null;
-    if (ramType && cachedWinHw && cachedWinHw.physMem && cachedWinHw.physMem.Speed) {
-      ramType += ` @ ${cachedWinHw.physMem.Speed} MHz`;
+    const types = [...new Set(modules
+      .map((m) => Number(m.SMBIOSMemoryType))
+      .filter((value) => Number.isFinite(value) && value > 0)
+      .map((value) => map[value] || `SMBIOS type ${value}`))];
+    if (types.length > 0) ramType = types.join(' / ');
+    const speeds = [...new Set(modules
+      .map((m) => Number(m.ConfiguredClockSpeed || m.Speed))
+      .filter((value) => Number.isFinite(value) && value > 0))];
+    if (ramType && speeds.length > 0) ramType += ` @ ${speeds.join('/')} MHz`;
+
+    const channelLabels = new Set();
+    for (const module of modules) {
+      const match = /Channel\s*([A-Za-z0-9]+)/i.exec(String(module.DeviceLocator || ''));
+      if (match) channelLabels.add(match[1].toUpperCase());
+    }
+    if (channelLabels.size > 0) channels = channelLabels.size;
+    if (cachedWinHw && cachedWinHw.system && cachedWinHw.system.SystemType) {
+      architecture = String(cachedWinHw.system.SystemType);
     }
   }
   const freeMem = os.freemem();
@@ -312,6 +351,7 @@ export function getRealRamDetails() {
 
   return {
     ramType,
+    channels,
     totalBytes: memTotalKb * 1024,
     totalKb: memTotalKb,
     totalMb,
@@ -332,7 +372,7 @@ export function getRealRamDetails() {
     // The bus width of the memory modules is not read anywhere: null, not the
     // width of the process architecture.
     busWidth: null,
-    architecture: null,
+    architecture,
     allocator: process.platform === 'win32' ? 'Windows NT Virtual Memory Manager (Paging)' : 'Linux Kernel Slub/Buddy Allocator'
   };
 }
@@ -344,13 +384,11 @@ export function getRealRamDetails() {
 export function getRealGpuDetails() {
   if (process.platform === 'win32' && cachedWinHw && cachedWinHw.gpu) {
     const g = cachedWinHw.gpu;
-    const vramBytes = g.AdapterRAM || null;
-    const vramMb = vramBytes ? Math.round(vramBytes / (1024 * 1024)) : null;
+    const vramBytes = typeof g.AdapterRAM === 'number' && g.AdapterRAM > 0 ? g.AdapterRAM : null;
+    const vramMb = vramBytes !== null ? Math.round(vramBytes / (1024 * 1024)) : null;
     return {
       name: g.Name || null,
-      vendor: g.Name && g.Name.toLowerCase().includes('intel') ? 'Intel Corporation'
-        : g.Name && g.Name.toLowerCase().includes('nvidia') ? 'NVIDIA Corporation'
-        : g.Name && g.Name.toLowerCase().includes('amd') ? 'AMD' : null,
+      vendor: g.AdapterCompatibility || null,
       driverVersion: g.DriverVersion || null,
       vramMb,
       vramGb: vramMb !== null ? Number((vramMb / 1024).toFixed(1)) : null,

@@ -183,7 +183,9 @@ describe('buscadores de espacio', () => {
       };
 
       expect(result.success).toBe(true);
-      expect(result.files?.[0]?.path).toBe(file);
+      // PowerShell prints the long name; realpath does the same, so an 8.3
+      // temp folder (C:\Users\RUNNER~1\...) does not look like a mismatch.
+      expect(result.files?.[0]?.path).toBe(fs.realpathSync.native(file));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -206,7 +208,8 @@ describe('buscadores de espacio', () => {
 
       expect(result.success).toBe(true);
       expect(result.groups).toHaveLength(1);
-      expect([...result.groups![0].files].sort()).toEqual([a, b].sort());
+      const expected = [a, b].map((name) => fs.realpathSync.native(name)).sort();
+      expect([...result.groups![0].files].sort()).toEqual(expected);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }

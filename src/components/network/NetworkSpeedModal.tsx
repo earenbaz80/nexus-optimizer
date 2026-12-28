@@ -108,32 +108,17 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
     const LOAD_SAMPLES = 6;
     const TOTAL_SAMPLES = IDLE_SAMPLES + LOAD_SAMPLES;
 
-    const endpoints = [
-      'https://www.cloudflare.com/cdn-cgi/trace',
-      'https://dns.google/resolve?name=example.com',
-      'https://www.cloudflare.com/cdn-cgi/trace'
-    ];
-
-    // Phase 1: measure idle ping with the samples that really answered.
+    // Phase 1: measure idle ping against the local service. No external fetch:
+    // the packaged app's CSP blocks external connections.
     const idlePings: number[] = [];
     let attempts = 0;
     let lostPackets = 0;
 
     for (let i = 1; i <= IDLE_SAMPLES; i++) {
-      const url = `${endpoints[i % endpoints.length]}?_t=${Date.now()}_${i}`;
-      const start = performance.now();
       attempts += 1;
-      try {
-        await fetch(url, { mode: 'no-cors', cache: 'no-store' });
-        const latency = Math.round(performance.now() - start);
-        idlePings.push(Math.max(0, Math.min(250, latency)));
-      } catch {
-        lostPackets += 1;
-        // The host ping is a real fallback. If it also fails, the sample is lost:
-        // no opening latency is invented.
-        const fallback = await measureRealPing();
-        if (fallback.latencyMs !== null) idlePings.push(fallback.latencyMs);
-      }
+      const { latencyMs } = await measureRealPing();
+      if (latencyMs !== null) idlePings.push(Math.max(0, Math.min(250, latencyMs)));
+      else lostPackets += 1;
       setLatencyHistory([...idlePings]);
       setProgress(Math.round((i / TOTAL_SAMPLES) * 100));
       await new Promise(r => setTimeout(r, 120));
@@ -148,31 +133,24 @@ export const NetworkSpeedModal: React.FC<NetworkSpeedModalProps> = ({ isOpen, on
     setIdlePingMs(avgIdle);
     setJitterMs(calculatedJitter);
 
-    // Phase 2: measure loaded ping while one CDN request runs in parallel. A
-    // single fetch is not a saturated link, so the grade is read as a hint.
+    // Phase 2: measure local ping variation with a second local probe running
+    // in parallel. It is not a saturated internet link, so the grade is a hint.
     setStage('loadBurst');
     const loadedPings: number[] = [];
 
-    const backgroundFetch = fetch('https://www.cloudflare.com/cdn-cgi/trace', { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+    const backgroundProbe = measureRealPing();
 
     for (let i = 1; i <= LOAD_SAMPLES; i++) {
-      const start = performance.now();
       attempts += 1;
-      try {
-        await fetch(`https://dns.google/resolve?name=test${i}.org&_t=${Date.now()}_${i}`, { mode: 'no-cors', cache: 'no-store' });
-        const latency = Math.round(performance.now() - start);
-        loadedPings.push(Math.max(0, Math.min(300, latency)));
-      } catch {
-        lostPackets += 1;
-        const fallback = await measureRealPing();
-        if (fallback.latencyMs !== null) loadedPings.push(fallback.latencyMs);
-      }
+      const { latencyMs } = await measureRealPing();
+      if (latencyMs !== null) loadedPings.push(Math.max(0, Math.min(300, latencyMs)));
+      else lostPackets += 1;
       setLatencyHistory([...idlePings, ...loadedPings]);
       setProgress(Math.round(((IDLE_SAMPLES + i) / TOTAL_SAMPLES) * 100));
       await new Promise(r => setTimeout(r, 140));
     }
 
-    await backgroundFetch;
+    await backgroundProbe;
 
     const avgLoaded =
       loadedPings.length > 0

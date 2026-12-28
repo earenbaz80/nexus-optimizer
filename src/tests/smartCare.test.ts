@@ -237,4 +237,24 @@ describe('summarizeOptimization', () => {
     expect(summary.purgeFreedMb).toBeNull();
     expect(summary.failed.join(' ')).toMatch(/no reportó megabytes medidos/);
   });
+
+  it('does not count an unmeasurable purge as applied', () => {
+    const summary = summarizeOptimization({
+      purge: {
+        success: false,
+        freedMb: 0,
+        reason: 'hostHeapUnmeasurable',
+        details: [{ key: 'hostHeapUnmeasurable' }]
+      },
+      clean: { success: true, freedMb: 10, details: [] },
+      categories: CATEGORIES,
+      afterHost: HOST,
+      texts: SUMMARY_TEXTS
+    });
+
+    expect(summary.success).toBe(false);
+    expect(summary.purgeFreedMb).toBeNull();
+    expect(summary.applied).toHaveLength(1);
+    expect(summary.failed.join(' ')).toMatch(/heap (not measurable|not medible)|Heap JS no medible/i);
+  });
 });

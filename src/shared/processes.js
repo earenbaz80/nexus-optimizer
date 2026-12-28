@@ -7,8 +7,10 @@
  * no second snapshot and no one-second wait between them. The
  * `Win32_Service` process list classifies services. The owner lookup is gone:
  * it cost 3,67 s, a CIM call per returned process, and no column showed it.
+ * Every process is returned, so killing one shows the list shrink by one.
  *
  * Linux: `ps` for CPU/memory/nice, and two reads of `/proc/<pid>/io` for disk.
+ * Every process is returned here too.
  *
  * No fabricated values: a field that cannot be measured is `null` and the UI is
  * expected to render "no disponible". There is no per-process network counter
@@ -157,7 +159,7 @@ $result = foreach ($p in Get-CimInstance Win32_PerfFormattedData_PerfProc_Proces
   }
 }
 
-$result | Sort-Object -Property @{Expression={ if ($null -eq $_.cpuPercentage) { -1 } else { $_.cpuPercentage } };Descending=$true}, @{Expression={ if ($null -eq $_.memoryMb) { -1 } else { $_.memoryMb } };Descending=$true} | Select-Object -First 40 | ConvertTo-Json -Compress -Depth 3
+$result | Sort-Object -Property @{Expression={ if ($null -eq $_.cpuPercentage) { -1 } else { $_.cpuPercentage } };Descending=$true}, @{Expression={ if ($null -eq $_.memoryMb) { -1 } else { $_.memoryMb } };Descending=$true} | ConvertTo-Json -Compress -Depth 3
 `;
 
   let output;
@@ -259,7 +261,6 @@ async function getLinuxProcesses() {
       state: linuxState(parts[6]),
       comm
     });
-    if (rows.length >= 40) break;
   }
 
   // Two /proc/<pid>/io reads around a short window give real per-process disk.

@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { summarizeRamPurge } from '../shared/ramPurge';
 import { hostText, type HostMessage } from '../shared/hostMessages';
 import { TRANSLATIONS } from '../i18n/translations';
+import { executeRealPurge } from '../utils/realSystemEngine';
 
 // The summary reads the stored language when it builds its lines, and these
 // expectations are written in Spanish.
@@ -149,5 +150,96 @@ describe('summarizeRamPurge', () => {
     expect(detailsText(summary.details)).toContain('Cachés de almacenamiento web purgadas: 0 contenedores.');
     expect(detailsText(summary.details)).toContain('no se ejecuta ni se mide');
     expect(summary.afterRamUsedGb).toBe(MB_TO_GB(12000));
+  });
+
+  it('is a failure with a reason when the heap cannot be measured', () => {
+    const summary = summarizeRamPurge({
+      purge: {
+        success: false,
+        freedMb: 0,
+        reason: 'hostHeapUnmeasurable',
+        details: [{ key: 'hostHeapUnmeasurable' }]
+      },
+      hostPurge: { success: false, measured: false, freedMb: 0, message: HOST_NOT_MEASURED_MESSAGE },
+      beforeHost: null,
+      afterHost: null
+    });
+
+    expect(summary.success).toBe(false);
+    expect(summary.applied).toEqual([]);
+    expect(summary.freedMb).toBe(0);
+    expect(summary.failed.join(' ')).toContain('Heap JS no medible');
+    expect(detailsText(summary.details)).toContain('Heap JS no medible');
+  });
+});
+
+const MB = 1024 * 1024;
+const originalMemory = Object.getOwnPropertyDescriptor(performance, 'memory');
+
+function stubHeap(read: () => number | undefined) {
+  Object.defineProperty(performance, 'memory', {
+    configurable: true,
+    get: () => {
+      const bytes = read();
+      return bytes === undefined ? undefined : { usedJSHeapSize: bytes };
+    }
+  });
+}
+
+describe('executeRealPurge', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    if (originalMemory) Object.defineProperty(performance, 'memory', originalMemory);
+    else delete (performance as { memory?: unknown }).memory;
+  });
+
+  it('fails with a reason instead of reporting success when there is no heap reading', async () => {
+    vi.useFakeTimers();
+    stubHeap(() => undefined);
+
+    const pending = executeRealPurge();
+    await vi.advanceTimersByTimeAsync(300);
+    const result = await pending;
+
+    expect(result.success).toBe(false);
+    expect(result.freedMb).toBe(0);
+    expect(result.reason).toBe('hostHeapUnmeasurable');
+    expect(result.details).toContainEqual({ key: 'hostHeapUnmeasurable' });
+  });
+
+  it('reports the bytes the JS heap really dropped', async () => {
+    vi.useFakeTimers();
+    let bytes = 20 * MB;
+    stubHeap(() => bytes);
+
+    const pending = executeRealPurge();
+    bytes = 12.5 * MB;
+    await vi.advanceTimersByTimeAsync(300);
+    const result = await pending;
+
+    expect(result.success).toBe(true);
+    expect(result.freedMb).toBe(7.5);
+    expect(result.details).toContainEqual({
+      key: 'hostHeapLine',
+      params: { initial: 20, final: 12.5, freed: 7.5 }
+    });
+  });
+
+  it('reports zero when the heap grew instead of inventing a release', async () => {
+    vi.useFakeTimers();
+    let bytes = 10 * MB;
+    stubHeap(() => bytes);
+
+    const pending = executeRealPurge();
+    bytes = 12 * MB;
+    await vi.advanceTimersByTimeAsync(300);
+    const result = await pending;
+
+    expect(result.success).toBe(true);
+    expect(result.freedMb).toBe(0);
+    expect(result.details).toContainEqual({
+      key: 'hostHeapLine',
+      params: { initial: 10, final: 12, freed: 0 }
+    });
   });
 });

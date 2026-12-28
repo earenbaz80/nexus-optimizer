@@ -117,8 +117,8 @@ export const RealTimeMonitor: React.FC = () => {
   // only from the host snapshot.
   const detectedCores = hostInfo?.cpuCoresCount ?? null;
   const detectedSpeed = hostInfo?.cpuSpeedMhz || (cpuDetails?.mhz) || null;
-  const detectedVendor = cpuDetails?.vendor || (hostInfo?.cpuModel?.toLowerCase().includes('intel') ? 'GenuineIntel' : hostInfo?.cpuModel?.toLowerCase().includes('amd') ? 'AuthenticAMD' : 'Host Processor');
-  const detectedModel = cpuDetails?.modelName || hostInfo?.cpuModel || t('rtmHostProcessor');
+  const detectedVendor = cpuDetails?.vendor || t('measurementUnavailable');
+  const detectedModel = cpuDetails?.modelName || hostInfo?.cpuModel || t('measurementUnavailable');
   const detectedArch = cpuDetails?.architecture || hostInfo?.arch || cpuIdentity.architecture;
 
   const resolvedCpu = {
@@ -137,6 +137,7 @@ export const RealTimeMonitor: React.FC = () => {
     clflushBytes: cpuDetails?.clflushBytes ?? null,
     addressSizes: cpuDetails?.addressSizes ?? null,
     virtualization: cpuDetails?.virtualization ?? null,
+    virtualizationEnabled: cpuDetails?.virtualizationEnabled ?? null,
     keyInstructions: cpuDetails?.keyInstructions ?? null,
     allFlagsCount: cpuDetails?.allFlagsCount ?? null,
     architecture: detectedArch ?? null
@@ -150,6 +151,7 @@ export const RealTimeMonitor: React.FC = () => {
 
   const resolvedRam = {
     ramType: ramDetails?.ramType ?? null,
+    channels: ramDetails?.channels ?? null,
     totalBytes: ramDetails?.totalBytes ?? (totalRamMb * 1024 * 1024),
     totalKb: ramDetails?.totalKb ?? (totalRamMb * 1024),
     totalMb: totalRamMb,
@@ -300,7 +302,7 @@ export const RealTimeMonitor: React.FC = () => {
                           .replace('{threads}', resolvedCpu.threads != null ? String(resolvedCpu.threads) : t('measurementUnavailable'))}
                       </span>
                       <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1.5 py-0.5 border border-cyan-400 font-bold">
-                        {resolvedCpu.ghz}
+                        {resolvedCpu.ghz ?? t('measurementUnavailable')}
                       </span>
                     </div>
                   </div>
@@ -314,7 +316,7 @@ export const RealTimeMonitor: React.FC = () => {
                     <MarqueeText text={resolvedCpu.modelName} className="text-white font-bold text-xs" />
                     <div className="text-[10px] text-slate-300 flex justify-between border-t border-cyan-500/20 pt-1">
                       <span>{t('rtmArchitecture')} <strong className="text-cyan-300">{resolvedCpu.architecture ?? t('measurementUnavailable')}</strong></span>
-                      <span>{t('rtmBaseClock')} <strong className="text-yellow-300">{resolvedCpu.mhz} MHz</strong></span>
+                      <span>{t('rtmBaseClock')} <strong className="text-yellow-300">{resolvedCpu.mhz != null ? `${resolvedCpu.mhz} MHz` : t('measurementUnavailable')}</strong></span>
                     </div>
                   </div>
 
@@ -356,14 +358,18 @@ export const RealTimeMonitor: React.FC = () => {
                     </div>
                     <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">{t('rtmAddressing')}</span>
-                      <span className="text-yellow-300 font-bold">{resolvedCpu.addressSizes}</span>
+                      <span className="text-yellow-300 font-bold">{resolvedCpu.addressSizes ?? t('measurementUnavailable')}</span>
                     </div>
                     <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">{t('rtmVirtualization')}</span>
                       <span className="text-emerald-300 font-bold">
                         {resolvedCpu.virtualization
-                          ? t('rtmVirtActive').replace('{name}', resolvedCpu.virtualization.split(' ')[0])
-                          : '—'}
+                          ? resolvedCpu.virtualizationEnabled === false
+                            ? t('rtmVirtInactive').replace('{name}', resolvedCpu.virtualization)
+                            : resolvedCpu.virtualizationEnabled === true
+                              ? t('rtmVirtActive').replace('{name}', resolvedCpu.virtualization)
+                              : resolvedCpu.virtualization
+                          : t('measurementUnavailable')}
                       </span>
                     </div>
                   </div>
@@ -391,7 +397,7 @@ export const RealTimeMonitor: React.FC = () => {
 
                   <div className="text-[10px] text-slate-300 flex justify-between items-center bg-[var(--panel-deep)] p-1.5 border border-cyan-500/30">
                     <span>{t('rtmIpcBenchmark')} <strong className="text-emerald-300 font-bold">{realReport.hardware.cpuBenchmarkIpcScore} pts</strong></span>
-                    <span className="text-slate-400">{t('rtmStepping')} {resolvedCpu.stepping}</span>
+                    <span className="text-slate-400">{t('rtmStepping')} {resolvedCpu.stepping ?? t('measurementUnavailable')}</span>
                   </div>
                 </div>
 
@@ -431,8 +437,8 @@ export const RealTimeMonitor: React.FC = () => {
                       />
                     )}
                     <div className="text-[10px] text-slate-300 flex justify-between border-t border-cyan-500/20 pt-1">
-                      <span>{t('rtmUsedLabel')} <strong className="text-yellow-300">{resolvedRam.usedMb} MB</strong></span>
-                      <span>{t('rtmFreeLabel')} <strong className="text-emerald-300">{resolvedRam.freeMb} MB</strong></span>
+                      <span>{t('rtmUsedLabel')} <strong className="text-yellow-300">{resolvedRam.totalMb > 0 ? `${resolvedRam.usedMb} MB` : t('measurementUnavailable')}</strong></span>
+                      <span>{t('rtmFreeLabel')} <strong className="text-emerald-300">{resolvedRam.totalMb > 0 ? `${resolvedRam.freeMb} MB` : t('measurementUnavailable')}</strong></span>
                       <span>{t('rtmOsCache')} <strong className="text-cyan-300">{resolvedRam.cachedMb != null ? `${resolvedRam.cachedMb} MB` : t('measurementUnavailable')}</strong></span>
                     </div>
                   </div>
@@ -441,7 +447,7 @@ export const RealTimeMonitor: React.FC = () => {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px]">
                     <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">{t('rtmPhysicalCapacity')}</span>
-                      <span className="text-yellow-300 font-bold">{resolvedRam.totalKb.toLocaleString()} KB</span>
+                      <span className="text-yellow-300 font-bold">{resolvedRam.totalMb > 0 ? `${resolvedRam.totalKb.toLocaleString()} KB` : t('measurementUnavailable')}</span>
                     </div>
                     <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">{t('rtmPageSize')}</span>
@@ -454,6 +460,10 @@ export const RealTimeMonitor: React.FC = () => {
                     <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">{t('rtmBusWidth')}</span>
                       <span className="text-emerald-300 font-bold">{resolvedRam.busWidth || t('measurementUnavailable')}</span>
+                    </div>
+                    <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
+                      <span className="text-slate-400 block">{t('rtmChannels')}</span>
+                      <span className="text-cyan-200 font-bold">{resolvedRam.channels != null ? String(resolvedRam.channels) : t('measurementUnavailable')}</span>
                     </div>
                     <div className="bg-[var(--panel-btn)] p-1.5 border border-cyan-500/30">
                       <span className="text-slate-400 block">{t('rtmSharedMemory')}</span>
@@ -490,7 +500,7 @@ export const RealTimeMonitor: React.FC = () => {
                         {t('rtmArchitecture')} <span className="text-cyan-300 font-bold">{resolvedRam.architecture ?? t('measurementUnavailable')}</span>
                       </p>
                       <p className="text-slate-300">
-                        {t('rtmKernelAllocator')} <span className="text-yellow-300 font-mono">{resolvedRam.allocator}</span>
+                        {t('rtmKernelAllocator')} <span className="text-yellow-300 font-mono">{resolvedRam.allocator ?? t('measurementUnavailable')}</span>
                       </p>
                       {realReport.hardware.heapMemoryLimitMb && (
                         <p className="text-slate-300">
@@ -502,7 +512,7 @@ export const RealTimeMonitor: React.FC = () => {
 
                   <div className="flex items-center justify-between gap-2 pt-0.5">
                     <span className="text-[10px] text-slate-300">
-                      {t('rtmAvailableForProcesses')} <strong className="text-emerald-300">{resolvedRam.availableMb} MB</strong>
+                      {t('rtmAvailableForProcesses')} <strong className="text-emerald-300">{resolvedRam.totalMb > 0 ? `${resolvedRam.availableMb} MB` : t('measurementUnavailable')}</strong>
                     </span>
                     <button
                       onClick={purgeRamNow}
@@ -521,14 +531,14 @@ export const RealTimeMonitor: React.FC = () => {
                 <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0 overflow-hidden">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
                     <span className="flex items-center gap-1 min-w-0 leading-tight"><Zap className="w-3.5 h-3.5 text-cyan-300 shrink-0" /> <span className="break-words">{t('rtmGpuCard')}</span></span>
-                    <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1 leading-tight max-w-full break-words">{realReport.hardware.webglVersion}</span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1 leading-tight max-w-full break-words">{realReport.hardware.gpuDetected ? realReport.hardware.webglVersion : t('measurementUnavailable')}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
                     <p className="text-white font-bold leading-snug break-words [overflow-wrap:anywhere]">
-                      {realReport.hardware.gpuDetected ? realReport.hardware.gpuRenderer : t('measurementUnavailable')}
+                      {hostInfo?.gpuDetails?.name || (realReport.hardware.gpuDetected ? realReport.hardware.gpuRenderer : t('measurementUnavailable'))}
                     </p>
-                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmVendor')} <span className="text-cyan-300">{realReport.hardware.gpuVendor}</span></p>
-                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmMaxTexture')} <span className="text-yellow-300">{realReport.hardware.maxTextureSize}px</span></p>
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmVendor')} <span className="text-cyan-300">{hostInfo?.gpuDetails?.vendor || (realReport.hardware.gpuDetected ? realReport.hardware.gpuVendor : t('measurementUnavailable'))}</span></p>
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmMaxTexture')} <span className="text-yellow-300">{realReport.hardware.gpuDetected && realReport.hardware.maxTextureSize > 0 ? `${realReport.hardware.maxTextureSize}px` : t('measurementUnavailable')}</span></p>
                   </div>
                 </div>
 
@@ -822,18 +832,18 @@ export const RealTimeMonitor: React.FC = () => {
         <LiquidGlassCard className="p-3 space-y-2 min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 text-xs font-bold border-b border-cyan-500/40 pb-1">
             <span className="min-w-0 text-cyan-300 flex items-center gap-1 leading-tight break-words">
-              <Cpu className="w-3.5 h-3.5 shrink-0" /> CPU: {resolvedCpu.vendor}
+              <Cpu className="w-3.5 h-3.5 shrink-0" /> CPU: {resolvedCpu.vendor ?? t('measurementUnavailable')}
             </span>
-            <span className="ml-auto shrink-0 text-right leading-tight text-yellow-300">{resolvedCpu.mhz != null ? `${resolvedCpu.mhz} MHz` : '—'}{telemetry.cpuTemp != null ? ` · ${telemetry.cpuTemp}°C` : ''}</span>
+            <span className="ml-auto shrink-0 text-right leading-tight text-yellow-300">{resolvedCpu.mhz != null ? `${resolvedCpu.mhz} MHz` : t('measurementUnavailable')}{telemetry.cpuTemp != null ? ` · ${telemetry.cpuTemp}°C` : ` · ${t('measurementUnavailable')}`}</span>
           </div>
 
           <div className="space-y-0.5">
-            <p className="text-[11px] text-white font-bold leading-snug break-words">{resolvedCpu.modelName}</p>
+            <p className="text-[11px] text-white font-bold leading-snug break-words">{resolvedCpu.modelName ?? t('measurementUnavailable')}</p>
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[10px] text-slate-300">
               <span className="min-w-0 leading-snug break-words">
                 {resolvedCpu.cores != null ? t('rtmCores').replace('{count}', String(resolvedCpu.cores)) : t('measurementUnavailable')} / {resolvedCpu.threads != null ? t('rtmThreads').replace('{count}', String(resolvedCpu.threads)) : t('measurementUnavailable')}
               </span>
-              <span className="ml-auto shrink-0 text-cyan-300 font-bold">{resolvedCpu.ghz}</span>
+              <span className="ml-auto shrink-0 text-cyan-300 font-bold">{resolvedCpu.ghz ?? t('measurementUnavailable')}</span>
             </div>
           </div>
 
@@ -874,7 +884,7 @@ export const RealTimeMonitor: React.FC = () => {
             <span className="text-[9px] text-slate-400 block leading-snug break-words">
               {t(ramSourceKeys(hostInfo?.platform).note)}
             </span>
-            <p className="text-xs text-white font-bold leading-snug break-words">{resolvedRam.ramType || '—'}</p>
+            <p className="text-xs text-white font-bold leading-snug break-words">{resolvedRam.ramType ?? t('measurementUnavailable')}</p>
             <div className="space-y-0.5 text-xs text-slate-300">
               <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                 <span className="shrink-0 whitespace-nowrap">{t('rtmFreeLabel')}</span>
@@ -928,7 +938,7 @@ export const RealTimeMonitor: React.FC = () => {
             </p>
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[10px] text-slate-300">
               <span className="min-w-0 leading-snug break-words">
-                {hostInfo?.gpuDetails?.vendor || realReport?.hardware.gpuVendor || t('measurementUnavailable')}
+                {hostInfo?.gpuDetails?.vendor || (realReport?.hardware.gpuDetected ? realReport.hardware.gpuVendor : null) || t('measurementUnavailable')}
               </span>
               <span className="ml-auto shrink-0 text-cyan-300 font-bold">
                 {hostInfo?.gpuDetails?.refreshRateHz != null

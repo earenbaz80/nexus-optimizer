@@ -7,22 +7,24 @@
 4. ✅ Presets visible (show what each preset includes)
 
 ## Phase 2: Core Features (High Impact, Medium Effort)
-5. Real system optimization (disk cleanup, event log cleanup, thumbnail cache)
-6. Windows Update management UI (dedicated panel)
-7. Batch app install (checkboxes + install all selected)
+5. ⚠️ Parcial — Real system optimization (disk cleanup, event log cleanup, thumbnail cache): temp/system temp and thumbnail cache cleanup report real bytes; disk cleanup runs through the `cleanmgr` tweak. Falta: limpieza del registro de eventos (hoy solo se lee para el tiempo de arranque, no se borra).
+6. ✅ Windows Update management UI (dedicated panel)
+7. ✅ Batch app install (checkboxes + install all selected)
 
 ## Phase 3: Quality (High Impact, High Effort)
-8. Tests of integration (endpoints, IPC)
-9. Backup/restore of configuration
-10. i18n complete (4 components remaining)
+8. ✅ Tests of integration (endpoints, IPC) — API gate, rate limit, token gate and IPC tests exist and pass.
+9. ✅ Backup/restore of configuration — export/import controls added to Settings and covered by `configBackup.test.tsx`.
+10. ✅ i18n complete (4 components remaining) — 7 languages, 1514 keys, `npm run check:i18n` passes.
 
 ## Phase 4: Polish (Low Impact, High Effort)
-11. Dark/light mode UI (CSS for light theme)
-12. Strict migration complete (reduce remaining `any`)
-13. Monitoreo en tiempo real robusto (network, disk, GPU temp charts)
+11. ✅ Dark/light mode UI (CSS for light theme)
+12. ✅ Strict migration complete (reduce remaining `any`) — `strict: true`, `tsc --noEmit` passes.
+13. ⚠️ Parcial — Monitoreo en tiempo real robusto (network, disk, GPU temp charts): CPU/RAM y disco/red mantienen muestras reales y huecos. Falta: gráfico de temperatura GPU (hoy solo se muestra el valor cuando el host lo informa).
 
 ## Current Progress
-- Phase 1: In progress (privacy tweaks)
-- Phase 2: Not started
-- Phase 3: Not started
-- Phase 4: Not started
+- Phase 1: Complete
+- Phase 2: Partial (item 5: falta limpieza del registro de eventos)
+- Phase 3: Complete
+- Phase 4: Partial (item 13: falta gráfico de temperatura GPU)
+
+Last verified: 2026-12-28.

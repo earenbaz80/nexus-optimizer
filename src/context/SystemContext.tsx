@@ -63,6 +63,7 @@ import {
   type ScanReadings
 } from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
+import { computeHealthScore } from '../shared/healthReading';
 import { describeActions, incompleteRunMessage } from '../shared/actions';
 import { buildAuditTexts, rebuildAuditTexts, type AuditTextRecord } from '../shared/auditLog';
 import { hostText, type HostMessage } from '../shared/hostMessages';
@@ -696,24 +697,6 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => { cancelled = true; };
   }, []);
 
-  // Recompute health score from the host lists only. With nothing read there is
-  // nothing to score, so the marker stays and no panel shows a number.
-  useEffect(() => {
-    if (registryItems.length + startupItems.length === 0) {
-      setHealthScore(Number.NaN);
-      return;
-    }
-    const unfixedRegistry = registryItems.filter((i) => !i.isFixed).length;
-    const enabledStartup = startupItems.filter((i) => i.enabled).length;
-    let score = 100;
-    score -= unfixedRegistry * 2;
-    score -= enabledStartup * 1;
-    if (hostInfo && typeof hostInfo.cpuTemp === 'number' && hostInfo.cpuTemp > 80) {
-      score -= 5;
-    }
-    score = Math.max(0, Math.min(100, score));
-    setHealthScore(score);
-  }, [registryItems, startupItems, hostInfo]);
   const [isRefreshingProcesses, setIsRefreshingProcesses] = useState<boolean>(false);
 
   // Telemetry state: nothing is reported until a probe answers. No 42% RAM, no
@@ -740,6 +723,32 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     historyTimeSeries: [],
     history: { cpu: [], ram: [], disk: [], net: [] }
   });
+
+  // Recompute health score from the host lists and live host readings only.
+  // With nothing read there is nothing to score, so the marker stays and no
+  // panel shows a number.
+  useEffect(() => {
+    if (registryItems.length + startupItems.length === 0) {
+      setHealthScore(Number.NaN);
+      return;
+    }
+    const unfixedRegistry = registryItems.filter((i) => !i.isFixed).length;
+    const enabledStartup = startupItems.filter((i) => i.enabled).length;
+    const recentCpu = telemetry.history.cpu.slice(-3);
+    const cpuSustainedPercent =
+      recentCpu.length > 0
+        ? recentCpu.reduce((sum, value) => sum + value, 0) / recentCpu.length
+        : telemetry.cpuTotal;
+    const score = computeHealthScore({
+      unfixedRegistry,
+      enabledStartup,
+      cpuSustainedPercent,
+      ramPercentage: hostInfo?.memPercentage ?? telemetry.ramPercentage,
+      diskBusyPercent: hostInfo?.diskStats?.diskTimePercent ?? null,
+      cpuTemp: hostInfo?.cpuTemp ?? telemetry.cpuTemp
+    });
+    setHealthScore(score);
+  }, [registryItems, startupItems, hostInfo, telemetry.history.cpu, telemetry.cpuTotal, telemetry.ramPercentage, telemetry.cpuTemp]);
 
   /** Maps a host software entry to the uninstaller view model (single source). */
   const toInstalledApp = (s: any): InstalledAppItem => ({
@@ -986,7 +995,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ? host.cpuCoresUsage
           : prev.cpuCores;
 
-        const realCpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : prev.cpuTemp;
+        const realCpuTemp = host
+          ? (typeof host.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : null)
+          : prev.cpuTemp;
         const realGpuTemp = prev.gpuTemp;
         const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
         const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
@@ -1110,7 +1121,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ? host.cpuCoresUsage
               : prev.cpuCores;
 
-          const realCpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : prev.cpuTemp;
+          const realCpuTemp = host
+            ? (typeof host.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : null)
+            : prev.cpuTemp;
           const realGpuTemp = prev.gpuTemp;
           const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
           const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
