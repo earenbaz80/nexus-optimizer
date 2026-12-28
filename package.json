@@ -93,7 +93,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Nexus Optimizer"
+      "shortcutName": "Nexus Optimizer",
+      "deleteAppDataOnUninstall": true
     },
     "mac": {
       "target": "dmg",

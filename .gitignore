@@ -1,6 +1,7 @@
 node_modules/
 build/*
 !build/icon.ico
+!build/installer.nsh
 dist/
 dist-server/
 dist-electron-build/
