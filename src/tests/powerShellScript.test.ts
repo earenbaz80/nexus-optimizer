@@ -6,6 +6,7 @@ import os from 'os';
 import path from 'path';
 import {
   POWER_SHELL_SCRIPT_BOM,
+  cleanupPowerShellScripts,
   removePowerShellScript,
   sweepStalePowerShellScripts,
   wrapPowerShellScript,
@@ -136,6 +137,21 @@ describe('writePowerShellScript', () => {
     try {
       writePowerShellScript(file, '');
       expect(fs.readFileSync(file).toString('utf8')).toBe(POWER_SHELL_SCRIPT_BOM);
+    } finally {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
+  });
+
+  it('borra al cerrar los scripts registrados que siguen en disco', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-test-close-'));
+    const first = path.join(dir, 'nexus-ps-3000-abc.ps1');
+    const second = path.join(dir, 'nexus-tweak-4000.ps1');
+    try {
+      writePowerShellScript(first, 'exit 0');
+      writePowerShellScript(second, 'exit 0');
+      expect(cleanupPowerShellScripts()).toBeGreaterThanOrEqual(2);
+      expect(fs.existsSync(first)).toBe(false);
+      expect(fs.existsSync(second)).toBe(false);
     } finally {
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
     }

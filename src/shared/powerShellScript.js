@@ -16,6 +16,28 @@ import path from 'path';
 /** byte order mark: Windows PowerShell 5.1 reads a .ps1 without one as ANSI. */
 export const POWER_SHELL_SCRIPT_BOM = '\ufeff';
 
+/** Scripts written by this process that may still need deletion when it exits. */
+const trackedScripts = new Set();
+
+function trackedKey(file) {
+  return path.resolve(String(file));
+}
+
+let exitHookInstalled = false;
+
+/** Also covers the bundled server copy, which main cannot reach directly. */
+function ensureExitHook() {
+  if (exitHookInstalled) return;
+  exitHookInstalled = true;
+  process.once('exit', () => {
+    try {
+      cleanupPowerShellScripts();
+    } catch {
+      // Cleanup never blocks exit.
+    }
+  });
+}
+
 /**
  * Writes a temporary .ps1 as UTF-8 with a BOM.
  *
@@ -28,6 +50,8 @@ export const POWER_SHELL_SCRIPT_BOM = '\ufeff';
  */
 export function writePowerShellScript(file, script) {
   fs.writeFileSync(file, POWER_SHELL_SCRIPT_BOM + String(script ?? ''), 'utf8');
+  trackedScripts.add(trackedKey(file));
+  ensureExitHook();
 }
 
 /** The temporary script names this app writes: any other file is not ours. */
@@ -50,17 +74,47 @@ function sleepSync(ms) {
  * @returns {boolean} true when the file is gone
  */
 export function removePowerShellScript(file, { attempts = 5, waitMs = 40 } = {}) {
+  const key = trackedKey(file);
   for (let i = 0; i < attempts; i += 1) {
     try {
       fs.unlinkSync(file);
+      trackedScripts.delete(key);
       return true;
     } catch (err) {
-      if (err && err.code === 'ENOENT') return true;
+      if (err && err.code === 'ENOENT') {
+        trackedScripts.delete(key);
+        return true;
+      }
       if (i === attempts - 1) return false;
       sleepSync(waitMs);
     }
   }
   return false;
+}
+
+/**
+ * Deletes temporary scripts written by this process that are still on disk.
+ *
+ * A normal close can cut an in-flight PowerShell read before its own cleanup
+ * runs; calling this from the app's quit handlers removes those files while
+ * the process is still alive.
+ *
+ * @param {{ attempts?: number, waitMs?: number }} [options]
+ * @returns {number} how many existing files were deleted
+ */
+export function cleanupPowerShellScripts({ attempts = 5, waitMs = 40 } = {}) {
+  let removed = 0;
+  for (const file of [...trackedScripts]) {
+    let existed = false;
+    try {
+      fs.lstatSync(file);
+      existed = true;
+    } catch {
+      existed = false;
+    }
+    if (removePowerShellScript(file, { attempts, waitMs }) && existed) removed += 1;
+  }
+  return removed;
 }
 
 /**

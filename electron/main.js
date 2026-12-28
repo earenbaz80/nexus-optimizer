@@ -24,7 +24,12 @@ import {
 } from './systemEngine.js';
 import { getCommandById, COMMAND_IDS } from '../src/shared/commandCatalog.js';
 import { detectAdmin } from '../src/shared/privileges.js';
-import { sweepStalePowerShellScripts } from '../src/shared/powerShellScript.js';
+import { cleanupPowerShellScripts, sweepStalePowerShellScripts } from '../src/shared/powerShellScript.js';
+import {
+  cleanupChromiumTempFiles,
+  hashDistAssets,
+  snapshotChromiumTempFiles
+} from '../src/shared/chromiumTempFiles.js';
 import { executeDeepSystemClean } from '../src/shared/systemClean.js';
 import { buildHostPurgeResult } from '../src/shared/hostPurge.js';
 import { registerKillProcessIpc } from './killProcessIpc.js';
@@ -45,6 +50,30 @@ const STABLE_API_PORT = 41837;
 let apiServer = null;
 let apiBase = null;
 let apiSessionToken = null;
+let chromiumTempBaseline = new Set();
+let chromiumAssetHashes = null;
+
+/** Removes the %TEMP% files this run created; safe to call more than once. */
+function cleanupOwnTempArtifacts() {
+  try {
+    const removed = cleanupPowerShellScripts();
+    if (removed > 0) console.log(`[Nexus Optimizer] Scripts temporales borrados al cerrar: ${removed}`);
+  } catch {
+    // Cleanup never blocks closing.
+  }
+  try {
+    if (!chromiumAssetHashes) {
+      chromiumAssetHashes = hashDistAssets(path.join(app.getAppPath(), 'dist'));
+    }
+    const removed = cleanupChromiumTempFiles({
+      baseline: chromiumTempBaseline,
+      hashes: chromiumAssetHashes
+    });
+    if (removed > 0) console.log(`[Nexus Optimizer] Temporales de Chromium borrados: ${removed}`);
+  } catch {
+    // Cleanup never blocks closing.
+  }
+}
 
 // Menu labels follow the app language. The renderer sends the active
 // translations; these defaults match the default language (Spanish).
@@ -462,6 +491,9 @@ registerIpc('system:open-external', async (event, url) => {
 });
 
 app.whenReady().then(async () => {
+  // Remember which Chromium temp copies already exist before this window loads.
+  chromiumTempBaseline = snapshotChromiumTempFiles();
+
   // A read that a forced close cut leaves its temporary .ps1 in %TEMP%. This
   // app owns those names, so it clears its own leftovers when it starts.
   try {
@@ -537,4 +569,14 @@ app.on('before-quit', () => {
     apiServer.close().catch(() => {});
     apiServer = null;
   }
+});
+
+// Chromium helper processes may release their temp files just after the
+// windows close; try at both quit stages so normal closes leave no copies.
+app.on('will-quit', () => {
+  cleanupOwnTempArtifacts();
+});
+
+app.on('quit', () => {
+  cleanupOwnTempArtifacts();
 });
