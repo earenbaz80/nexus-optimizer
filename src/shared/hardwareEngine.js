@@ -64,7 +64,7 @@ try {
   $smi = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
   if ($smi) {
     $raw = & $smi.Source --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>$null | Select-Object -First 1
-    if ($raw -match '^\\s*\\d+\\s*$') { $gpuTemp = [int]$raw.Trim() }
+    if ($raw -match '^\\s*\\d+(?:\\.\\d+)?\\s*$') { $gpuTemp = [int][math]::Round([double]$raw.Trim()) }
   }
 } catch {}
 if ($null -eq $gpuTemp) {

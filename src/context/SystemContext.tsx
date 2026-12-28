@@ -336,6 +336,11 @@ const toRegistryItems = (rows: any[] | null | undefined): RegistryItem[] => {
 
 const SystemContext = createContext<SystemContextType | undefined>(undefined);
 
+/** Temperature in °C from a host field, or null when it is not a valid reading. */
+function readTemperature(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
 export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTabState, setActiveTabState] = useState<NavigationTab>('dashboard');
   const [boostProfile, setBoostProfileState] = useState<BoostProfile>('balanced');
@@ -996,12 +1001,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ? host.cpuCoresUsage
           : prev.cpuCores;
 
-        const realCpuTemp = host
-          ? (typeof host.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : null)
-          : prev.cpuTemp;
-        const realGpuTemp = host
-          ? (typeof host.gpuTemp === 'number' && host.gpuTemp > 0 ? host.gpuTemp : null)
-          : prev.gpuTemp;
+        const realCpuTemp = host ? readTemperature(host.cpuTemp) : prev.cpuTemp;
+        const realGpuTemp = host ? readTemperature(host.gpuTemp) : prev.gpuTemp;
         const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
         const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
         const realGpuMemGb = host?.gpuDetails?.vramGb ?? (host?.gpuDetails?.vramMb ? Number((host.gpuDetails.vramMb / 1024).toFixed(1)) : prev.gpuMemoryTotalGb);
@@ -1124,12 +1125,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ? host.cpuCoresUsage
               : prev.cpuCores;
 
-          const realCpuTemp = host
-            ? (typeof host.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : null)
-            : prev.cpuTemp;
-          const realGpuTemp = host
-            ? (typeof host.gpuTemp === 'number' && host.gpuTemp > 0 ? host.gpuTemp : null)
-            : prev.gpuTemp;
+          const realCpuTemp = host ? readTemperature(host.cpuTemp) : prev.cpuTemp;
+          const realGpuTemp = host ? readTemperature(host.gpuTemp) : prev.gpuTemp;
           const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
           const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
           const realGpuMemGb = host?.gpuDetails?.vramGb ?? (host?.gpuDetails?.vramMb ? Number((host.gpuDetails.vramMb / 1024).toFixed(1)) : prev.gpuMemoryTotalGb);
@@ -1154,8 +1151,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const nextNetHistory = full
             ? appendHistoryValue(prev.history.net, pingRes?.latencyMs ?? null)
             : prev.history.net;
+          // A failed host poll is a gap, not a repeated reading.
           const nextGpuTempHistory = full
-            ? appendHistoryValue(prev.history.gpuTemp ?? [], realGpuTemp)
+            ? appendHistoryValue(prev.history.gpuTemp ?? [], host ? realGpuTemp : null)
             : prev.history.gpuTemp ?? [];
 
           return {

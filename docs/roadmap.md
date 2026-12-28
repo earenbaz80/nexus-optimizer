@@ -14,7 +14,7 @@
 ## Phase 3: Quality (High Impact, High Effort)
 8. ✅ Tests of integration (endpoints, IPC) — API gate, rate limit, token gate and IPC tests exist and pass.
 9. ✅ Backup/restore of configuration — export/import controls added to Settings and covered by `configBackup.test.tsx`.
-10. ✅ i18n complete (4 components remaining) — 7 languages, 1514 keys, `npm run check:i18n` passes.
+10. ✅ i18n complete (4 components remaining) — 7 languages, 1516 keys, `npm run check:i18n` passes.
 
 ## Phase 4: Polish (Low Impact, High Effort)
 11. ✅ Dark/light mode UI (CSS for light theme)

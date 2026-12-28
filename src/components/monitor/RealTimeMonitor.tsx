@@ -974,9 +974,7 @@ export const RealTimeMonitor: React.FC = () => {
               <Flame className="w-3.5 h-3.5 shrink-0" /> {t('rtmGpuShort')}
             </span>
             <span className="ml-auto shrink-0 text-right leading-tight text-yellow-300">
-              {telemetry.gpuTemp != null && telemetry.gpuTemp > 0
-                ? `${telemetry.gpuTemp}°C`
-                : t('measurementUnavailable')}
+              {gpuTempReading !== null ? `${gpuTempReading}°C` : t('measurementUnavailable')}
             </span>
           </div>
 

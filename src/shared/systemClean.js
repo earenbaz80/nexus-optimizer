@@ -53,9 +53,7 @@ export const WINDOWS_EVENT_LOGS = ['Application', 'System', 'Security', 'Setup']
  * it as UTF-8. Any name with an accent or an ñ then arrived as U+FFFD and could
  * not be opened. Asking for UTF-8 first keeps the names intact.
  */
-const UTF8_OUTPUT = [
-  `try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}`
-].join('\n');
+const UTF8_OUTPUT = `try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}`;
 
 /**
  * Runs a PowerShell script through `-EncodedCommand`, so the script text is
