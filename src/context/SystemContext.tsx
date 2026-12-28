@@ -1407,7 +1407,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const [purge, clean] = await Promise.all([
       executeRealPurge(),
-      executeRealSystemClean(['user-temp', 'system-temp', 'thumbnail-cache'])
+      executeRealSystemClean(['user-temp', 'system-temp', 'thumbnail-cache', 'event-log'])
     ]);
     setScanProgress(60);
 

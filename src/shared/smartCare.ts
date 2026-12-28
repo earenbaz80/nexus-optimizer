@@ -146,6 +146,7 @@ export interface SummaryTexts {
   purgeNoMb: string;
   purgeNoResult: string;
   cleanApplied: string;
+  eventLogApplied?: string;
   cleanUnconfirmed: string;
 }
 
@@ -162,6 +163,7 @@ export function summaryTexts(t: (key: string) => string): SummaryTexts {
     purgeNoMb: t('smartPurgeNoMb'),
     purgeNoResult: t('smartPurgeNoResult'),
     cleanApplied: t('smartCleanApplied'),
+    eventLogApplied: t('smartEventLogApplied'),
     cleanUnconfirmed: t('smartCleanUnconfirmed')
   };
 }
@@ -282,10 +284,20 @@ export interface PurgeResultLike {
   details?: HostMessage[];
 }
 
+export interface CleanPartLike {
+  target?: string;
+  success?: boolean;
+  freedMb?: unknown;
+  /** Failure reason when this step did not complete. */
+  message?: string;
+}
+
 export interface CleanResultLike {
   success?: boolean;
   freedMb?: unknown;
   details?: string[];
+  /** One entry per step, so a failed step does not hide what another freed. */
+  parts?: CleanPartLike[];
 }
 
 export interface OptimizationCategoryLike {
@@ -345,10 +357,27 @@ export function summarizeOptimization(params: {
     failed.push(purge ? texts.purgeNoMb : texts.purgeNoResult);
   }
 
-  if (clean?.success === true) {
+  let tempCleanRan = false;
+  const cleanParts = Array.isArray(clean?.parts) ? clean.parts : [];
+  if (cleanParts.length > 0) {
+    for (const part of cleanParts) {
+      if (part.success === true) {
+        const partFreed = finiteOrNull(part.freedMb) ?? 0;
+        const template =
+          part.target === 'event-log' ? texts.eventLogApplied ?? texts.cleanApplied : texts.cleanApplied;
+        applied.push(fill(template, { mb: round1(partFreed) }));
+        cleanFreedMb = round1((cleanFreedMb ?? 0) + round1(partFreed));
+        if (part.target !== 'event-log') tempCleanRan = true;
+      } else {
+        failed.push(part.message || texts.cleanUnconfirmed);
+      }
+    }
+    if (clean?.details?.length) details.push(...clean.details.map((text) => ({ text })));
+  } else if (clean?.success === true) {
     const cleanFreed = finiteOrNull(clean.freedMb) ?? 0;
     applied.push(fill(texts.cleanApplied, { mb: round1(cleanFreed) }));
     cleanFreedMb = round1(cleanFreed);
+    tempCleanRan = true;
     if (clean.details?.length) details.push(...clean.details.map((text) => ({ text })));
   } else {
     failed.push(clean?.details?.find((line) => Boolean(line)) || texts.cleanUnconfirmed);
@@ -361,7 +390,7 @@ export function summarizeOptimization(params: {
 
   // Only the junk category has a cleanup that can complete; being selected is not enough.
   const cleanedCategoryIds =
-    clean?.success === true && categories.some((category) => category.selected && category.id === 'junk_files')
+    tempCleanRan && categories.some((category) => category.selected && category.id === 'junk_files')
       ? ['junk_files']
       : [];
 

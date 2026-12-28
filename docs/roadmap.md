@@ -7,7 +7,7 @@
 4. ✅ Presets visible (show what each preset includes)
 
 ## Phase 2: Core Features (High Impact, Medium Effort)
-5. ⚠️ Parcial — Real system optimization (disk cleanup, event log cleanup, thumbnail cache): temp/system temp and thumbnail cache cleanup report real bytes; disk cleanup runs through the `cleanmgr` tweak. Falta: limpieza del registro de eventos (hoy solo se lee para el tiempo de arranque, no se borra).
+5. ✅ Real system optimization (disk cleanup, event log cleanup, thumbnail cache): temp/system temp and thumbnail cache cleanup report real bytes; disk cleanup runs through the `cleanmgr` tweak; the `event-log` clean target clears Application, System, Security and Setup with `wevtutil cl` behind a UAC prompt when needed and reports the megabytes released by the `.evtx` files.
 6. ✅ Windows Update management UI (dedicated panel)
 7. ✅ Batch app install (checkboxes + install all selected)
 
@@ -23,7 +23,7 @@
 
 ## Current Progress
 - Phase 1: Complete
-- Phase 2: Partial (item 5: falta limpieza del registro de eventos)
+- Phase 2: Complete
 - Phase 3: Complete
 - Phase 4: Partial (item 13: falta gráfico de temperatura GPU)
 
