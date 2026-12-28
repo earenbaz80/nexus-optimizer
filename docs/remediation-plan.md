@@ -138,4 +138,4 @@
 
 ---
 
-**Pendientes para cerrar ítems parciales**: roadmap #5 (limpieza del registro de eventos) y roadmap #13 (gráfico de temperatura GPU). Opcional en P2.9: `target-size` de los botones de ventana y `label-content-name-mismatch` en la barra lateral y el botón de purga de RAM.
+**Pendientes para cerrar ítems parciales**: roadmap #13 (gráfico de temperatura GPU). Opcional en P2.9: `target-size` de los botones de ventana y `label-content-name-mismatch` en la barra lateral y el botón de purga de RAM.

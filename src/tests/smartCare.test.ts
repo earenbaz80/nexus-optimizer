@@ -257,4 +257,33 @@ describe('summarizeOptimization', () => {
     expect(summary.applied).toHaveLength(1);
     expect(summary.failed.join(' ')).toMatch(/heap (not measurable|not medible)|Heap JS no medible/i);
   });
+
+  it('keeps the measured temp cleanup when the event log step fails', () => {
+    const summary = summarizeOptimization({
+      purge: { freedMb: 4 },
+      clean: {
+        success: false,
+        freedMb: 120.5,
+        details: ['user-temp: %TEMP%', 'Error limpiando el registro de eventos: permiso denegado'],
+        parts: [
+          { target: 'temp', success: true, freedMb: 120.5 },
+          {
+            target: 'event-log',
+            success: false,
+            freedMb: 0,
+            message: 'Error limpiando el registro de eventos: permiso denegado'
+          }
+        ]
+      },
+      categories: CATEGORIES,
+      afterHost: HOST,
+      texts: SUMMARY_TEXTS
+    });
+
+    expect(summary.success).toBe(false);
+    expect(summary.cleanFreedMb).toBe(120.5);
+    expect(summary.applied).toHaveLength(2);
+    expect(summary.cleanedCategoryIds).toEqual(['junk_files']);
+    expect(summary.failed.join(' ')).toContain('permiso denegado');
+  });
 });
