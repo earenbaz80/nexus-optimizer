@@ -10,12 +10,14 @@
  * reports on Windows.
  *
  * Readiness: the app is launched with `--remote-debugging-port` and the harness
- * polls the renderer DOM until it no longer shows `NEXUS BIOS` and shows the
- * dashboard (`ÍNDICE`; las builds viejas decían `SALUD DEL SISTEMA`). If
- * Chromium never exposes that port, it
- * falls back to waiting for a stable working set: at least `--min-wait` seconds
- * and `stable-window` consecutive samples within `--stable-tolerance` MB, with
- * a constant process count. The method used is recorded in the JSON.
+ * polls the renderer DOM until it no longer shows `NEXUS BIOS` and the real
+ * dashboard is mounted inside `<main>`: one of the seven localized health
+ * headings must be present in `<main>`. A `<main>` with any text (the loading
+ * fallback, a host error or another tab, or the heading copied in the sidebar)
+ * is not enough. If Chromium never exposes that port, it falls back to waiting
+ * for a stable working set: at least `--min-wait` seconds and `stable-window`
+ * consecutive samples within `--stable-tolerance` MB, with a constant process
+ * count. The method used is recorded in the JSON.
  *
  * Usage:
  *   node scripts/measure-working-set.mjs --exe "<path to Nexus Optimizer.exe>"
@@ -182,11 +184,27 @@ function evaluateInRenderer(wsUrl, expression) {
   });
 }
 
+// SmartCareDashboard renders this heading inside `<main>` in every language.
+// Checking any non-empty `<main>` matched the Suspense fallback before the real
+// dashboard mounted; checking the whole body matched the sidebar copy.
+const DASHBOARD_HEADINGS = [
+  'ÍNDICE DE REGISTRO, ARRANQUE Y TEMPERATURA',
+  'REGISTRY, STARTUP AND TEMPERATURE INDEX',
+  'INDEX AUS REGISTRY, AUTOSTART UND TEMPERATUR',
+  'INDICE REGISTRE, DÉMARRAGE ET TEMPÉRATURE',
+  'INDICE REGISTRY, AVVIO E TEMPERATURA',
+  'ÍNDICE DE REGISTRO, INICIALIZAÇÃO E TEMPERATURA',
+  'レジストリ・スタートアップ・温度の指標'
+];
+
 const DASHBOARD_PROBE = `(() => {
   const text = document.body ? document.body.innerText : '';
+  const main = document.querySelector('main');
+  const mainText = main ? (main.innerText || '') : '';
+  const headings = ${JSON.stringify(DASHBOARD_HEADINGS)};
   return {
     bios: text.includes('NEXUS BIOS'),
-    dashboard: text.includes('ÍNDICE') || text.includes('SALUD DEL SISTEMA'),
+    dashboard: Boolean(main) && headings.some((heading) => mainText.includes(heading)),
     preview: text.replace(/\\s+/g, ' ').slice(0, 120)
   };
 })()`;

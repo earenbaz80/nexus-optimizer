@@ -43,12 +43,13 @@ const TABS = [
   ['monitor', '4. Telemetría'], ['startup', '5. Arranque OS'], ['uninstaller', '6. Desinstalador'],
   ['toolkit', '7. Herramientas'], ['settings', '8. Ajustes SYS'], ['tweaks', '11. Tweaks WIN'],
   ['wintools', '12. Win Tools'], ['appinstaller', '13. App Installer'], ['presets', '14. Presets'],
-  ['services', '15. Services'], ['winupdate', '16. Win Update']
+  ['services', '15. Services'], ['winupdate', '16. Win Update'], ['advanced', '17. Herramientas avanzadas']
 ];
 
 const MODALS = [
-  ['CLI', /CLI|Terminal/i], ['Benchmark', /Benchmark|Rendimiento/i], ['Red', /Red|Network|Velocidad/i],
-  ['Privacidad', /Privacidad|Privacy/i], ['Batería', /Bater|Power/i], ['Ayuda', /Ayuda|Help/i]
+  ['CLI', /CLI|Terminal/i], ['Benchmark', /Benchmark|Rendimiento/i], ['Red', /Ping|Jitter|Red|Network|Velocidad/i],
+  ['Privacidad', /Privacidad|Privacy/i], ['Batería', /Bater|Power/i], ['Configuración', /Configuración|Settings/i],
+  ['Ayuda', /Ayuda|Help/i]
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -72,7 +73,7 @@ app.whenReady().then(async () => {
 
   // El tema claro cambia los fondos por gradientes (body, superficies), así que
   // se audita dos veces: con el tema por defecto y con `AUDIT_THEME=light`.
-  await js(`localStorage.setItem('nexus_theme', ${JSON.stringify(THEME)})`);
+  await js(`localStorage.setItem('nexus_theme', ${JSON.stringify(THEME)}); localStorage.setItem('nexus_lang', 'es')`);
   await win.webContents.reload();
   await sleep(1500);
   const inject = () => js(fs.readFileSync(path.join(__dirname, 'audit-contrast.js'), 'utf8') + ';true');
@@ -276,13 +277,33 @@ app.whenReady().then(async () => {
   }
 
   for (const [name, re] of MODALS) {
-    const opened = await js(`(() => {
-      const header = document.querySelector('header');
-      const btn = [...header.querySelectorAll('button')].find((b) => ${re}.test(b.getAttribute('title') || ''));
-      if (!btn) return false;
-      btn.click();
-      return true;
-    })()`);
+    let opened;
+    if (name === 'Ayuda') {
+      const settingsOpened = await js(`(() => {
+        const header = document.querySelector('header');
+        const btn = [...header.querySelectorAll('button')].find((b) => /Configuración|Settings/i.test(b.getAttribute('title') || ''));
+        if (!btn) return false;
+        btn.click();
+        return true;
+      })()`);
+      await sleep(700);
+      opened = settingsOpened && await js(`(() => {
+        const modal = document.querySelector('[class*="fixed inset-0"]');
+        if (!modal) return false;
+        const btn = [...modal.querySelectorAll('button')].find((b) => /Guía de uso|User guide|Guide/i.test((b.innerText || '').trim()));
+        if (!btn) return false;
+        btn.click();
+        return true;
+      })()`);
+    } else {
+      opened = await js(`(() => {
+        const header = document.querySelector('header');
+        const btn = [...header.querySelectorAll('button')].find((b) => ${re}.test(b.getAttribute('title') || ''));
+        if (!btn) return false;
+        btn.click();
+        return true;
+      })()`);
+    }
     if (!opened) {
       report.modals.push({ name, error: 'no se encontró el disparador en el header' });
       continue;

@@ -125,10 +125,10 @@ const TARGETS = [
     id: 'uninstaller',
     label: 'Botón "Desinstalar"',
     tags: ['BUTTON'],
-    openTab: '6. Desinstalador',
+    openTab: '6. ',
     waitAfterTab: 5500,
     byTab: true,
-    expr: "[...document.querySelectorAll('main button')].find((b) => /Desinstalar/i.test(b.innerText || ''))"
+    expr: "[...document.querySelectorAll('main button')].find((b) => /Desinstalar|Uninstall/i.test(b.innerText || ''))"
   },
   {
     id: 'console-input',
