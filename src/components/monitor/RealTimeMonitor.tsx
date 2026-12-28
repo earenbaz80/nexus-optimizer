@@ -100,6 +100,13 @@ export const RealTimeMonitor: React.FC = () => {
   const formatGb = (value: number | null | undefined, digits = 0): string =>
     typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(digits)} GB` : t('measurementUnavailable');
 
+  // The raw devicePixelRatio can have 17 decimals; two are enough and keep the
+  // resolution line inside its card.
+  const formatPixelRatio = (value: number | null | undefined): string =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0
+      ? String(Number(value.toFixed(2)))
+      : t('measurementUnavailable');
+
   const cpuDetails = hostInfo?.cpuDetails || telemetry.cpuDetails;
   const ramDetails = hostInfo?.ramDetails || telemetry.ramDetails;
 
@@ -511,46 +518,45 @@ export const RealTimeMonitor: React.FC = () => {
               {/* === ROW 2: OTHER PHYSICAL HARDWARE COMPONENTS (GPU, DISPLAY, NETWORK, AUDIO, OS, STORAGE) === */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-start gap-2">
                 {/* GPU Card */}
-                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
-                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
-                    <span className="flex items-center gap-1 shrink-0"><Zap className="w-3.5 h-3.5 text-cyan-300" /> {t('rtmGpuCard')}</span>
-                    <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1">{realReport.hardware.webglVersion}</span>
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0 overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 min-w-0 leading-tight"><Zap className="w-3.5 h-3.5 text-cyan-300 shrink-0" /> <span className="break-words">{t('rtmGpuCard')}</span></span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1 leading-tight max-w-full break-words">{realReport.hardware.webglVersion}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
-                    <MarqueeText
-                      text={realReport.hardware.gpuDetected ? realReport.hardware.gpuRenderer : t('measurementUnavailable')}
-                      className="text-white font-bold"
-                    />
-                    <p className="text-slate-300 text-[10px]">{t('rtmVendor')} <span className="text-cyan-300">{realReport.hardware.gpuVendor}</span></p>
-                    <p className="text-slate-300 text-[10px]">{t('rtmMaxTexture')} <span className="text-yellow-300">{realReport.hardware.maxTextureSize}px</span></p>
+                    <p className="text-white font-bold leading-snug break-words [overflow-wrap:anywhere]">
+                      {realReport.hardware.gpuDetected ? realReport.hardware.gpuRenderer : t('measurementUnavailable')}
+                    </p>
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmVendor')} <span className="text-cyan-300">{realReport.hardware.gpuVendor}</span></p>
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmMaxTexture')} <span className="text-yellow-300">{realReport.hardware.maxTextureSize}px</span></p>
                   </div>
                 </div>
 
                 {/* Display & Monitor Card */}
-                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
-                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
-                    <span className="flex items-center gap-1 shrink-0"><Monitor className="w-3.5 h-3.5 text-cyan-300" /> {t('rtmDisplayCard')}</span>
-                    <span className="text-[10px] bg-[var(--chrome)] text-yellow-300 px-1">{realReport.hardware.refreshRateDetected ? `${realReport.hardware.refreshRateHz} Hz` : t('measurementUnavailable')}</span>
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0 overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 min-w-0 leading-tight"><Monitor className="w-3.5 h-3.5 text-cyan-300 shrink-0" /> <span className="break-words">{t('rtmDisplayCard')}</span></span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-yellow-300 px-1 leading-tight max-w-full break-words">{realReport.hardware.refreshRateDetected ? `${realReport.hardware.refreshRateHz} Hz` : t('measurementUnavailable')}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
-                    <p className="text-white font-bold">
+                    <p className="text-white font-bold leading-snug break-words">
                       {realReport.hardware.screenDetected
                         ? t('rtmScreenResolution')
                             .replace('{width}', String(realReport.hardware.screenWidth))
                             .replace('{height}', String(realReport.hardware.screenHeight))
-                            .replace('{ratio}', String(realReport.hardware.pixelRatio))
+                            .replace('{ratio}', formatPixelRatio(realReport.hardware.pixelRatio))
                         : t('rtmResolution').replace('{value}', t('measurementUnavailable'))}
                     </p>
-                    <p className="text-slate-300 text-[10px]">{t('rtmColorGamut')} <span className="text-cyan-300">{realReport.hardware.colorGamutDetected ? (realReport.hardware.colorGamutP3 ? t('rtmGamutP3') : 'sRGB') : t('measurementUnavailable')}</span> {realReport.hardware.screenDetected ? `(${realReport.hardware.colorDepth}-Bit)` : ''}</p>
-                    <p className="text-slate-300 text-[10px]">{t('rtmMonitorType')} <span className="text-yellow-300">{t('rtmDesktopDisplay')}</span></p>
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmColorGamut')} <span className="text-cyan-300">{realReport.hardware.colorGamutDetected ? (realReport.hardware.colorGamutP3 ? t('rtmGamutP3') : 'sRGB') : t('measurementUnavailable')}</span> {realReport.hardware.screenDetected ? `(${realReport.hardware.colorDepth}-Bit)` : ''}</p>
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmMonitorType')} <span className="text-yellow-300">{t('rtmDesktopDisplay')}</span></p>
                   </div>
                 </div>
 
                 {/* Audio Subsystem Card */}
-                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
-                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
-                    <span className="flex items-center gap-1 shrink-0"><Monitor className="w-3.5 h-3.5 text-cyan-300" /> {t('rtmAudioCard')}</span>
-                    <div className="flex items-center gap-1 shrink-0">
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0 overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 min-w-0 leading-tight"><Monitor className="w-3.5 h-3.5 text-cyan-300 shrink-0" /> <span className="break-words">{t('rtmAudioCard')}</span></span>
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
                       <button
                         type="button"
                         onClick={readAudioOutput}
@@ -560,7 +566,7 @@ export const RealTimeMonitor: React.FC = () => {
                       >
                         {isProbingAudio ? t('rtmReading') : t('rtmReadAudio')}
                       </button>
-                      <span className="text-[10px] bg-[var(--chrome)] text-emerald-400 px-1">
+                      <span className="text-[10px] bg-[var(--chrome)] text-emerald-400 px-1 leading-tight max-w-full break-words">
                         <MeasuredValue
                           reading={audioReading}
                           format={(audio) => `${audio.sampleRate} Hz`}
@@ -570,7 +576,7 @@ export const RealTimeMonitor: React.FC = () => {
                     </div>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
-                    <p className="text-white font-bold">
+                    <p className="text-white font-bold leading-snug break-words">
                       {t('rtmDspAudio')} <MeasuredValue
                         reading={audioReading}
                         format={(audio) =>
@@ -584,12 +590,12 @@ export const RealTimeMonitor: React.FC = () => {
                           .replace('{latency}', t('measurementUnavailable'))}
                       />
                     </p>
-                    <p className="text-slate-300 text-[10px]">{t('rtmDevices')} <span className="text-emerald-300">
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmDevices')} <span className="text-emerald-300">
                       {t('rtmSpeakersMics')
                         .replace('{speakers}', String(realReport.hardware.speakersCount ?? t('measurementUnavailable')))
                         .replace('{mics}', String(realReport.hardware.microphonesCount ?? t('measurementUnavailable')))}
                     </span></p>
-                    <p className="text-slate-300 text-[10px]">{t('rtmCamerasGamepads')} <span className="text-yellow-300">
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmCamerasGamepads')} <span className="text-yellow-300">
                       {t('rtmCamerasGamepadsValue')
                         .replace('{cameras}', String(realReport.hardware.camerasCount ?? t('measurementUnavailable')))
                         .replace('{gamepads}', String(realReport.hardware.gamepadsCount))}
@@ -598,18 +604,18 @@ export const RealTimeMonitor: React.FC = () => {
                 </div>
 
                 {/* Network & Power Card */}
-                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
-                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
-                    <span className="flex items-center gap-1 shrink-0"><Wifi className="w-3.5 h-3.5 text-cyan-300" /> {t('rtmNetworkPowerCard')}</span>
-                    <span className="text-[10px] bg-[var(--chrome)] text-emerald-300 px-1">{realReport.hardware.connectionTypeDetected ? realReport.hardware.connectionType : t('measurementUnavailable')}</span>
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0 overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 min-w-0 leading-tight"><Wifi className="w-3.5 h-3.5 text-cyan-300 shrink-0" /> <span className="break-words">{t('rtmNetworkPowerCard')}</span></span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-emerald-300 px-1 leading-tight max-w-full break-words">{realReport.hardware.connectionTypeDetected ? realReport.hardware.connectionType : t('measurementUnavailable')}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
-                    <p className="text-white font-bold">
+                    <p className="text-white font-bold leading-snug break-words">
                       {t('rtmNetLatency')
                         .replace('{down}', realReport.hardware.downlinkSpeedDetected ? `${realReport.hardware.downlinkSpeedMbps} Mbps` : t('measurementUnavailable'))
                         .replace('{latency}', realReport.hardware.rttDetected ? `${realReport.hardware.rttLatencyMs} ms` : t('measurementUnavailable'))}
                     </p>
-                    <p className="text-slate-300 text-[10px]">
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">
                       {t('rtmPower')}{' '}
                       <span className="text-yellow-300">
                         {powerReading === null
@@ -619,7 +625,7 @@ export const RealTimeMonitor: React.FC = () => {
                             : `${t('rtmPowerBattery')} ${powerReading.levelPct}%`}
                       </span>
                     </p>
-                    <p className="text-slate-300 text-[10px]">{t('rtmHardwareApis')} <span className="text-emerald-300">{[
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmHardwareApis')} <span className="text-emerald-300">{[
                       realReport.hardware.hasWebAssembly && 'WASM',
                       realReport.hardware.hasWebGPU && 'WebGPU',
                       realReport.hardware.hasBluetooth && 'Bluetooth',
@@ -629,27 +635,27 @@ export const RealTimeMonitor: React.FC = () => {
                 </div>
 
                 {/* Operating System & Host Card */}
-                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
-                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
-                    <span className="flex items-center gap-1 shrink-0"><ShieldCheck className="w-3.5 h-3.5 text-cyan-300" /> {t('rtmOsCard')}</span>
-                    <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1">{realReport.software.is64Bit ? '64-BIT' : '32-BIT'}</span>
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0 overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 min-w-0 leading-tight"><ShieldCheck className="w-3.5 h-3.5 text-cyan-300 shrink-0" /> <span className="break-words">{t('rtmOsCard')}</span></span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-cyan-300 px-1 leading-tight max-w-full break-words">{realReport.software.is64Bit ? '64-BIT' : '32-BIT'}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
                     <MarqueeText text={hostInfo?.distro || `${realReport.software.osName} ${realReport.software.osVersion}`} className="text-white font-bold" />
-                    <p className="text-slate-300 text-[10px]">{t('rtmKernel')} <span className="text-cyan-300">{hostInfo?.release || t('measurementUnavailable')}</span> ({hostInfo?.arch || t('measurementUnavailable')})</p>
-                    <p className="text-slate-300 text-[10px]">{t('rtmBrowser')} <span className="text-yellow-300">{realReport.software.browserName} ({realReport.software.engineName})</span></p>
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmKernel')} <span className="text-cyan-300">{hostInfo?.release || t('measurementUnavailable')}</span> ({hostInfo?.arch || t('measurementUnavailable')})</p>
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmBrowser')} <span className="text-yellow-300">{realReport.software.browserName} ({realReport.software.engineName})</span></p>
                   </div>
                 </div>
 
                 {/* Storage & File System Card */}
-                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0">
-                  <div className="flex items-center justify-between text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
-                    <span className="flex items-center gap-1 shrink-0"><HardDrive className="w-3.5 h-3.5 text-cyan-300" /> {t('rtmStorageCard')}</span>
-                    <span className="text-[10px] bg-[var(--chrome)] text-emerald-300 px-1">{formatGb(realReport.hardware.storageQuotaGb)}</span>
+                <div className="border border-cyan-500/50 bg-[var(--panel-bar)] p-2 space-y-1 min-w-0 overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-yellow-300 font-bold border-b border-cyan-500/30 pb-0.5">
+                    <span className="flex items-center gap-1 min-w-0 leading-tight"><HardDrive className="w-3.5 h-3.5 text-cyan-300 shrink-0" /> <span className="break-words">{t('rtmStorageCard')}</span></span>
+                    <span className="text-[10px] bg-[var(--chrome)] text-emerald-300 px-1 leading-tight max-w-full break-words">{formatGb(realReport.hardware.storageQuotaGb)}</span>
                   </div>
                   <div className="space-y-0.5 text-[11px] min-w-0">
-                    <p className="text-white font-bold">{t('rtmStorageQuota')} {formatGb(realReport.hardware.storageQuotaGb)}</p>
-                    <p className="text-slate-300 text-[10px]">{t('rtmDiskUsed')} <span className="text-yellow-300">{formatGb(realReport.hardware.storageUsedGb, 2)}</span></p>
+                    <p className="text-white font-bold leading-snug break-words">{t('rtmStorageQuota')} {formatGb(realReport.hardware.storageQuotaGb)}</p>
+                    <p className="text-slate-300 text-[10px] leading-snug break-words">{t('rtmDiskUsed')} <span className="text-yellow-300">{formatGb(realReport.hardware.storageUsedGb, 2)}</span></p>
                     {/* No "main partition" row: this card reads the app origin's
                         storage estimate, and the browser reports no partition. */}
                   </div>
