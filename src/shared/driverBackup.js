@@ -107,9 +107,10 @@ function hasNoFiles(dir) {
  * @param {string} listFile
  * @param {string} logFile
  * @param {string} [stopFile]
+ * @param {string} [pnputil] command that installs a package, for tests
  * @returns {string}
  */
-export function restoreScript(listFile, logFile, stopFile) {
+export function restoreScript(listFile, logFile, stopFile, pnputil = 'pnputil.exe') {
   // The list is read with .NET, because Get-Content hands back wrapped objects
   // that ended up inside the JSON line. Each line carries the package name and
   // the Windows text, so a failure can be shown with its reason.
@@ -121,7 +122,7 @@ export function restoreScript(listFile, logFile, stopFile) {
     'foreach ($inf in $items) {',
     ...(stopFile ? [`  if ([System.IO.File]::Exists(${psQuote(stopFile)})) { break }`] : []),
     '  if (-not $inf) { continue }',
-    '  $text = (& pnputil.exe /add-driver $inf /install 2>&1 | Out-String)',
+    `  $text = (& ${psQuote(pnputil)} /add-driver $inf /install 2>&1 | Out-String)`,
     '  $code = $LASTEXITCODE',
     '  if ($null -eq $code) { $code = 1 }',
     '  $reason = ($text -replace "\\s+", " ").Trim()',

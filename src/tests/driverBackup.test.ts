@@ -131,13 +131,16 @@ describe('restore batch', () => {
     fs.writeFileSync(first, 'not a package');
     fs.writeFileSync(second, 'not a package either');
     fs.writeFileSync(listFile, [first, second].join('\r\n'), 'utf8');
-    fs.writeFileSync(scriptFile, restoreScript(listFile, logFile), 'utf8');
+    // A fake installer keeps the test about the log the batch writes, not about
+    // pnputil or the driver store: the real tool could take seconds or try to
+    // touch the store of the CI runner (it once went past 5 s there).
+    const fake = path.join(dir, 'fake-pnputil.cmd');
+    fs.writeFileSync(fake, '@echo off\r\necho Failed to add driver package: %*\r\nexit /b 5\r\n', 'utf8');
+    fs.writeFileSync(scriptFile, restoreScript(listFile, logFile, undefined, fake), 'utf8');
 
-    // Without administrator rights every package fails, and that is enough: the
-    // test checks the log the batch writes, not the install.
     execFileSync('powershell.exe', [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptFile
-    ], { timeout: 120000, windowsHide: true });
+    ], { timeout: 30000, windowsHide: true });
 
     const rows = readRestoreLog(logFile);
     expect(rows).toHaveLength(2);
