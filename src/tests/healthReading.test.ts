@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatHealthCoverage, readHealthScore } from '../shared/healthReading';
+import { computeHealthScore, formatHealthCoverage, readHealthScore } from '../shared/healthReading';
 
 /**
  * The score is computed from the host registry/startup lists. These tests pin
@@ -41,6 +41,45 @@ describe('readHealthScore', () => {
         healthSampleCount: 8
       })
     ).toEqual({ available: true, value: { score: 92, sampleCount: 8 } });
+  });
+});
+
+describe('computeHealthScore', () => {
+  it('deducts only for real registry, startup and measured load', () => {
+    expect(
+      computeHealthScore({
+        unfixedRegistry: 3,
+        enabledStartup: 2,
+        cpuSustainedPercent: null,
+        ramPercentage: null,
+        diskBusyPercent: null,
+        cpuTemp: null
+      })
+    ).toBe(92);
+
+    expect(
+      computeHealthScore({
+        unfixedRegistry: 0,
+        enabledStartup: 0,
+        cpuSustainedPercent: 95,
+        ramPercentage: 95,
+        diskBusyPercent: 95,
+        cpuTemp: 85
+      })
+    ).toBe(70);
+  });
+
+  it('does not penalize metrics below the thresholds or unmeasured values', () => {
+    expect(
+      computeHealthScore({
+        unfixedRegistry: 0,
+        enabledStartup: 0,
+        cpuSustainedPercent: 85,
+        ramPercentage: 90,
+        diskBusyPercent: 90,
+        cpuTemp: 80
+      })
+    ).toBe(100);
   });
 });
 

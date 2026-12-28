@@ -9,7 +9,9 @@ import {
   Globe, 
   Monitor,
   Bell,
-  CheckCircle2
+  CheckCircle2,
+  Download,
+  Upload
 } from 'lucide-react';
 import { LANGUAGE_LABELS, Language } from '../../i18n/translations';
 
@@ -30,8 +32,12 @@ export const SystemSettings: React.FC = () => {
     telemetryAlertThreshold,
     setTelemetryAlertThreshold,
     desktopNotifPermission,
-    requestDesktopNotificationPermission
+    requestDesktopNotificationPermission,
+    exportConfig,
+    importConfig
   } = useSystem();
+
+  const importInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const handleRequestNotif = async () => {
     const perm = await requestDesktopNotificationPermission();
@@ -239,6 +245,49 @@ export const SystemSettings: React.FC = () => {
                 </button>
               )}
             </div>
+          </div>
+        </LiquidGlassCard>
+      </CollapsibleSection>
+
+      {/* Configuration backup and restore (roadmap #9) */}
+      <CollapsibleSection
+        id="settings-config-backup"
+        title={t('configBackupTitle')}
+        icon={<Download className="w-3.5 h-3.5" />}
+        defaultOpen={false}
+        contentClassName="pt-2"
+      >
+        <LiquidGlassCard className="space-y-3">
+          <p className="text-[10px] text-slate-300">{t('configBackupDesc')}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={exportConfig}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 text-xs font-semibold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {t('configBackupExport')}
+            </button>
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-yellow-300/10 border border-yellow-300/40 text-yellow-300 hover:bg-yellow-300/20 text-xs font-semibold cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              {t('configBackupImport')}
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              aria-label={t('configBackupImport')}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void importConfig(file);
+                event.target.value = '';
+              }}
+            />
           </div>
         </LiquidGlassCard>
       </CollapsibleSection>
