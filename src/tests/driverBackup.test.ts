@@ -131,13 +131,16 @@ describe('restore batch', () => {
     fs.writeFileSync(first, 'not a package');
     fs.writeFileSync(second, 'not a package either');
     fs.writeFileSync(listFile, [first, second].join('\r\n'), 'utf8');
-    fs.writeFileSync(scriptFile, restoreScript(listFile, logFile), 'utf8');
+    // A fake installer keeps the test about the log the batch writes, not about
+    // pnputil or the driver store: the real tool could take seconds or try to
+    // touch the store of the CI runner (it once went past 5 s there).
+    const fake = path.join(dir, 'fake-pnputil.cmd');
+    fs.writeFileSync(fake, '@echo off\r\necho Failed to add driver package: %*\r\nexit /b 5\r\n', 'utf8');
+    fs.writeFileSync(scriptFile, restoreScript(listFile, logFile, undefined, fake), 'utf8');
 
-    // Without administrator rights every package fails, and that is enough: the
-    // test checks the log the batch writes, not the install.
     execFileSync('powershell.exe', [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptFile
-    ], { timeout: 120000, windowsHide: true });
+    ], { timeout: 60000, windowsHide: true });
 
     const rows = readRestoreLog(logFile);
     expect(rows).toHaveLength(2);
@@ -145,7 +148,9 @@ describe('restore batch', () => {
     // The Windows text travels with the package, so a failure can show why.
     expect(rows.map((row) => row.name)).toEqual(['oem1.inf', 'oem2.inf']);
     expect(rows.every((row) => row.reason.length > 0)).toBe(true);
-  });
+    // El CI midió 6,2 s para este test: casi todo es el arranque de Windows
+    // PowerShell en el runner. El resto de los tests que lo lanzan ya usa 60 s.
+  }, 60000);
 
   it('reads the log with a byte order mark and skips a cut line', () => {
     const dir = tempDir('log');
