@@ -35,6 +35,8 @@ describe('wrapPowerShellScript', () => {
   });
 
   // End-to-end con PowerShell real: comandos inocuos, sin tocar el sistema.
+  // El arranque de Windows PowerShell en el CI midió hasta 6,7 s en otros
+  // tests; estos llevan el mismo margen de 60 s.
   it.skipIf(process.platform !== 'win32')(
     'un comando que falla adentro termina con código distinto de cero',
     async () => {
@@ -51,7 +53,8 @@ describe('wrapPowerShellScript', () => {
       } finally {
         try { fs.unlinkSync(file); } catch { /* ignore */ }
       }
-    }
+    },
+    60000
   );
 
   it.skipIf(process.platform !== 'win32')(
@@ -69,7 +72,8 @@ describe('wrapPowerShellScript', () => {
       } finally {
         try { fs.unlinkSync(file); } catch { /* ignore */ }
       }
-    }
+    },
+    60000
   );
 });
 
