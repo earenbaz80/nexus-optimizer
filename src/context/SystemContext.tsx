@@ -1234,9 +1234,28 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       earlyTimer = setTimeout(() => void earlySample(attempt + 1), 300);
     };
     earlyTimer = setTimeout(() => void earlySample(0), 2000);
-    const interval = setInterval(() => void sampleHost(), TELEMETRY_POLL_MS);
+    // The interval is re-anchored when the window becomes visible: restoring it
+    // samples once and moves the next tick a full interval away, so the old
+    // timer cannot fire 1 s later and ping twice. While hidden the interval
+    // stops too, not only the sample guard.
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const startInterval = () => {
+      if (interval) clearInterval(interval);
+      interval = setInterval(() => void sampleHost(), TELEMETRY_POLL_MS);
+    };
+    const stopInterval = () => {
+      if (!interval) return;
+      clearInterval(interval);
+      interval = null;
+    };
+    startInterval();
     const onVisibilityChange = () => {
-      if (isTelemetryVisible(currentVisibility())) void sampleHost();
+      if (isTelemetryVisible(currentVisibility())) {
+        startInterval();
+        void sampleHost();
+      } else {
+        stopInterval();
+      }
     };
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
@@ -1245,7 +1264,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       isCancelled = true;
       if (earlyTimer) clearTimeout(earlyTimer);
-      clearInterval(interval);
+      stopInterval();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
