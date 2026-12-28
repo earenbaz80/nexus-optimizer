@@ -15,6 +15,7 @@
 import type { ScanCategory } from '../types/system';
 import { unavailableText } from './measurement';
 import type { HostMessage } from './hostMessages';
+import { translateStored } from '../i18n/translations';
 
 const MB = 1024 * 1024;
 
@@ -273,7 +274,10 @@ export function summarizeScan(readings: ScanReadings, texts: SummaryTexts): Scan
 }
 
 export interface PurgeResultLike {
+  success?: unknown;
   freedMb?: unknown;
+  /** i18n key explaining a failed purge, e.g. when the heap is not measurable. */
+  reason?: unknown;
   /** Our detail lines keep their key; the host's stay as text. */
   details?: HostMessage[];
 }
@@ -329,7 +333,11 @@ export function summarizeOptimization(params: {
   let cleanFreedMb: number | null = null;
 
   const purgeFreed = finiteOrNull(purge?.freedMb);
-  if (purgeFreed !== null) {
+  if (purge?.success === false) {
+    const reasonKey = typeof purge.reason === 'string' && purge.reason ? purge.reason : null;
+    failed.push(reasonKey ? translateStored(reasonKey) : texts.purgeNoMb);
+    if (purge?.details?.length) details.push(...purge.details);
+  } else if (purgeFreed !== null) {
     applied.push(fill(texts.purgeApplied, { mb: round1(purgeFreed) }));
     purgeFreedMb = round1(purgeFreed);
     if (purge?.details?.length) details.push(...purge.details);

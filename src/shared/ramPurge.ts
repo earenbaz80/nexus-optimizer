@@ -16,7 +16,10 @@ import { hostText, type HostMessage } from './hostMessages';
 
 /** Fields of the renderer-side purge (JS heap and web caches). */
 export interface HeapPurgeLike {
+  success?: unknown;
   freedMb?: unknown;
+  /** i18n key explaining a failed purge, e.g. when the heap is not measurable. */
+  reason?: unknown;
   /** Our detail lines keep their key; the host's stay as text. */
   details?: HostMessage[];
 }
@@ -86,7 +89,11 @@ export function summarizeRamPurge(params: {
   let freedMb = 0;
 
   const heapFreed = finiteOrNull(purge?.freedMb);
-  if (heapFreed !== null) {
+  if (purge?.success === false) {
+    const reasonKey = typeof purge.reason === 'string' && purge.reason ? purge.reason : null;
+    failed.push(translateStored(reasonKey ?? 'ramPurgeNoMb'));
+    if (purge?.details?.length) details.push(...purge.details);
+  } else if (heapFreed !== null) {
     // Un delta negativo no es una liberación: se informa 0, no un valor inflado.
     const measured = Math.max(0, heapFreed);
     applied.push(hostText({ key: 'ramPurgeStep', params: { mb: round1(measured) } }, translateStored));

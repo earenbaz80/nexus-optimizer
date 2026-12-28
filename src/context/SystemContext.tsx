@@ -986,7 +986,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ? host.cpuCoresUsage
           : prev.cpuCores;
 
-        const realCpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : prev.cpuTemp;
+        const realCpuTemp = host
+          ? (typeof host.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : null)
+          : prev.cpuTemp;
         const realGpuTemp = prev.gpuTemp;
         const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
         const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
@@ -1110,7 +1112,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ? host.cpuCoresUsage
               : prev.cpuCores;
 
-          const realCpuTemp = typeof host?.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : prev.cpuTemp;
+          const realCpuTemp = host
+            ? (typeof host.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : null)
+            : prev.cpuTemp;
           const realGpuTemp = prev.gpuTemp;
           const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
           const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;

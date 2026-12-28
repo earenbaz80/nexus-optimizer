@@ -216,28 +216,30 @@ export interface TelemetryPoint {
 }
 
 export interface RealCpuDetailed {
-  vendor: string;
-  modelName: string;
-  family: string;
-  model: string;
-  stepping: string;
-  cores: number;
-  threads: number;
-  mhz: number;
-  ghz: string;
-  cacheKb: number;
-  cacheMb: number;
-  bogomips: number;
-  clflushBytes: number;
-  addressSizes: string;
-  virtualization: string;
-  keyInstructions: string[];
-  allFlagsCount: number;
-  architecture: string;
+  vendor: string | null;
+  modelName: string | null;
+  family: string | null;
+  model: string | null;
+  stepping: string | null;
+  cores: number | null;
+  threads: number | null;
+  mhz: number | null;
+  ghz: string | null;
+  cacheKb: number | null;
+  cacheMb: number | null;
+  bogomips: number | null;
+  clflushBytes: number | null;
+  addressSizes: string | null;
+  virtualization: string | null;
+  virtualizationEnabled: boolean | null;
+  keyInstructions: string[] | null;
+  allFlagsCount: number | null;
+  architecture: string | null;
 }
 
 export interface RealRamDetailed {
-  ramType: string;
+  ramType: string | null;
+  channels: number | null;
   totalBytes: number;
   totalKb: number;
   totalMb: number;
@@ -259,18 +261,18 @@ export interface RealRamDetailed {
   pageSizeKb: number | null;
   /** Module bus width is not read anywhere, so it stays null. */
   busWidth: string | null;
-  architecture: string;
-  allocator: string;
+  architecture: string | null;
+  allocator: string | null;
 }
 
 export interface RealGpuDetailed {
-  name: string;
-  vendor: string;
-  driverVersion: string;
-  vramMb: number;
-  vramGb: number;
-  refreshRateHz: number;
-  clockMhz?: number;
+  name: string | null;
+  vendor: string | null;
+  driverVersion: string | null;
+  vramMb: number | null;
+  vramGb: number | null;
+  refreshRateHz: number | null;
+  clockMhz?: number | null;
 }
 
 export interface TelemetryData {

@@ -320,7 +320,7 @@ export const SmartCareDashboard: React.FC = () => {
               <div className="bg-[var(--panel-deep)] border border-cyan-400/60 p-2 text-xs text-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-chakra">
                 <span className="inline-flex items-center gap-1.5"><Laptop className="w-4 h-4 text-cyan-300 shrink-0" /><strong className="text-white text-xs sm:text-[13px]">{realReport.software.osName} {realReport.software.osVersion}</strong></span>
                 <span className="inline-flex items-center gap-1.5"><Zap className="w-4 h-4 text-yellow-300 shrink-0" /><strong className="text-cyan-300 text-xs sm:text-[13px]">{telemetry.cpuDetails?.modelName || cpuSummary}</strong></span>
-                <span className="inline-flex items-center gap-1.5"><Gamepad2 className="w-4 h-4 text-rose-300 shrink-0" /><strong className="text-yellow-300 text-xs sm:text-[13px]">{telemetry.gpuDetails?.name || realReport.hardware.gpuRenderer}</strong></span>
+                <span className="inline-flex items-center gap-1.5"><Gamepad2 className="w-4 h-4 text-rose-300 shrink-0" /><strong className="text-yellow-300 text-xs sm:text-[13px]">{telemetry.gpuDetails?.name || (realReport.hardware.gpuDetected ? realReport.hardware.gpuRenderer : t('measurementUnavailable'))}</strong></span>
                 <span className="inline-flex items-center gap-1.5"><Cpu className="w-4 h-4 text-emerald-300 shrink-0" /><strong className="text-emerald-300 text-xs sm:text-[13px]"><MeasuredValue reading={ramReading} format={(ram) => `${ram.gb} GB RAM`} fallback={`RAM ${t('measurementUnavailable')}`} /></strong></span>
               </div>
             )}

@@ -246,12 +246,19 @@ export async function auditRealClientStorage(): Promise<RealStorageAudit> {
 /**
  * Execute real cache purging and memory garbage collection cycle
  */
-export async function executeRealPurge(): Promise<{ freedMb: number; details: HostMessage[] }> {
+export async function executeRealPurge(): Promise<{
+  success: boolean;
+  freedMb: number;
+  /** i18n key for the failure when the heap could not be measured. */
+  reason?: string;
+  details: HostMessage[];
+}> {
   const details: HostMessage[] = [];
-  let initialMemMb = 0;
-  if ((performance as { memory?: { usedJSHeapSize: number } }).memory) {
-    initialMemMb = Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize || 0) / (1024 * 1024));
-  }
+  const readHeapBytes = (): number | null => {
+    const value = (performance as { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize;
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+  };
+  const initialBytes = readHeapBytes();
 
   // 1. Purge CacheStorage entries
   let deletedCachesCount = 0;
@@ -295,21 +302,23 @@ export async function executeRealPurge(): Promise<{ freedMb: number; details: Ho
 
   await new Promise((r) => setTimeout(r, 300));
 
-  let finalMemMb = 0;
-  if ((performance as { memory?: { usedJSHeapSize: number } }).memory) {
-    finalMemMb = Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize || 0) / (1024 * 1024));
+  const finalBytes = readHeapBytes();
+  if (initialBytes === null || finalBytes === null) {
+    details.push({ key: 'hostHeapUnmeasurable' });
+    return { success: false, freedMb: 0, reason: 'hostHeapUnmeasurable', details };
   }
 
   // Solo cuenta como liberado lo que el heap realmente bajó; si subió, no se
   // reporta una "liberación" que no ocurrió.
-  const freedMb = Number(Math.max(0, initialMemMb - finalMemMb).toFixed(1));
-  details.push(
-    initialMemMb === 0 && finalMemMb === 0
-      ? { key: 'hostHeapUnmeasurable' }
-      : { key: 'hostHeapLine', params: { initial: initialMemMb, final: finalMemMb, freed: freedMb } }
-  );
+  const freedMb = Number((Math.max(0, initialBytes - finalBytes) / (1024 * 1024)).toFixed(2));
+  const initialMb = Number((initialBytes / (1024 * 1024)).toFixed(1));
+  const finalMb = Number((finalBytes / (1024 * 1024)).toFixed(1));
+  details.push({
+    key: 'hostHeapLine',
+    params: { initial: initialMb, final: finalMb, freed: Number(freedMb.toFixed(1)) }
+  });
 
-  return { freedMb, details };
+  return { success: true, freedMb, details };
 }
 
 let discoveredApiBase: string | null = null;
