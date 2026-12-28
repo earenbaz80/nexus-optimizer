@@ -169,6 +169,9 @@ describe('buscadores de espacio', () => {
     expect(await scanEmptyFolders({ root: bad })).toMatchObject({ success: false, errorKey: 'advInvalidRoot' });
   });
 
+  // Estos tres tests lanzan Windows PowerShell real: en el CI este grupo midió
+  // hasta 3735 ms en un solo test por el arranque del proceso. Mismo margen de
+  // 60 s que el resto de los tests que lo lanzan.
   it.runIf(process.platform === 'win32')('devuelve la ruta con acentos y ñ tal como está en disco', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'nexus-scan-utf8-'));
     // Windows writes the name; the test asks for the same one back.
@@ -189,7 +192,7 @@ describe('buscadores de espacio', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 60000);
 
   it.runIf(process.platform === 'win32')('agrupa los repetidos que están en una carpeta con nombre acentuado', async () => {
     const base = mkdtempSync(join(tmpdir(), 'nexus-dupes-utf8-'));
@@ -213,7 +216,7 @@ describe('buscadores de espacio', () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 60000);
 
   it('escanea archivos grandes y carpetas vacías en una carpeta real', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'nexus-scan-'));
@@ -237,7 +240,7 @@ describe('buscadores de espacio', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 60000);
 });
 
 describe('isAllowedScanRoot', () => {
