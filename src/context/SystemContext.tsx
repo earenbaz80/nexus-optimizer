@@ -60,6 +60,7 @@ import {
   summarizeScan,
   summarizeOptimization,
   summaryTexts,
+  optimizationCleanTargets,
   type ScanReadings
 } from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
@@ -334,6 +335,11 @@ const toRegistryItems = (rows: any[] | null | undefined): RegistryItem[] => {
 };
 
 const SystemContext = createContext<SystemContextType | undefined>(undefined);
+
+/** Temperature in °C from a host field, or null when it is not a valid reading. */
+function readTemperature(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
 
 export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTabState, setActiveTabState] = useState<NavigationTab>('dashboard');
@@ -721,7 +727,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     netDownMbps: null,
     netUpMbps: null,
     historyTimeSeries: [],
-    history: { cpu: [], ram: [], disk: [], net: [] }
+    history: { cpu: [], ram: [], disk: [], net: [], gpuTemp: [] }
   });
 
   // Recompute health score from the host lists and live host readings only.
@@ -995,10 +1001,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ? host.cpuCoresUsage
           : prev.cpuCores;
 
-        const realCpuTemp = host
-          ? (typeof host.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : null)
-          : prev.cpuTemp;
-        const realGpuTemp = prev.gpuTemp;
+        const realCpuTemp = host ? readTemperature(host.cpuTemp) : prev.cpuTemp;
+        const realGpuTemp = host ? readTemperature(host.gpuTemp) : prev.gpuTemp;
         const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
         const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
         const realGpuMemGb = host?.gpuDetails?.vramGb ?? (host?.gpuDetails?.vramMb ? Number((host.gpuDetails.vramMb / 1024).toFixed(1)) : prev.gpuMemoryTotalGb);
@@ -1121,10 +1125,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ? host.cpuCoresUsage
               : prev.cpuCores;
 
-          const realCpuTemp = host
-            ? (typeof host.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : null)
-            : prev.cpuTemp;
-          const realGpuTemp = prev.gpuTemp;
+          const realCpuTemp = host ? readTemperature(host.cpuTemp) : prev.cpuTemp;
+          const realGpuTemp = host ? readTemperature(host.gpuTemp) : prev.gpuTemp;
           const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
           const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
           const realGpuMemGb = host?.gpuDetails?.vramGb ?? (host?.gpuDetails?.vramMb ? Number((host.gpuDetails.vramMb / 1024).toFixed(1)) : prev.gpuMemoryTotalGb);
@@ -1149,6 +1151,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const nextNetHistory = full
             ? appendHistoryValue(prev.history.net, pingRes?.latencyMs ?? null)
             : prev.history.net;
+          // A failed host poll is a gap, not a repeated reading.
+          const nextGpuTempHistory = full
+            ? appendHistoryValue(prev.history.gpuTemp ?? [], host ? realGpuTemp : null)
+            : prev.history.gpuTemp ?? [];
 
           return {
             ...prev,
@@ -1169,7 +1175,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               cpu: nextCpuHistory,
               ram: nextRamHistory,
               disk: nextDiskHistory,
-              net: nextNetHistory
+              net: nextNetHistory,
+              gpuTemp: nextGpuTempHistory
             },
             cpuDetails: host?.cpuDetails || prev.cpuDetails,
             ramDetails: host?.ramDetails || prev.ramDetails,
@@ -1407,7 +1414,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const [purge, clean] = await Promise.all([
       executeRealPurge(),
-      executeRealSystemClean(['user-temp', 'system-temp', 'thumbnail-cache', 'event-log'])
+      executeRealSystemClean(optimizationCleanTargets(driverPlatform))
     ]);
     setScanProgress(60);
 

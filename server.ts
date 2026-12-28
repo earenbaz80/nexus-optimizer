@@ -29,7 +29,7 @@ import {
 import { getRealProcesses } from './src/shared/processes.js';
 import { getRealDisks } from './src/shared/disks.js';
 import { readNetworkThroughput } from './src/shared/networkStats.js';
-import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getLiveCpuMetrics, cachedWinHw, CPU_SAMPLE_WINDOW_MS } from './src/shared/hardwareEngine.js';
+import { getWindowsHardwareCached, getRealCpuDetails, getRealRamDetails, getRealGpuDetails, getRealGpuTemp, getLiveCpuMetrics, cachedWinHw, CPU_SAMPLE_WINDOW_MS } from './src/shared/hardwareEngine.js';
 import { TWEAKS, getTweakById } from './src/shared/tweaks.js';
 
 /** Last network sample; the counters are refreshed behind each answer. */
@@ -567,6 +567,7 @@ export async function createApp(options: { onUpdaterQuit?: () => void } = {}) {
     const cpuDetails = getRealCpuDetails();
     const ramDetails = getRealRamDetails();
     const gpuDetails = getRealGpuDetails();
+    const gpuTemp = getRealGpuTemp();
     let cpuMetrics = getLiveCpuMetrics();
     if (!cpuMetrics) {
       // No previous sample on the first call: a full sample window measures load.
@@ -619,6 +620,7 @@ export async function createApp(options: { onUpdaterQuit?: () => void } = {}) {
       cpuUsagePercent: cpuMetrics ? cpuMetrics.cpuTotal : null,
       cpuCoresUsage: cpuMetrics ? cpuMetrics.cpuCores : null,
       cpuTemp,
+      gpuTemp,
       // Node reports [0, 0, 0] on Windows, which reads as a real load of zero.
       loadAvg: process.platform === 'linux' ? os.loadavg() : null,
       networkInterfaces: os.networkInterfaces(),

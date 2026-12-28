@@ -14,17 +14,17 @@
 ## Phase 3: Quality (High Impact, High Effort)
 8. ✅ Tests of integration (endpoints, IPC) — API gate, rate limit, token gate and IPC tests exist and pass.
 9. ✅ Backup/restore of configuration — export/import controls added to Settings and covered by `configBackup.test.tsx`.
-10. ✅ i18n complete (4 components remaining) — 7 languages, 1514 keys, `npm run check:i18n` passes.
+10. ✅ i18n complete (4 components remaining) — 7 languages, 1516 keys, `npm run check:i18n` passes.
 
 ## Phase 4: Polish (Low Impact, High Effort)
 11. ✅ Dark/light mode UI (CSS for light theme)
 12. ✅ Strict migration complete (reduce remaining `any`) — `strict: true`, `tsc --noEmit` passes.
-13. ⚠️ Parcial — Monitoreo en tiempo real robusto (network, disk, GPU temp charts): CPU/RAM y disco/red mantienen muestras reales y huecos. Falta: gráfico de temperatura GPU (hoy solo se muestra el valor cuando el host lo informa).
+13. ✅ Monitoreo en tiempo real robusto (network, disk, GPU temp charts): CPU/RAM y disco/red mantienen muestras reales y huecos; el monitor muestra un gráfico de temperatura GPU con la lectura real del host (`nvidia-smi` o sensores de LibreHardwareMonitor/OpenHardwareMonitor por WMI) y "no disponible" cuando no hay sensor.
 
 ## Current Progress
 - Phase 1: Complete
 - Phase 2: Complete
 - Phase 3: Complete
-- Phase 4: Partial (item 13: falta gráfico de temperatura GPU)
+- Phase 4: Complete
 
 Last verified: 2026-12-28.

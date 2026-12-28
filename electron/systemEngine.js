@@ -9,7 +9,7 @@ import { permissionDetail } from '../src/shared/privileges.js';
 import { promisify } from 'util';
 import os from 'os';
 import fs from 'fs';
-import { getRealCpuDetails as _getRealCpuDetails, getRealRamDetails as _getRealRamDetails, getRealGpuDetails as _getRealGpuDetails, getWindowsHardwareCached as _getWindowsHardwareCached, getLiveCpuMetrics as _getLiveCpuMetrics, CPU_SAMPLE_WINDOW_MS } from '../src/shared/hardwareEngine.js';
+import { getRealCpuDetails as _getRealCpuDetails, getRealRamDetails as _getRealRamDetails, getRealGpuDetails as _getRealGpuDetails, getRealGpuTemp as _getRealGpuTemp, getWindowsHardwareCached as _getWindowsHardwareCached, getLiveCpuMetrics as _getLiveCpuMetrics, CPU_SAMPLE_WINDOW_MS } from '../src/shared/hardwareEngine.js';
 import { getRealInstalledApps, getRegisteredApps, getStoreApps, getRealDrivers, getRealRegistryIssues, getRealStartupItems, executeRealUninstall, executeFixRegistryItem, executeToggleStartupItem } from '../src/shared/systemScanner.js';
 import { getRealProcesses } from '../src/shared/processes.js';
 import { getRealDisks } from '../src/shared/disks.js';
@@ -37,6 +37,11 @@ export function getRealRamDetails() {
 /** Real GPU details: via WMI in Electron; null when unavailable. */
 export function getRealGpuDetails() {
   return _getRealGpuDetails();
+}
+
+/** Real GPU temperature in °C, or null when no sensor answered. */
+export function getRealGpuTemp() {
+  return _getRealGpuTemp();
 }
 
 /** Windows cached hardware: valid for 45s, then refetched. Returns null when unavailable. */
@@ -94,6 +99,7 @@ export async function getRealSystemInfo() {
   const cpuDetails = _getRealCpuDetails();
   const ramDetails = _getRealRamDetails();
   const gpuDetails = _getRealGpuDetails();
+  const gpuTemp = _getRealGpuTemp();
 
   let cpuTemp = null;
   if (cached && cached.temp) {
@@ -132,6 +138,7 @@ export async function getRealSystemInfo() {
     cpuUsagePercent: cpuMetrics ? cpuMetrics.cpuTotal : null,
     cpuCoresUsage: cpuMetrics ? cpuMetrics.cpuCores : null,
     cpuTemp,
+    gpuTemp,
     // Node reports [0, 0, 0] on Windows, which reads as a real load.
     loadAvg: isLinux ? os.loadavg() : null,
     networkInterfaces: os.networkInterfaces(),
