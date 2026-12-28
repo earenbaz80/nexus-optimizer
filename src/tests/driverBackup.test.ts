@@ -140,7 +140,7 @@ describe('restore batch', () => {
 
     execFileSync('powershell.exe', [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptFile
-    ], { timeout: 30000, windowsHide: true });
+    ], { timeout: 60000, windowsHide: true });
 
     const rows = readRestoreLog(logFile);
     expect(rows).toHaveLength(2);
@@ -148,7 +148,9 @@ describe('restore batch', () => {
     // The Windows text travels with the package, so a failure can show why.
     expect(rows.map((row) => row.name)).toEqual(['oem1.inf', 'oem2.inf']);
     expect(rows.every((row) => row.reason.length > 0)).toBe(true);
-  });
+    // El CI midió 6,2 s para este test: casi todo es el arranque de Windows
+    // PowerShell en el runner. El resto de los tests que lo lanzan ya usa 60 s.
+  }, 60000);
 
   it('reads the log with a byte order mark and skips a cut line', () => {
     const dir = tempDir('log');
