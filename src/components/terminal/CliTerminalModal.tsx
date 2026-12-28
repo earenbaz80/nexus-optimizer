@@ -267,7 +267,7 @@ ${buildSysInfoText({
             onChange={(e) => setInputVal(e.target.value)}
             placeholder={t('cliTermPlaceholder')}
             className="flex-1 bg-[var(--panel-btn)] border border-cyan-400 px-2 py-1.5 text-xs text-white placeholder-cyan-500/60 focus:outline-none focus:border-yellow-300"
-            autoFocus
+            data-autofocus
           />
           <button
             type="submit"
