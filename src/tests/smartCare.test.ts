@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   buildScanCategories,
   summarizeScan,
-  summarizeOptimization
+  summarizeOptimization,
+  optimizationCleanTargets
 } from '../shared/smartCare';
 import type { ScanTexts, SummaryTexts } from '../shared/smartCare';
 
@@ -63,6 +64,20 @@ const SUMMARY_TEXTS: SummaryTexts = {
   cleanApplied: 'limpieza de temporales ({mb} MB)',
   cleanUnconfirmed: 'El host no confirmó la limpieza de temporales.'
 };
+
+describe('optimizationCleanTargets', () => {
+  it('en Linux no pide el registro de eventos', () => {
+    expect(optimizationCleanTargets('linux')).toEqual(['user-temp', 'system-temp', 'thumbnail-cache']);
+  });
+
+  it('sin plataforma conocida no pide el registro de eventos', () => {
+    expect(optimizationCleanTargets(null)).toEqual(['user-temp', 'system-temp', 'thumbnail-cache']);
+  });
+
+  it('en Windows incluye el registro de eventos', () => {
+    expect(optimizationCleanTargets('windows')).toContain('event-log');
+  });
+});
 
 describe('buildScanCategories', () => {
   it('uses the measured storage counts and bytes, not placeholders', () => {

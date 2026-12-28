@@ -305,6 +305,16 @@ export interface OptimizationCategoryLike {
   selected: boolean;
 }
 
+/**
+ * Clean targets for the one-click optimization. The event log only exists on
+ * Windows: asking for it on Linux makes the run report a failed step.
+ */
+export function optimizationCleanTargets(platform: 'windows' | 'linux' | null | undefined): string[] {
+  const targets = ['user-temp', 'system-temp', 'thumbnail-cache'];
+  if (platform === 'windows') targets.push('event-log');
+  return targets;
+}
+
 export interface OptimizationSummary {
   success: boolean;
   /** Bytes the app buffers released; null when the purge did not measure. */

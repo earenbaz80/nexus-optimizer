@@ -60,6 +60,7 @@ import {
   summarizeScan,
   summarizeOptimization,
   summaryTexts,
+  optimizationCleanTargets,
   type ScanReadings
 } from '../shared/smartCare';
 import { summarizeRamPurge } from '../shared/ramPurge';
@@ -1415,7 +1416,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const [purge, clean] = await Promise.all([
       executeRealPurge(),
-      executeRealSystemClean(['user-temp', 'system-temp', 'thumbnail-cache', 'event-log'])
+      executeRealSystemClean(optimizationCleanTargets(driverPlatform))
     ]);
     setScanProgress(60);
 
