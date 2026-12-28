@@ -37,6 +37,7 @@
     --chart-ram: #ffff55;
     --chart-disk: #55ff55;
     --chart-net: #ff55ff;
+    --chart-temp: #ff9f43;
     --chart-tooltip-bg: #000080;
     --chart-tooltip-ink: #ffffff;
 
@@ -76,6 +77,7 @@
     --chart-ram: #7a3f00;
     --chart-disk: #1f6b3a;
     --chart-net: #8f2a7a;
+    --chart-temp: #a34800;
     --chart-tooltip-bg: #eef4fa;
     --chart-tooltip-ink: #1a1a2e;
 

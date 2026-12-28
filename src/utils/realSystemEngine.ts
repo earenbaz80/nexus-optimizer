@@ -51,6 +51,8 @@ export interface RealHostInfo {
   cpuUsagePercent?: number;
   cpuCoresUsage?: number[];
   cpuTemp?: number;
+  /** GPU temperature in °C read from the host, or null without a sensor. */
+  gpuTemp?: number | null;
   loadAvg: number[];
   networkInterfaces: Record<string, any[]>;
   cpuDetails?: RealCpuDetailed;

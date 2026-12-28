@@ -57,6 +57,24 @@ $gpu = $gpus | Sort-Object @{Expression={
 $physMem = @(Get-CimInstance Win32_PhysicalMemory | Select-Object SMBIOSMemoryType, Speed, ConfiguredClockSpeed, Capacity, Manufacturer, DeviceLocator)
 $temp = (Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue | Select-Object -First 1 Temperature).Temperature
 $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "_Total" } | Select-Object -First 1 DiskReadBytesPerSec, DiskWriteBytesPerSec, PercentDiskTime
+# GPU temperature: vendor tool first, then a hardware monitor's WMI sensors.
+# No value when no sensor answers: null, never an estimate.
+$gpuTemp = $null
+try {
+  $smi = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
+  if ($smi) {
+    $raw = & $smi.Source --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>$null | Select-Object -First 1
+    if ($raw -match '^\\s*\\d+\\s*$') { $gpuTemp = [int]$raw.Trim() }
+  }
+} catch {}
+if ($null -eq $gpuTemp) {
+  foreach ($ns in @('root/LibreHardwareMonitor', 'root/OpenHardwareMonitor')) {
+    try {
+      $sensor = Get-CimInstance -Namespace $ns -ClassName Sensor -ErrorAction Stop | Where-Object { $_.SensorType -eq 'Temperature' -and $_.Name -match 'GPU' } | Select-Object -First 1
+      if ($sensor -and $sensor.Value -gt 0) { $gpuTemp = [int][math]::Round($sensor.Value); break }
+    } catch {}
+  }
+}
 
 [PSCustomObject]@{
   cpu = $cpu
@@ -65,6 +83,7 @@ $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorActi
   gpu = $gpu
   physMem = $physMem
   temp = $temp
+  gpuTemp = $gpuTemp
   disk = $disk
 } | ConvertTo-Json -Depth 4 -Compress
 `;
@@ -401,6 +420,23 @@ export function getRealGpuDetails() {
 }
 
 /**
+ * Reads the GPU temperature from a hardware snapshot. A missing, zero or
+ * negative reading means no sensor answered, so it returns null.
+ * @param {any} snapshot
+ * @returns {number | null}
+ */
+export function readGpuTemp(snapshot) {
+  const value = snapshot && snapshot.gpuTemp;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+}
+
+/** Real GPU temperature in °C from the cached snapshot, or null without a sensor. */
+export function getRealGpuTemp() {
+  if (process.platform !== 'win32') return null;
+  return readGpuTemp(cachedWinHw);
+}
+
+/**
  * Minimum time between two CPU samples. Windows reports CPU times in coarse
  * ticks (~15 ms): readings taken closer than this see a delta of zero or one
  * tick, which reads as a false 0% or 100%. The host is asked for its info by
@@ -467,5 +503,6 @@ export default {
   getRealCpuDetails,
   getRealRamDetails,
   getRealGpuDetails,
+  getRealGpuTemp,
   getLiveCpuMetrics,
 };

@@ -721,7 +721,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     netDownMbps: null,
     netUpMbps: null,
     historyTimeSeries: [],
-    history: { cpu: [], ram: [], disk: [], net: [] }
+    history: { cpu: [], ram: [], disk: [], net: [], gpuTemp: [] }
   });
 
   // Recompute health score from the host lists and live host readings only.
@@ -998,7 +998,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const realCpuTemp = host
           ? (typeof host.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : null)
           : prev.cpuTemp;
-        const realGpuTemp = prev.gpuTemp;
+        const realGpuTemp = host
+          ? (typeof host.gpuTemp === 'number' && host.gpuTemp > 0 ? host.gpuTemp : null)
+          : prev.gpuTemp;
         const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
         const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
         const realGpuMemGb = host?.gpuDetails?.vramGb ?? (host?.gpuDetails?.vramMb ? Number((host.gpuDetails.vramMb / 1024).toFixed(1)) : prev.gpuMemoryTotalGb);
@@ -1124,7 +1126,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const realCpuTemp = host
             ? (typeof host.cpuTemp === 'number' && host.cpuTemp > 0 ? host.cpuTemp : null)
             : prev.cpuTemp;
-          const realGpuTemp = prev.gpuTemp;
+          const realGpuTemp = host
+            ? (typeof host.gpuTemp === 'number' && host.gpuTemp > 0 ? host.gpuTemp : null)
+            : prev.gpuTemp;
           const realDiskRead = typeof host?.diskStats?.readMbps === 'number' ? host.diskStats.readMbps : prev.diskReadMbps;
           const realDiskWrite = typeof host?.diskStats?.writeMbps === 'number' ? host.diskStats.writeMbps : prev.diskWriteMbps;
           const realGpuMemGb = host?.gpuDetails?.vramGb ?? (host?.gpuDetails?.vramMb ? Number((host.gpuDetails.vramMb / 1024).toFixed(1)) : prev.gpuMemoryTotalGb);
@@ -1149,6 +1153,9 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const nextNetHistory = full
             ? appendHistoryValue(prev.history.net, pingRes?.latencyMs ?? null)
             : prev.history.net;
+          const nextGpuTempHistory = full
+            ? appendHistoryValue(prev.history.gpuTemp ?? [], realGpuTemp)
+            : prev.history.gpuTemp ?? [];
 
           return {
             ...prev,
@@ -1169,7 +1176,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               cpu: nextCpuHistory,
               ram: nextRamHistory,
               disk: nextDiskHistory,
-              net: nextNetHistory
+              net: nextNetHistory,
+              gpuTemp: nextGpuTempHistory
             },
             cpuDetails: host?.cpuDetails || prev.cpuDetails,
             ramDetails: host?.ramDetails || prev.ramDetails,

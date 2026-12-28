@@ -302,6 +302,8 @@ export interface TelemetryData {
     disk: number[];
     /** null when the ping did not answer; it is not zero milliseconds. */
     net: (number | null)[];
+    /** GPU temperature in °C per sample; null when the host has no sensor. */
+    gpuTemp?: (number | null)[];
   };
   cpuDetails?: RealCpuDetailed;
   ramDetails?: RealRamDetailed;

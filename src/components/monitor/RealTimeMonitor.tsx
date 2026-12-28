@@ -236,6 +236,19 @@ export const RealTimeMonitor: React.FC = () => {
     }
   ];
 
+  // GPU temperature series: only host readings; gaps stay empty.
+  const gpuTempSeries = telemetry.history.gpuTemp ?? [];
+  const gpuTempData = gpuTempSeries.map((value, idx) => {
+    const total = gpuTempSeries.length;
+    const secondsAgo = total - 1 - idx;
+    return {
+      time: secondsAgo === 0 ? t('rtmNow') : `-${secondsAgo}s`,
+      gpuTemp: value
+    };
+  });
+  const gpuTempReading = telemetry.gpuTemp != null && telemetry.gpuTemp > 0 ? telemetry.gpuTemp : null;
+  const gpuTempAvailable = gpuTempReading !== null || gpuTempData.some((point) => point.gpuTemp != null);
+
   // Map history points for Recharts sparklines
   const sparklineData = telemetry.history.cpu.map((cpuVal, idx) => {
     const total = telemetry.history.cpu.length;
@@ -824,6 +837,45 @@ export const RealTimeMonitor: React.FC = () => {
             </AreaChart>
           </ResponsiveContainer>
         </div>
+      </LiquidGlassCard>
+
+      {/* GPU Temperature Chart */}
+      <LiquidGlassCard variant="elevated" className="p-3">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <Flame className="w-4 h-4 text-amber-300" />
+            <h3 className="text-xs font-bold text-white uppercase">{t('rtmGpuTempChart')}</h3>
+          </div>
+          <span className="text-[11px] text-yellow-300 font-bold">
+            {gpuTempReading !== null ? `${gpuTempReading}°C` : t('measurementUnavailable')}
+          </span>
+        </div>
+        {gpuTempAvailable ? (
+          <div className="w-full h-32 pt-1 bg-[var(--panel-deep)] border border-cyan-500/40 p-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={gpuTempData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorGpuTemp" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="var(--chart-temp)" stopOpacity={0.6} />
+                    <stop offset="95%" stopColor="var(--chart-temp)" stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="time" stroke="var(--chart-ink)" tick={{ fill: 'var(--chart-ink)', fontSize: 10, fontFamily: 'monospace' }} axisLine={{ stroke: 'var(--chart-ink)' }} tickLine={false} />
+                <YAxis domain={['auto', 'auto']} stroke="var(--chart-ink)" tick={{ fill: 'var(--chart-ink)', fontSize: 10, fontFamily: 'monospace' }} axisLine={{ stroke: 'var(--chart-ink)' }} tickLine={false} unit="°C" />
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'var(--chart-tooltip-bg)', borderColor: 'var(--chart-ink)', borderRadius: '0px', color: 'var(--chart-tooltip-ink)', fontSize: '11px', fontFamily: 'monospace' }}
+                  formatter={(val: any) => [val != null ? `${val}°C` : t('measurementUnavailable'), t('rtmGpuTempChart')]}
+                  labelFormatter={(label) => `T: ${label}`}
+                />
+                <Area type="monotone" dataKey="gpuTemp" stroke="var(--chart-temp)" strokeWidth={2} fillOpacity={1} fill="url(#colorGpuTemp)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <div className="w-full h-20 flex items-center justify-center bg-[var(--panel-deep)] border border-cyan-500/40 text-xs text-slate-300">
+            {t('measurementUnavailable')}
+          </div>
+        )}
       </LiquidGlassCard>
 
       {/* Main Hardware Telemetry Grid with MS-DOS Block Progress Bars */}

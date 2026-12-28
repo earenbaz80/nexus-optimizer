@@ -216,11 +216,11 @@ export const Header: React.FC<HeaderProps> = () => {
                   window.close();
                 }
               }}
-              className="w-4 h-4 rounded-full bg-rose-500 hover:bg-rose-400 border border-rose-200/80 flex items-center justify-center text-black font-black cursor-pointer transition-transform hover:scale-110 shadow-[0_0_8px_rgba(244,63,94,0.9)]"
+              className="w-6 h-6 rounded-full bg-rose-500 hover:bg-rose-400 border border-rose-200/80 flex items-center justify-center text-black font-black cursor-pointer transition-transform hover:scale-110 shadow-[0_0_8px_rgba(244,63,94,0.9)]"
               title={t('hdrCloseTitle')}
               aria-label={t('hdrCloseAria')}
             >
-              <X className="w-2.5 h-2.5 text-black stroke-[3]" />
+              <X className="w-3 h-3 text-black stroke-[3]" />
             </button>
 
             <button
@@ -231,11 +231,11 @@ export const Header: React.FC<HeaderProps> = () => {
                   toggleFullscreen();
                 }
               }}
-              className="w-4 h-4 rounded-full bg-amber-400 hover:bg-amber-300 border border-amber-100/80 flex items-center justify-center text-black font-black cursor-pointer transition-transform hover:scale-110 shadow-[0_0_8px_rgba(251,191,36,0.9)]"
+              className="w-6 h-6 rounded-full bg-amber-400 hover:bg-amber-300 border border-amber-100/80 flex items-center justify-center text-black font-black cursor-pointer transition-transform hover:scale-110 shadow-[0_0_8px_rgba(251,191,36,0.9)]"
               title={t('hdrMinTitle')}
               aria-label={t('hdrMinAria')}
             >
-              <Minus className="w-2.5 h-2.5 text-black stroke-[3]" />
+              <Minus className="w-3 h-3 text-black stroke-[3]" />
             </button>
 
             <button
@@ -246,11 +246,11 @@ export const Header: React.FC<HeaderProps> = () => {
                   toggleFullscreen();
                 }
               }}
-              className="w-4 h-4 rounded-full bg-emerald-400 hover:bg-emerald-300 border border-emerald-100/80 flex items-center justify-center text-black font-black cursor-pointer transition-transform hover:scale-110 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+              className="w-6 h-6 rounded-full bg-emerald-400 hover:bg-emerald-300 border border-emerald-100/80 flex items-center justify-center text-black font-black cursor-pointer transition-transform hover:scale-110 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
               title={t('hdrMaxTitle')}
               aria-label={t('hdrMaxAria')}
             >
-              <Square className="w-2 h-2 text-black stroke-[3]" />
+              <Square className="w-2.5 h-2.5 text-black stroke-[3]" />
             </button>
           </div>
 
@@ -459,7 +459,7 @@ export const Header: React.FC<HeaderProps> = () => {
                   total: String(displayRamTotalGb ?? '—'),
                   pct: String(displayRamPct ?? '—')
                 })}
-                aria-label={t('hdrAriaPurgeRam')}
+                aria-label={`${t('hdrAriaPurgeRam')} — RAM: ${displayRamPct ?? '—'}% (${displayRamUsedGb ?? '—'}/${displayRamTotalGb ?? '—'} GB)`}
               >
                 <MemoryStick className={`w-3.5 h-3.5 shrink-0 ${isPurgingRam ? 'animate-spin text-yellow-300' : 'text-cyan-300'}`} />
                 <span className="text-[9px] text-slate-300 font-extrabold hidden md:inline">RAM:</span>

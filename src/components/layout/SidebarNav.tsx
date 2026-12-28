@@ -181,7 +181,7 @@ export const SidebarNav: React.FC = () => {
           }
         }}
         title={item.hotkey ? `${getLabel(item)} [${item.hotkey}]` : getLabel(item)}
-        aria-label={getLabel(item)}
+        aria-label={isSidebarCollapsed ? getLabel(item) : undefined}
         className={`w-full flex items-center cursor-pointer border ${
           isSidebarCollapsed
             ? 'sidebar-collapsed-btn-lift justify-center p-2'
@@ -240,7 +240,7 @@ export const SidebarNav: React.FC = () => {
                   onClick={toggleSidebarCollapse}
                   className="hover:bg-[var(--chrome)] hover:text-cyan-300 p-0.5 border border-black cursor-pointer header-btn-lift flex items-center justify-center shrink-0 ml-1"
                   title={t('title_collapse_sidebar')}
-                  aria-label="Plegar panel lateral"
+                  aria-label={t('title_collapse_sidebar')}
                 >
                   <PanelLeftClose className="w-3.5 h-3.5" />
                 </button>
@@ -250,7 +250,7 @@ export const SidebarNav: React.FC = () => {
                 onClick={toggleSidebarCollapse}
                 className="w-full flex items-center justify-center hover:bg-[var(--chrome)] hover:text-cyan-300 p-0.5 border border-black cursor-pointer header-btn-lift"
                 title={t('title_expand_sidebar')}
-                aria-label="Desplegar panel lateral"
+                aria-label={t('title_expand_sidebar')}
               >
                 <PanelLeftOpen className="w-4 h-4" />
               </button>
