@@ -104,7 +104,7 @@ const AppContent: React.FC = () => {
   // failed and lets the user retry.
   if (hostPhase === 'error') {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
+      <main className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
         <div className="max-w-xl w-full border-4 border-amber-400 bg-[var(--chrome)] p-6 space-y-4 shadow-[0_0_30px_rgba(251,191,36,0.45)]">
           <div className="flex items-center gap-3 border-b-2 border-amber-400 pb-3">
             <AlertTriangle className="w-8 h-8 text-amber-400" />
@@ -141,7 +141,7 @@ const AppContent: React.FC = () => {
             {t('appHostErrorHint')}
           </p>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -149,7 +149,7 @@ const AppContent: React.FC = () => {
   // the host answered: before that, "not read yet" is not "not a desktop".
   if (hasCheckedSystem && !isDesktopEnvironment) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6 selection:bg-rose-500">
+      <main className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6 selection:bg-rose-500">
         <div className="max-w-xl w-full border-4 border-rose-500 bg-[var(--chrome)] p-6 space-y-4 shadow-[0_0_30px_rgba(244,63,94,0.5)]">
           <div className="flex items-center gap-3 border-b-2 border-rose-500 pb-3">
             <ShieldAlert className="w-8 h-8 text-rose-500" />
@@ -181,14 +181,14 @@ const AppContent: React.FC = () => {
             </p>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   // 2. Restriction: Unsupported Operating System (Not Windows or Linux)
   if (hasCheckedSystem && !isSupportedOS) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
+      <main className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
         <div className="max-w-xl w-full border-4 border-rose-600 bg-[var(--chrome)] p-6 space-y-4 shadow-[0_0_30px_rgba(225,29,72,0.5)]">
           <div className="flex items-center gap-3 border-b-2 border-rose-600 pb-3">
             <AlertTriangle className="w-8 h-8 text-rose-500" />
@@ -219,14 +219,14 @@ const AppContent: React.FC = () => {
             </p>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   // 3. Restriction: No Real Hardware Detected (Show Nothing / Empty Guard)
   if (hasCheckedSystem && !isRealHardwareDetected) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
+      <main className="min-h-screen flex flex-col items-center justify-center bg-[var(--panel-softest)] text-white font-mono p-6">
         <div className="max-w-lg w-full border-2 border-yellow-400 bg-[var(--chrome)] p-5 space-y-3 shadow-[0_0_20px_rgba(234,179,8,0.4)]">
           <div className="flex items-center gap-2 border-b border-yellow-500 pb-2">
             <Monitor className="w-6 h-6 text-yellow-400" />
@@ -245,7 +245,7 @@ const AppContent: React.FC = () => {
             <span>{t('appNoHwRetry')}</span>
           </button>
         </div>
-      </div>
+      </main>
     );
   }
 
