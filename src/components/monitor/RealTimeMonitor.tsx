@@ -819,21 +819,21 @@ export const RealTimeMonitor: React.FC = () => {
       {/* Main Hardware Telemetry Grid with MS-DOS Block Progress Bars */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 items-start gap-3">
         {/* CPU Telemetry Card */}
-        <LiquidGlassCard className="p-3 space-y-2">
-          <div className="flex justify-between text-xs font-bold border-b border-cyan-500/40 pb-1">
-            <span className="text-cyan-300 flex items-center gap-1">
-              <Cpu className="w-3.5 h-3.5" /> CPU: {resolvedCpu.vendor}
+        <LiquidGlassCard className="p-3 space-y-2 min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 text-xs font-bold border-b border-cyan-500/40 pb-1">
+            <span className="min-w-0 text-cyan-300 flex items-center gap-1 leading-tight break-words">
+              <Cpu className="w-3.5 h-3.5 shrink-0" /> CPU: {resolvedCpu.vendor}
             </span>
-            <span className="text-yellow-300">{resolvedCpu.mhz != null ? `${resolvedCpu.mhz} MHz` : '—'}{telemetry.cpuTemp != null ? ` · ${telemetry.cpuTemp}°C` : ''}</span>
+            <span className="ml-auto shrink-0 text-right leading-tight text-yellow-300">{resolvedCpu.mhz != null ? `${resolvedCpu.mhz} MHz` : '—'}{telemetry.cpuTemp != null ? ` · ${telemetry.cpuTemp}°C` : ''}</span>
           </div>
 
           <div className="space-y-0.5">
-            <MarqueeText text={resolvedCpu.modelName} className="text-[11px] text-white font-bold" />
-            <div className="flex justify-between text-[10px] text-slate-300">
-              <span>
+            <p className="text-[11px] text-white font-bold leading-snug break-words">{resolvedCpu.modelName}</p>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[10px] text-slate-300">
+              <span className="min-w-0 leading-snug break-words">
                 {resolvedCpu.cores != null ? t('rtmCores').replace('{count}', String(resolvedCpu.cores)) : t('measurementUnavailable')} / {resolvedCpu.threads != null ? t('rtmThreads').replace('{count}', String(resolvedCpu.threads)) : t('measurementUnavailable')}
               </span>
-              <span className="text-cyan-300 font-bold">{resolvedCpu.ghz}</span>
+              <span className="ml-auto shrink-0 text-cyan-300 font-bold">{resolvedCpu.ghz}</span>
             </div>
           </div>
 
@@ -862,22 +862,28 @@ export const RealTimeMonitor: React.FC = () => {
         </LiquidGlassCard>
 
         {/* RAM Liquid Tank Card */}
-        <LiquidGlassCard className="p-3 space-y-2">
-          <div className="flex justify-between text-xs font-bold border-b border-cyan-500/40 pb-1">
-            <span className="text-cyan-300 flex items-center gap-1">
-              <Activity className="w-3.5 h-3.5 text-yellow-300" /> {t('rtmRamCard')}
+        <LiquidGlassCard className="p-3 space-y-2 min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 text-xs font-bold border-b border-cyan-500/40 pb-1">
+            <span className="min-w-0 text-cyan-300 flex items-center gap-1 leading-tight break-words">
+              <Activity className="w-3.5 h-3.5 shrink-0 text-yellow-300" /> {t('rtmRamCard')}
             </span>
-            <span className="text-yellow-300 font-bold">{resolvedRam.totalMb > 0 ? `${resolvedRam.usedMb} / ${resolvedRam.totalMb} MB` : t('measurementUnavailable')}</span>
+            <span className="ml-auto min-w-0 text-right leading-tight break-words text-yellow-300 font-bold">{resolvedRam.totalMb > 0 ? `${resolvedRam.usedMb} / ${resolvedRam.totalMb} MB` : t('measurementUnavailable')}</span>
           </div>
 
-          <div className="space-y-0.5">
-            <span className="text-[9px] text-slate-400 block">
+          <div className="space-y-1">
+            <span className="text-[9px] text-slate-400 block leading-snug break-words">
               {t(ramSourceKeys(hostInfo?.platform).note)}
             </span>
-            <MarqueeText text={resolvedRam.ramType || '—'} className="text-xs text-white font-bold" />
-            <div className="flex justify-between text-xs text-slate-300">
-              <span>{t('rtmFreeLabel')} <strong className="text-emerald-300 font-orbitron">{resolvedRam.freeMb} MB</strong></span>
-              <span>{t('rtmOsCache')} <strong className="text-cyan-300 font-orbitron">{resolvedRam.cachedMb != null ? `${resolvedRam.cachedMb} MB` : t('measurementUnavailable')}</strong></span>
+            <p className="text-xs text-white font-bold leading-snug break-words">{resolvedRam.ramType || '—'}</p>
+            <div className="space-y-0.5 text-xs text-slate-300">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                <span className="shrink-0 whitespace-nowrap">{t('rtmFreeLabel')}</span>
+                <strong className="ml-auto text-right text-emerald-300 font-orbitron">{resolvedRam.freeMb} MB</strong>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                <span className="min-w-0 leading-snug break-words">{t('rtmOsCache')}</span>
+                <strong className="ml-auto min-w-0 text-right leading-snug break-words text-cyan-300 font-orbitron">{resolvedRam.cachedMb != null ? `${resolvedRam.cachedMb} MB` : t('measurementUnavailable')}</strong>
+              </div>
             </div>
           </div>
 
@@ -900,12 +906,12 @@ export const RealTimeMonitor: React.FC = () => {
         </LiquidGlassCard>
 
         {/* GPU Telemetry Card */}
-        <LiquidGlassCard className="p-3 space-y-2">
-          <div className="flex justify-between text-xs font-bold border-b border-cyan-500/40 pb-1">
-            <span className="text-yellow-300 flex items-center gap-1">
-              <Flame className="w-3.5 h-3.5" /> {t('rtmGpuShort')}
+        <LiquidGlassCard className="p-3 space-y-2 min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 text-xs font-bold border-b border-cyan-500/40 pb-1">
+            <span className="min-w-0 text-yellow-300 flex items-center gap-1 leading-tight break-words">
+              <Flame className="w-3.5 h-3.5 shrink-0" /> {t('rtmGpuShort')}
             </span>
-            <span className="text-yellow-300">
+            <span className="ml-auto shrink-0 text-right leading-tight text-yellow-300">
               {telemetry.gpuTemp != null && telemetry.gpuTemp > 0
                 ? `${telemetry.gpuTemp}°C`
                 : t('measurementUnavailable')}
@@ -913,19 +919,18 @@ export const RealTimeMonitor: React.FC = () => {
           </div>
 
           <div className="space-y-0.5">
-            <MarqueeText
-              text={
+            <p className="text-[11px] text-white font-bold leading-snug break-words">
+              {
                 hostInfo?.gpuDetails?.name ||
                 (realReport?.hardware.gpuDetected ? realReport.hardware.gpuRenderer : null) ||
                 t('measurementUnavailable')
               }
-              className="text-[11px] text-white font-bold"
-            />
-            <div className="flex justify-between text-[10px] text-slate-300">
-              <span>
+            </p>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[10px] text-slate-300">
+              <span className="min-w-0 leading-snug break-words">
                 {hostInfo?.gpuDetails?.vendor || realReport?.hardware.gpuVendor || t('measurementUnavailable')}
               </span>
-              <span className="text-cyan-300 font-bold">
+              <span className="ml-auto shrink-0 text-cyan-300 font-bold">
                 {hostInfo?.gpuDetails?.refreshRateHz != null
                   ? `${hostInfo.gpuDetails.refreshRateHz} Hz`
                   : t('measurementUnavailable')}
@@ -934,23 +939,23 @@ export const RealTimeMonitor: React.FC = () => {
           </div>
 
           {/* No GPU usage counter is read on the host: say so instead of a bar. */}
-          <div className="flex justify-between text-[10px] text-slate-300">
-            <span>{t('rtmGpuUsage')}</span>
-            <span className="text-slate-400">{t('measurementUnavailable')}</span>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[10px] text-slate-300">
+            <span className="min-w-0 leading-snug break-words">{t('rtmGpuUsage')}</span>
+            <span className="ml-auto shrink-0 text-slate-400">{t('measurementUnavailable')}</span>
           </div>
 
           <div className="text-[10px] text-slate-300 space-y-0.5 pt-1">
-            <div className="flex justify-between">
-              <span>{t('rtmVram')}</span>
-              <span className="text-cyan-300 font-bold">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <span className="shrink-0">{t('rtmVram')}</span>
+              <span className="ml-auto min-w-0 text-right leading-snug break-words text-cyan-300 font-bold">
                 {hostInfo?.gpuDetails?.vramMb != null
                   ? `${hostInfo.gpuDetails.vramMb} MB`
                   : t('measurementUnavailable')}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span>{t('rtmDriverLabel')}</span>
-              <span className="text-yellow-300 font-bold font-mono">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <span className="shrink-0">{t('rtmDriverLabel')}</span>
+              <span className="ml-auto min-w-0 text-right leading-snug break-words text-yellow-300 font-bold font-mono">
                 {hostInfo?.gpuDetails?.driverVersion || t('measurementUnavailable')}
               </span>
             </div>
@@ -958,32 +963,38 @@ export const RealTimeMonitor: React.FC = () => {
         </LiquidGlassCard>
 
         {/* Disk & Network Card */}
-        <LiquidGlassCard className="p-3 space-y-2">
-          <div className="flex justify-between text-xs font-bold border-b border-cyan-500/40 pb-1">
-            <span className="text-emerald-300 flex items-center gap-1">
-              <HardDrive className="w-3.5 h-3.5" /> {t('rtmDriveC')}
+        <LiquidGlassCard className="p-3 space-y-2 min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 text-xs font-bold border-b border-cyan-500/40 pb-1">
+            <span className="min-w-0 text-emerald-300 flex items-center gap-1 leading-tight break-words">
+              <HardDrive className="w-3.5 h-3.5 shrink-0" /> {t('rtmDriveC')}
             </span>
           </div>
 
           <div className="space-y-0.5">
-            <div className="text-[11px] text-white font-bold">{t('rtmSystemDrive')}</div>
-            <div className="flex justify-between text-[10px] text-slate-300">
-              <span>{t('rtmReadLabel')} <strong className="text-emerald-300">{
-                telemetry.diskReadMbps === null ? t('measurementUnavailable') : `${telemetry.diskReadMbps} MB/s`
-              }</strong></span>
-              <span>{t('rtmWriteLabel')} <strong className="text-yellow-300">{
-                telemetry.diskWriteMbps === null ? t('measurementUnavailable') : `${telemetry.diskWriteMbps} MB/s`
-              }</strong></span>
+            <div className="text-[11px] text-white font-bold leading-snug break-words">{t('rtmSystemDrive')}</div>
+            <div className="space-y-0.5 text-[10px] text-slate-300">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                <span className="shrink-0 whitespace-nowrap">{t('rtmReadLabel')}</span>
+                <strong className="ml-auto text-right text-emerald-300">{
+                  telemetry.diskReadMbps === null ? t('measurementUnavailable') : `${telemetry.diskReadMbps} MB/s`
+                }</strong>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                <span className="shrink-0 whitespace-nowrap">{t('rtmWriteLabel')}</span>
+                <strong className="ml-auto text-right text-yellow-300">{
+                  telemetry.diskWriteMbps === null ? t('measurementUnavailable') : `${telemetry.diskWriteMbps} MB/s`
+                }</strong>
+              </div>
             </div>
           </div>
 
           {/* Throughput has no known maximum, so no bar: the MB/s above are the reading. */}
 
-          <div className="flex justify-between text-xs font-bold pt-1 border-t border-cyan-500/30">
-            <span className="text-cyan-300 flex items-center gap-1">
-              <Wifi className="w-3.5 h-3.5" /> {t('rtmNetLink')}
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold pt-1 border-t border-cyan-500/30">
+            <span className="min-w-0 text-cyan-300 flex items-center gap-1 leading-tight break-words">
+              <Wifi className="w-3.5 h-3.5 shrink-0" /> {t('rtmNetLink')}
             </span>
-            <span className="text-cyan-300">
+            <span className="ml-auto shrink-0 text-right leading-tight text-cyan-300">
               {telemetry.netDownMbps === null ? t('measurementUnavailable') : `${telemetry.netDownMbps} Mbps`}
             </span>
           </div>
